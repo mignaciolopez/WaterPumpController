@@ -7,30 +7,27 @@ namespace CE::Adapters::Codec
 {
     using namespace Core;
 
-    namespace
+    const char* ModeName(const PumpMode mode)
     {
-        const char* ModeName(const PumpMode mode)
+        switch (mode)
         {
-            switch (mode)
-            {
-                case PumpMode::Idle:     return "idle";
-                case PumpMode::Running:  return "running";
-                case PumpMode::Cooldown: return "cooldown";
-                case PumpMode::Fault:    return "fault";
-            }
-            return "idle";
+            case PumpMode::Idle:     return "idle";
+            case PumpMode::Running:  return "running";
+            case PumpMode::Cooldown: return "cooldown";
+            case PumpMode::Fault:    return "fault";
         }
+        return "idle";
+    }
 
-        const char* FaultName(const PumpFault fault)
+    const char* FaultName(const PumpFault fault)
+    {
+        switch (fault)
         {
-            switch (fault)
-            {
-                case PumpFault::None:               return "none";
-                case PumpFault::NoTime:             return "noTime";
-                case PumpFault::SensorInconsistent: return "sensorInconsistent";
-            }
-            return "none";
+            case PumpFault::None:               return "none";
+            case PumpFault::NoTime:             return "noTime";
+            case PumpFault::SensorInconsistent: return "sensorInconsistent";
         }
+        return "none";
     }
 
     void FillPump(const JsonObject out, const PumpState& pump)

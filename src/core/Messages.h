@@ -23,6 +23,12 @@ namespace CE::Core
         Internal
     };
 
+    /// Every error code that can be sent (all but None). Keep in step with the enum: test_openapi checks the names.
+    inline constexpr ErrorCode kErrorCodes[] = {
+        ErrorCode::BadRequest, ErrorCode::UnknownCommand, ErrorCode::UnknownField, ErrorCode::InvalidValue,
+        ErrorCode::PumpCooldown, ErrorCode::PumpTooSoon, ErrorCode::HighLevel, ErrorCode::PumpFault,
+        ErrorCode::Internal};
+
     /// Wire name of an error code, e.g. "PUMP_COOLDOWN". "" for None.
     const char* ErrorCodeName(ErrorCode code);
 

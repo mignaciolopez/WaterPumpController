@@ -40,7 +40,8 @@ namespace CE::Adapters
         void LogRequest(httpd_req_t* req, const char* body);
 
         /// Sends a JSON answer and logs "<METHOD> <uri> -> <status>" (the body too for writes and errors).
-        esp_err_t Respond(httpd_req_t* req, int status, const std::string& body);
+        /// `allowAnyOrigin` adds Access-Control-Allow-Origin: * (only for public, read-only documents).
+        esp_err_t Respond(httpd_req_t* req, int status, const std::string& body, bool allowAnyOrigin = false);
 
         /// Text form of a socket's remote address ("192.168.100.3"), "?" when unknown.
         static void PeerAddress(int socketFd, char* out, size_t size);

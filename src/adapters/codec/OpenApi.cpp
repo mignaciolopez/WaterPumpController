@@ -1,0 +1,294 @@
+#include "adapters/codec/OpenApi.h"
+
+#include <ArduinoJson.h>
+
+#include "adapters/codec/CodecCommon.h"
+#include "core/Messages.h"
+#include "core/Settings.h"
+
+namespace CE::Adapters::OpenApi
+{
+    using namespace Core;
+
+    namespace
+    {
+        constexpr const char* kJson = "application/json";
+
+        void SchemaRef(const JsonObject target, const char* name)
+        {
+            target["$ref"] = std::string("#/components/schemas/") + name;  // copied: the string is temporary
+        }
+
+        // A response whose body is a component schema.
+        void JsonResponse(const JsonObject responses, const char* status, const char* description, const char* schema)
+        {
+            const JsonObject response = responses[status].to<JsonObject>();
+            response["description"] = description;
+            SchemaRef(response["content"][kJson]["schema"].to<JsonObject>(), schema);
+        }
+
+        void Property(const JsonObject properties, const char* name, const char* type, const char* description)
+        {
+            const JsonObject property = properties[name].to<JsonObject>();
+            property["type"] = type;
+            property["description"] = description;
+        }
+
+        void NullableNumber(const JsonObject properties, const char* name, const char* description)
+        {
+            const JsonObject property = properties[name].to<JsonObject>();
+            property["type"] = "number";
+            property["nullable"] = true;
+            property["description"] = description;
+        }
+
+        void Required(const JsonObject schema, std::initializer_list<const char*> names)
+        {
+            const JsonArray required = schema["required"].to<JsonArray>();
+            for (const char* name : names) required.add(name);
+        }
+
+        void RequestBody(const JsonObject operation, const char* schema, const char* description)
+        {
+            const JsonObject body = operation["requestBody"].to<JsonObject>();
+            body["required"] = true;
+            body["description"] = description;
+            SchemaRef(body["content"][kJson]["schema"].to<JsonObject>(), schema);
+        }
+
+        // ---------------------------------------------------------------- paths
+
+        void BuildPaths(const JsonObject paths)
+        {
+            {
+                const JsonObject get = paths["/state"]["get"].to<JsonObject>();
+                get["operationId"] = "getState";
+                get["tags"].add("state");
+                get["summary"] = "Pump state, water level, sensor range and weather";
+                get["description"] = "Answered from a copy refreshed whenever something changes (at most 250 ms old).";
+                JsonResponse(get["responses"].to<JsonObject>(), "200", "The current state", "State");
+            }
+            {
+                const JsonObject get = paths["/settings"]["get"].to<JsonObject>();
+                get["operationId"] = "getSettings";
+                get["tags"].add("settings");
+                get["summary"] = "All settings";
+                JsonResponse(get["responses"].to<JsonObject>(), "200", "The current settings", "Settings");
+
+                const JsonObject put = paths["/settings"]["put"].to<JsonObject>();
+                put["operationId"] = "updateSettings";
+                put["tags"].add("settings");
+                put["summary"] = "Change one or more settings";
+                put["description"] = "All values are applied together or not at all, and are saved in flash. Values must be "
+                                     "integers.";
+                RequestBody(put, "SettingsUpdate", "The settings to change");
+                const JsonObject responses = put["responses"].to<JsonObject>();
+                JsonResponse(responses, "200", "Applied and saved", "Ok");
+                JsonResponse(responses, "400", "Malformed request: not a JSON object, body missing or too large (512 bytes), "
+                                               "or an unknown setting (BAD_REQUEST, UNKNOWN_FIELD)", "Error");
+                JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "422", "A value is not an integer, is out of range, or breaks "
+                                               "criticalLevelCm < minLevelCm < maxLevelCm <= heightCm (INVALID_VALUE)", "Error");
+                JsonResponse(responses, "500", "Device error, queue full or no answer within 2 seconds (INTERNAL)", "Error");
+            }
+            {
+                const JsonObject post = paths["/pump"]["post"].to<JsonObject>();
+                post["operationId"] = "setPump";
+                post["tags"].add("pump");
+                post["summary"] = "Switch the pump on or off";
+                post["description"] = "The pump's safety rules still apply: a start can be refused during a cooldown, too "
+                                      "soon after a stop, when the tank is full or during a fault, and a stop is refused "
+                                      "within the minimum run time.";
+                RequestBody(post, "PumpCommand", "The wanted state");
+                const JsonObject responses = post["responses"].to<JsonObject>();
+                JsonResponse(responses, "200", "Done", "Ok");
+                JsonResponse(responses, "400", "Malformed request (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "409", "The pump refused (PUMP_COOLDOWN, PUMP_TOO_SOON, HIGH_LEVEL, PUMP_FAULT)", "Error");
+                JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "500", "Device error, queue full or no answer within 2 seconds (INTERNAL)", "Error");
+            }
+            {
+                const JsonObject get = paths["/openapi.json"]["get"].to<JsonObject>();
+                get["operationId"] = "getOpenApiDocument";
+                get["tags"].add("meta");
+                get["summary"] = "This document";
+                get["description"] = "Sent with Access-Control-Allow-Origin: * so that a web page on another site can read it.";
+                const JsonObject ok = get["responses"]["200"].to<JsonObject>();
+                ok["description"] = "The OpenAPI document";
+                ok["content"][kJson]["schema"]["type"] = "object";
+            }
+        }
+
+        // ---------------------------------------------------------------- schemas
+
+        void BuildPumpState(const JsonObject schemas)
+        {
+            const JsonObject schema = schemas["PumpState"].to<JsonObject>();
+            schema["type"] = "object";
+            schema["description"] = "The pump (the same object as the WebSocket event pump.state).";
+            Required(schema, {"mode", "on", "cooldown", "fault", "onAt", "offAt", "cooldownAt"});
+
+            const JsonObject properties = schema["properties"].to<JsonObject>();
+
+            const JsonObject mode = properties["mode"].to<JsonObject>();
+            mode["type"] = "string";
+            mode["description"] = "What the pump is doing: fault takes priority, then running, then cooldown.";
+            const JsonArray modes = mode["enum"].to<JsonArray>();
+            for (const PumpMode m : {PumpMode::Idle, PumpMode::Running, PumpMode::Cooldown, PumpMode::Fault})
+                modes.add(Codec::ModeName(m));
+
+            Property(properties, "on", "boolean", "The relay is on.");
+            Property(properties, "cooldown", "boolean", "The pump is locked out after running its maximum time.");
+
+            const JsonObject fault = properties["fault"].to<JsonObject>();
+            fault["type"] = "string";
+            fault["description"] = "noTime: the clock is not synchronized yet. sensorInconsistent: the high level sensor "
+                                   "sees water while the low one does not. Faults switch the pump off and clear by themselves.";
+            const JsonArray faults = fault["enum"].to<JsonArray>();
+            for (const PumpFault f : {PumpFault::None, PumpFault::NoTime, PumpFault::SensorInconsistent})
+                faults.add(Codec::FaultName(f));
+
+            for (const char* name : {"onAt", "offAt", "cooldownAt"})
+            {
+                const JsonObject time = properties[name].to<JsonObject>();
+                time["type"] = "integer";
+                time["format"] = "int64";
+                time["description"] = "Unix time in seconds (UTC) of the last start / last stop / start of the cooldown. "
+                                      "0 = never.";
+            }
+        }
+
+        void BuildSmallSchemas(const JsonObject schemas)
+        {
+            {
+                const JsonObject level = schemas["Level"].to<JsonObject>();
+                level["type"] = "object";
+                level["description"] = "Water level above the tank bottom (the WebSocket event tank.level).";
+                Required(level, {"cm"});
+                NullableNumber(level["properties"].to<JsonObject>(), "cm",
+                               "Level in cm with 0.1 resolution: heightCm minus the measured distance. null while unknown.");
+            }
+            {
+                const JsonObject sensor = schemas["SensorRange"].to<JsonObject>();
+                sensor["type"] = "object";
+                sensor["description"] = "What the distance sensor can measure, as distances from the sensor to the water. "
+                                        "The level can range from max(0, heightCm - maxDistanceCm) to heightCm - minDistanceCm.";
+                Required(sensor, {"minDistanceCm", "maxDistanceCm"});
+                const JsonObject properties = sensor["properties"].to<JsonObject>();
+                Property(properties, "minDistanceCm", "number", "The closest distance it can measure (its blind zone ends here).");
+                Property(properties, "maxDistanceCm", "number", "The farthest distance it can measure.");
+            }
+            {
+                const JsonObject weather = schemas["Weather"].to<JsonObject>();
+                weather["type"] = "object";
+                weather["description"] = "Air temperature and humidity at the tank (the WebSocket event tank.weather).";
+                Required(weather, {"temperatureC", "humidity", "heatIndexC"});
+                const JsonObject properties = weather["properties"].to<JsonObject>();
+                NullableNumber(properties, "temperatureC", "Degrees Celsius. null while there is no valid reading.");
+                NullableNumber(properties, "humidity", "Relative humidity in percent. null while there is no valid reading.");
+                NullableNumber(properties, "heatIndexC", "The \"feels like\" temperature in degrees Celsius. null while unknown.");
+            }
+            {
+                const JsonObject state = schemas["State"].to<JsonObject>();
+                state["type"] = "object";
+                Required(state, {"pump", "level"});
+                const JsonObject properties = state["properties"].to<JsonObject>();
+                SchemaRef(properties["pump"].to<JsonObject>(), "PumpState");
+                SchemaRef(properties["level"].to<JsonObject>(), "Level");
+                SchemaRef(properties["sensor"].to<JsonObject>(), "SensorRange");
+                SchemaRef(properties["weather"].to<JsonObject>(), "Weather");
+                state["description"] = "sensor is left out while the range is unknown; weather is only present on a device "
+                                       "that has a DHT sensor.";
+            }
+            {
+                const JsonObject command = schemas["PumpCommand"].to<JsonObject>();
+                command["type"] = "object";
+                Required(command, {"on"});
+                Property(command["properties"].to<JsonObject>(), "on", "boolean", "true switches the pump on, false off.");
+            }
+            {
+                const JsonObject ok = schemas["Ok"].to<JsonObject>();
+                ok["type"] = "object";
+                Required(ok, {"ok"});
+                const JsonObject flag = ok["properties"]["ok"].to<JsonObject>();
+                flag["type"] = "boolean";
+                flag["enum"].add(true);
+            }
+            {
+                const JsonObject error = schemas["Error"].to<JsonObject>();
+                error["type"] = "object";
+                Required(error, {"ok", "err"});
+                const JsonObject properties = error["properties"].to<JsonObject>();
+                const JsonObject flag = properties["ok"].to<JsonObject>();
+                flag["type"] = "boolean";
+                flag["enum"].add(false);
+                const JsonObject code = properties["err"].to<JsonObject>();
+                code["type"] = "string";
+                code["description"] = "A stable error code.";
+                const JsonArray codes = code["enum"].to<JsonArray>();
+                for (const ErrorCode c : kErrorCodes) codes.add(ErrorCodeName(c));
+            }
+        }
+
+        // The settings, straight from the table the firmware validates with.
+        void BuildSettings(const JsonObject schemas)
+        {
+            const Settings defaults;
+
+            const JsonObject full = schemas["Settings"].to<JsonObject>();
+            full["type"] = "object";
+            full["description"] = "All settings. criticalLevelCm < minLevelCm < maxLevelCm <= heightCm must hold.";
+            const JsonArray required = full["required"].to<JsonArray>();
+            const JsonObject fullProperties = full["properties"].to<JsonObject>();
+
+            const JsonObject update = schemas["SettingsUpdate"].to<JsonObject>();
+            update["type"] = "object";
+            update["description"] = "One or more settings to change. Unknown names are refused.";
+            update["minProperties"] = 1;
+            update["additionalProperties"] = false;
+            const JsonObject updateProperties = update["properties"].to<JsonObject>();
+
+            for (size_t i = 0; i < SettingFieldCount(); ++i)
+            {
+                const SettingField& field = SettingFieldAt(i);
+                required.add(field.name);
+
+                for (const JsonObject properties : {fullProperties, updateProperties})
+                {
+                    const JsonObject property = properties[field.name].to<JsonObject>();
+                    property["type"] = "integer";
+                    property["minimum"] = field.min;
+                    property["maximum"] = field.max;
+                    property["default"] = defaults.*(field.member);
+                    property["description"] = field.description;
+                }
+            }
+        }
+    }
+
+    std::string BuildDocument()
+    {
+        JsonDocument doc;
+        doc["openapi"] = "3.0.3";
+
+        const JsonObject info = doc["info"].to<JsonObject>();
+        info["title"] = "WaterPumpController REST API";
+        info["version"] = kApiVersion;
+        info["description"] = "Reads and controls a water tank pump. The same data and commands are available as a WebSocket at "
+                              "/ws/v1, which also pushes events. Unknown paths answer 404 and wrong methods 405, as the same "
+                              "error JSON. There is no authentication: use it only on a trusted network.";
+
+        doc["servers"].add<JsonObject>()["url"] = "/api/v1";
+
+        BuildPaths(doc["paths"].to<JsonObject>());
+
+        const JsonObject schemas = doc["components"]["schemas"].to<JsonObject>();
+        BuildPumpState(schemas);
+        BuildSmallSchemas(schemas);
+        BuildSettings(schemas);
+
+        std::string out;
+        serializeJson(doc, out);
+        return out;
+    }
+}

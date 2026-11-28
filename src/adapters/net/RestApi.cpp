@@ -2,6 +2,7 @@
 
 #include <strings.h>
 
+#include "adapters/codec/OpenApi.h"
 #include "adapters/codec/RestCodec.h"
 
 namespace CE::Adapters
@@ -21,11 +22,14 @@ namespace CE::Adapters
 
     bool RestApi::Begin()
     {
+        _openApi = OpenApi::BuildDocument();
+
         const httpd_uri_t routes[] = {
             {"/api/v1/state",    HTTP_GET,  &RestApi::OnState,       this},
             {"/api/v1/settings", HTTP_GET,  &RestApi::OnSettingsGet, this},
             {"/api/v1/pump",     HTTP_POST, &RestApi::OnPump,        this},
             {"/api/v1/settings", HTTP_PUT,  &RestApi::OnSettingsPut, this},
+            {OpenApi::kPath,     HTTP_GET,  &RestApi::OnOpenApi,     this},
         };
 
         for (const httpd_uri_t& route : routes)
@@ -46,6 +50,14 @@ namespace CE::Adapters
         RestApi* self = Self(req);
         self->_http.LogRequest(req, nullptr);
         return self->_http.Respond(req, 200, self->_snapshot.Settings());
+    }
+
+    esp_err_t RestApi::OnOpenApi(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+        self->_http.LogRequest(req, nullptr);
+        // A public description with no device data: any web page may read it (Swagger UI hosted elsewhere, for example).
+        return self->_http.Respond(req, 200, self->_openApi, true);
     }
 
     esp_err_t RestApi::OnPump(httpd_req_t* req)

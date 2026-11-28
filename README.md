@@ -187,6 +187,7 @@ Replace `192.168.100.247` with your board's address. Both interfaces use port **
 | `GET` | `/api/v1/settings` | All settings |
 | `POST` | `/api/v1/pump` | Body `{"on":true}` switches the pump (safety rules still apply) |
 | `PUT` | `/api/v1/settings` | Body `{"minLevelCm":60,...}` changes settings (all or nothing) |
+| `GET` | `/api/v1/openapi.json` | The API describes itself (OpenAPI 3): endpoints, shapes, error codes, settings and their limits |
 
 Windows PowerShell (note: plain `curl` is an alias for `Invoke-WebRequest` there):
 
@@ -213,6 +214,11 @@ DHT sensor is configured and its values are `null` until the first valid reading
 
 A refused request gets an HTTP error and a code, for example `409` `{"ok":false,"err":"PUMP_COOLDOWN"}`. Writes
 must send `Content-Type: application/json`. Full details and the error table: [docs/rest-api.md](docs/rest-api.md).
+
+**For other programs (C#, JavaScript, ...):** the device serves its own OpenAPI description at
+`/api/v1/openapi.json`, so a client can load the API at run time and start working, or generate a typed client from the
+copy in [docs/openapi.json](docs/openapi.json). `tools/csharp-client` is a small example that does it in C#
+(`dotnet run -- http://<ip>`).
 
 ### WebSocket
 
@@ -335,7 +341,7 @@ src/
     codec/       JSON formats of the WebSocket (v1) and REST
   app/         Controller (application logic, tested), Firmware (tasks), profiles/ (pins per board)
 test/          Unit tests (GoogleTest, run on the PC)
-tools/         PowerShell scripts to try and stress the board
+tools/         PowerShell scripts to try and stress the board, and a C# example client (csharp-client)
 docs/          protocol.md (WebSocket), rest-api.md (REST)
 ```
 

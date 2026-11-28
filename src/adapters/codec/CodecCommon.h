@@ -11,6 +11,10 @@
 /// settings look like, and how command data is read. One place, so the interfaces cannot drift apart.
 namespace CE::Adapters::Codec
 {
+    /// Wire names of the pump mode and fault ("idle", "running", ... / "none", "noTime", ...).
+    const char* ModeName(Core::PumpMode mode);
+    const char* FaultName(Core::PumpFault fault);
+
     void FillPump(JsonObject out, const Core::PumpState& pump);
 
     /// `cm` is null when the level is unknown. 0.1 cm resolution.

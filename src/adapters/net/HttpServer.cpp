@@ -103,7 +103,7 @@ namespace CE::Adapters
         _log.Log(Core::LogLevel::Info, "REST", message);
     }
 
-    esp_err_t HttpServer::Respond(httpd_req_t* req, const int status, const std::string& body)
+    esp_err_t HttpServer::Respond(httpd_req_t* req, const int status, const std::string& body, const bool allowAnyOrigin)
     {
         // A successful read would print the whole state/settings; show the answer only for writes and errors.
         const bool showBody = req->method != HTTP_GET || status != 200;
@@ -115,6 +115,7 @@ namespace CE::Adapters
 
         httpd_resp_set_status(req, StatusLine(status));
         httpd_resp_set_type(req, "application/json");
+        if (allowAnyOrigin) httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
         return httpd_resp_send(req, body.c_str(), static_cast<ssize_t>(body.size()));
     }
 

@@ -48,6 +48,7 @@ namespace CE::Core
         int32_t Settings::* member;
         int32_t       min;
         int32_t       max;
+        const char*   description;   // shown in the OpenAPI document
     };
 
     struct SettingUpdate

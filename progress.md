@@ -188,6 +188,20 @@ Branch: `refactor/ports-and-adapters` · Plan: see "Migration Plan" in `constitu
   `nightEndHour` are still accepted, saved and reported, but currently unused; documented as such. Removing them would be a
   breaking API change, so that is left for a later decision.
 
+### REST API describes itself: OpenAPI (done; unit tested, validated, NOT yet tested on the board)
+- `GET /api/v1/openapi.json` serves an OpenAPI 3.0.3 document (about 10 KB, built once at start-up) so a C#, web or other
+  client can load the API at run time or generate a client. Built by `adapters/codec/OpenApi.cpp` from the firmware's tables:
+  the settings table (ranges, defaults and a new `description` per field), `kErrorCodes`, the pump mode/fault names. Servers
+  url is relative (`/api/v1`); operation ids `getState`, `getSettings`, `updateSettings`, `setPump`, `getOpenApiDocument`.
+- Only this response sends `Access-Control-Allow-Origin: *` (public description, no device data). The other endpoints still send
+  no CORS headers, on purpose, so a page on another origin cannot call them. Open question for the owner: allow one named origin?
+- `docs/openapi.json` is a committed copy, kept in sync by a test (`OPENAPI_UPDATE=1 pio test -e native -f test_openapi`).
+- Checks done: 13 unit tests (structure, every `$ref` resolves, the schema matches the firmware tables, size < 16 KB);
+  the independent `openapi-spec-validator` 0.9.0 accepts it as valid 3.0.3; `tools/csharp-client` (net10, BCL only) ran against a
+  fake device serving the document: it loaded the API at run time, listed the endpoints, validated settings against the described
+  ranges and sent a change. Not tried: NSwag/Kiota, a browser, and the real board.
+- Cost: flash grew from 907 KB to 919 KB (70 % of one OTA slot).
+
 ### Sensor logging (done)
 - `XKC_Y23` (tag `XKC_Y23`, Info): logs the initial state of the Low and High sensors, then every change
   ("Low: water detected" / "Low: no water", same for High)

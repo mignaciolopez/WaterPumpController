@@ -12,6 +12,7 @@ request/response calls. Nothing is pushed to the client; for live updates use th
 | `GET` | `/api/v1/settings` | - | All settings |
 | `POST` | `/api/v1/pump` | `{"on":true}` | Switch the pump on or off |
 | `PUT` | `/api/v1/settings` | `{"minLevelCm":90,...}` | Change one or more settings (atomic) |
+| `GET` | `/api/v1/openapi.json` | - | The OpenAPI description of this API (see below) |
 
 Write requests (`POST`, `PUT`) must send `Content-Type: application/json` and a body of at most 512 bytes.
 
@@ -54,6 +55,47 @@ $ curl -X PUT http://<ip>/api/v1/settings -H "Content-Type: application/json" -d
 {"ok":true}
 ```
 All values are applied together or not at all. Values must be integers.
+
+## The device describes its own API (OpenAPI)
+
+`GET /api/v1/openapi.json` returns an [OpenAPI 3.0](https://spec.openapis.org/oas/v3.0.3) document. A client can fetch
+it **at run time** and learn from it which endpoints exist, what the requests and answers look like, the error codes,
+and all the settings with their limits and defaults. It is built from the same tables the firmware validates with, so it
+cannot disagree with what the device accepts. `info.version` is the version of this API (`/api/v1`), not the firmware.
+
+```
+$ curl http://<ip>/api/v1/openapi.json
+{"openapi":"3.0.3","info":{"title":"WaterPumpController REST API","version":"1.0.0", ...},"servers":[{"url":"/api/v1"}], ...}
+```
+
+`servers[0].url` is relative (`/api/v1`): resolve it against the address you fetched the document from. Operations have
+stable ids: `getState`, `getSettings`, `updateSettings`, `setPump`, `getOpenApiDocument`.
+
+A copy of the document is kept in [`docs/openapi.json`](openapi.json), so a client can be generated at build time with no
+device at hand. A test fails when the copy is out of date; regenerate it with
+`OPENAPI_UPDATE=1 pio test -e native -f test_openapi` (PowerShell: `$env:OPENAPI_UPDATE=1; pio test -e native -f test_openapi`).
+
+### Using it
+
+- **C#, loaded at run time.** `tools/csharp-client` is a small program that downloads the document when it starts and builds
+  everything from it: the endpoint table, and the settings with their ranges, so a value is checked before it is sent. It
+  needs only the .NET base library. Run `dotnet run -- http://<ip> pumpMaxTimeOnM=15` in that folder.
+- **C#, generated client.** Any OpenAPI tool can generate a typed client from `docs/openapi.json` or from the live URL
+  (for example NSwag or Kiota). This was not tried here; the document passes the standard OpenAPI 3.0.3 validator.
+- **JavaScript:**
+  ```js
+  const spec = await (await fetch('http://<ip>/api/v1/openapi.json')).json();
+  console.log(spec.info.title, Object.keys(spec.paths));
+  ```
+- **Python:** `requests.get('http://<ip>/api/v1/openapi.json').json()`; any OpenAPI library can load it.
+
+### Web pages and other origins
+
+The document is sent with `Access-Control-Allow-Origin: *`, so a web page served from another site (for example a hosted
+Swagger UI) can read it. The **other** endpoints send no CORS headers: a browser blocks a page from another origin from
+calling them. That is deliberate (a web page open on your computer could otherwise switch the pump). A page served from
+the device itself, or a native/desktop/server client such as the C# program, is not affected. If you want pages from a
+specific site to call the API, say so: the firmware could allow that one origin.
 
 ## Windows PowerShell
 In Windows PowerShell `curl` is an alias for `Invoke-WebRequest` and does not accept the curl options used

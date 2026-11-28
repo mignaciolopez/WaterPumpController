@@ -36,7 +36,7 @@ src/
     storage/         SpiffsStore
     platform/        SntpClock, FreeRtosScheduler, WiFi/Network, Ping
     net/             HttpServer (esp_http_server), WebSocketServer (/ws/v1), RestApi (/api/v1), shared CommandQueue and SnapshotCache (later: MQTT)
-    codec/           Wire formats: CodecV1 (WebSocket), RestCodec (REST), CodecCommon (shared JSON shapes)
+    codec/           Wire formats: CodecV1 (WebSocket), RestCodec (REST), CodecCommon (shared JSON shapes), OpenApi (the REST description)
   app/             Composition root and application logic.
     Controller       wires core pieces, turns commands/state changes into protocol messages (testable)
     Firmware         builds the adapters, owns the tasks (control, sensor, network)
@@ -64,6 +64,11 @@ data shapes and error codes as the WebSocket protocol. Reads come from a cache r
 writes go through the same command queue and wait for the control task's result. There is no authentication
 (a decision of the project owner): the device must stay on a trusted network. Write requests require
 `Content-Type: application/json` and the device sends no CORS headers.
+
+## Keeping the REST description honest
+`GET /api/v1/openapi.json` (`adapters/codec/OpenApi.cpp`) is built from the firmware's own tables (settings, error codes,
+pump modes). Adding or changing an endpoint, a state field or a setting means updating the description in the same change;
+`test_openapi` checks it against the tables, and `docs/openapi.json` must be regenerated (see `docs/rest-api.md`).
 
 ## Protocol (versioned JSON)
 Full specification lives in `docs/protocol.md`.

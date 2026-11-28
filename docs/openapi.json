@@ -1,0 +1,692 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "WaterPumpController REST API",
+    "version": "1.0.0",
+    "description": "Reads and controls a water tank pump. The same data and commands are available as a WebSocket at /ws/v1, which also pushes events. Unknown paths answer 404 and wrong methods 405, as the same error JSON. There is no authentication: use it only on a trusted network."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/state": {
+      "get": {
+        "operationId": "getState",
+        "tags": [
+          "state"
+        ],
+        "summary": "Pump state, water level, sensor range and weather",
+        "description": "Answered from a copy refreshed whenever something changes (at most 250 ms old).",
+        "responses": {
+          "200": {
+            "description": "The current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/State"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings": {
+      "get": {
+        "operationId": "getSettings",
+        "tags": [
+          "settings"
+        ],
+        "summary": "All settings",
+        "responses": {
+          "200": {
+            "description": "The current settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateSettings",
+        "tags": [
+          "settings"
+        ],
+        "summary": "Change one or more settings",
+        "description": "All values are applied together or not at all, and are saved in flash. Values must be integers.",
+        "requestBody": {
+          "required": true,
+          "description": "The settings to change",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Applied and saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request: not a JSON object, body missing or too large (512 bytes), or an unknown setting (BAD_REQUEST, UNKNOWN_FIELD)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not an integer, is out of range, or breaks criticalLevelCm < minLevelCm < maxLevelCm <= heightCm (INVALID_VALUE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Device error, queue full or no answer within 2 seconds (INTERNAL)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pump": {
+      "post": {
+        "operationId": "setPump",
+        "tags": [
+          "pump"
+        ],
+        "summary": "Switch the pump on or off",
+        "description": "The pump's safety rules still apply: a start can be refused during a cooldown, too soon after a stop, when the tank is full or during a fault, and a stop is refused within the minimum run time.",
+        "requestBody": {
+          "required": true,
+          "description": "The wanted state",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PumpCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The pump refused (PUMP_COOLDOWN, PUMP_TOO_SOON, HIGH_LEVEL, PUMP_FAULT)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Device error, queue full or no answer within 2 seconds (INTERNAL)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "getOpenApiDocument",
+        "tags": [
+          "meta"
+        ],
+        "summary": "This document",
+        "description": "Sent with Access-Control-Allow-Origin: * so that a web page on another site can read it.",
+        "responses": {
+          "200": {
+            "description": "The OpenAPI document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PumpState": {
+        "type": "object",
+        "description": "The pump (the same object as the WebSocket event pump.state).",
+        "required": [
+          "mode",
+          "on",
+          "cooldown",
+          "fault",
+          "onAt",
+          "offAt",
+          "cooldownAt"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "What the pump is doing: fault takes priority, then running, then cooldown.",
+            "enum": [
+              "idle",
+              "running",
+              "cooldown",
+              "fault"
+            ]
+          },
+          "on": {
+            "type": "boolean",
+            "description": "The relay is on."
+          },
+          "cooldown": {
+            "type": "boolean",
+            "description": "The pump is locked out after running its maximum time."
+          },
+          "fault": {
+            "type": "string",
+            "description": "noTime: the clock is not synchronized yet. sensorInconsistent: the high level sensor sees water while the low one does not. Faults switch the pump off and clear by themselves.",
+            "enum": [
+              "none",
+              "noTime",
+              "sensorInconsistent"
+            ]
+          },
+          "onAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix time in seconds (UTC) of the last start / last stop / start of the cooldown. 0 = never."
+          },
+          "offAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix time in seconds (UTC) of the last start / last stop / start of the cooldown. 0 = never."
+          },
+          "cooldownAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix time in seconds (UTC) of the last start / last stop / start of the cooldown. 0 = never."
+          }
+        }
+      },
+      "Level": {
+        "type": "object",
+        "description": "Water level above the tank bottom (the WebSocket event tank.level).",
+        "required": [
+          "cm"
+        ],
+        "properties": {
+          "cm": {
+            "type": "number",
+            "nullable": true,
+            "description": "Level in cm with 0.1 resolution: heightCm minus the measured distance. null while unknown."
+          }
+        }
+      },
+      "SensorRange": {
+        "type": "object",
+        "description": "What the distance sensor can measure, as distances from the sensor to the water. The level can range from max(0, heightCm - maxDistanceCm) to heightCm - minDistanceCm.",
+        "required": [
+          "minDistanceCm",
+          "maxDistanceCm"
+        ],
+        "properties": {
+          "minDistanceCm": {
+            "type": "number",
+            "description": "The closest distance it can measure (its blind zone ends here)."
+          },
+          "maxDistanceCm": {
+            "type": "number",
+            "description": "The farthest distance it can measure."
+          }
+        }
+      },
+      "Weather": {
+        "type": "object",
+        "description": "Air temperature and humidity at the tank (the WebSocket event tank.weather).",
+        "required": [
+          "temperatureC",
+          "humidity",
+          "heatIndexC"
+        ],
+        "properties": {
+          "temperatureC": {
+            "type": "number",
+            "nullable": true,
+            "description": "Degrees Celsius. null while there is no valid reading."
+          },
+          "humidity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Relative humidity in percent. null while there is no valid reading."
+          },
+          "heatIndexC": {
+            "type": "number",
+            "nullable": true,
+            "description": "The \"feels like\" temperature in degrees Celsius. null while unknown."
+          }
+        }
+      },
+      "State": {
+        "type": "object",
+        "required": [
+          "pump",
+          "level"
+        ],
+        "properties": {
+          "pump": {
+            "$ref": "#/components/schemas/PumpState"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "sensor": {
+            "$ref": "#/components/schemas/SensorRange"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/Weather"
+          }
+        },
+        "description": "sensor is left out while the range is unknown; weather is only present on a device that has a DHT sensor."
+      },
+      "PumpCommand": {
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "true switches the pump on, false off."
+          }
+        }
+      },
+      "Ok": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "ok",
+          "err"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "err": {
+            "type": "string",
+            "description": "A stable error code.",
+            "enum": [
+              "BAD_REQUEST",
+              "UNKNOWN_COMMAND",
+              "UNKNOWN_FIELD",
+              "INVALID_VALUE",
+              "PUMP_COOLDOWN",
+              "PUMP_TOO_SOON",
+              "HIGH_LEVEL",
+              "PUMP_FAULT",
+              "INTERNAL"
+            ]
+          }
+        }
+      },
+      "Settings": {
+        "type": "object",
+        "description": "All settings. criticalLevelCm < minLevelCm < maxLevelCm <= heightCm must hold.",
+        "required": [
+          "heightCm",
+          "criticalLevelCm",
+          "minLevelCm",
+          "maxLevelCm",
+          "filteredDistanceOffsetCm",
+          "radarDelayS",
+          "medianWindow",
+          "weatherDelayS",
+          "pumpMinRunS",
+          "pumpMinRestartS",
+          "pumpMaxTimeOnM",
+          "pumpCooldownTimeM",
+          "nightStartHour",
+          "nightEndHour",
+          "utcOffsetMinutes",
+          "watchdogDelayS",
+          "maxReconnects"
+        ],
+        "properties": {
+          "heightCm": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 450,
+            "default": 140,
+            "description": "Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance."
+          },
+          "criticalLevelCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 20,
+            "description": "Currently unused (night mode is off). Must stay below minLevelCm."
+          },
+          "minLevelCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 50,
+            "description": "Currently unused. Must stay between criticalLevelCm and maxLevelCm."
+          },
+          "maxLevelCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 130,
+            "description": "Currently unused (the distance sensor no longer stops the pump). Must stay at or below heightCm."
+          },
+          "filteredDistanceOffsetCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 0,
+            "description": "Added to the measured distance before the level is computed, in cm."
+          },
+          "radarDelayS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600,
+            "default": 1,
+            "description": "Seconds between distance readings."
+          },
+          "medianWindow": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 15,
+            "default": 5,
+            "description": "Number of distance readings the median is taken over."
+          },
+          "weatherDelayS": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 3600,
+            "default": 30,
+            "description": "Seconds between temperature and humidity readings (a DHT sensor needs at least 2)."
+          },
+          "pumpMinRunS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600,
+            "default": 10,
+            "description": "Minimum seconds the pump runs before a stop request is accepted."
+          },
+          "pumpMinRestartS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600,
+            "default": 10,
+            "description": "Minimum seconds the pump stays off before it may start again."
+          },
+          "pumpMaxTimeOnM": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 240,
+            "default": 20,
+            "description": "Longest continuous run in minutes; then the pump is stopped and put on cooldown."
+          },
+          "pumpCooldownTimeM": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "default": 60,
+            "description": "Minutes the pump is locked out after a maximum-run stop."
+          },
+          "nightStartHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "default": 22,
+            "description": "Currently unused (night mode is off). Local hour."
+          },
+          "nightEndHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "default": 8,
+            "description": "Currently unused (night mode is off). Local hour."
+          },
+          "utcOffsetMinutes": {
+            "type": "integer",
+            "minimum": -720,
+            "maximum": 840,
+            "default": -180,
+            "description": "Local time = UTC + this offset, in minutes. No daylight saving."
+          },
+          "watchdogDelayS": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 3600,
+            "default": 60,
+            "description": "Seconds between network checks (a ping to the router)."
+          },
+          "maxReconnects": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10,
+            "description": "Failed reconnect rounds in a row before the board restarts."
+          }
+        }
+      },
+      "SettingsUpdate": {
+        "type": "object",
+        "description": "One or more settings to change. Unknown names are refused.",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "heightCm": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 450,
+            "default": 140,
+            "description": "Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance."
+          },
+          "criticalLevelCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 20,
+            "description": "Currently unused (night mode is off). Must stay below minLevelCm."
+          },
+          "minLevelCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 50,
+            "description": "Currently unused. Must stay between criticalLevelCm and maxLevelCm."
+          },
+          "maxLevelCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 130,
+            "description": "Currently unused (the distance sensor no longer stops the pump). Must stay at or below heightCm."
+          },
+          "filteredDistanceOffsetCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 0,
+            "description": "Added to the measured distance before the level is computed, in cm."
+          },
+          "radarDelayS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600,
+            "default": 1,
+            "description": "Seconds between distance readings."
+          },
+          "medianWindow": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 15,
+            "default": 5,
+            "description": "Number of distance readings the median is taken over."
+          },
+          "weatherDelayS": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 3600,
+            "default": 30,
+            "description": "Seconds between temperature and humidity readings (a DHT sensor needs at least 2)."
+          },
+          "pumpMinRunS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600,
+            "default": 10,
+            "description": "Minimum seconds the pump runs before a stop request is accepted."
+          },
+          "pumpMinRestartS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600,
+            "default": 10,
+            "description": "Minimum seconds the pump stays off before it may start again."
+          },
+          "pumpMaxTimeOnM": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 240,
+            "default": 20,
+            "description": "Longest continuous run in minutes; then the pump is stopped and put on cooldown."
+          },
+          "pumpCooldownTimeM": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "default": 60,
+            "description": "Minutes the pump is locked out after a maximum-run stop."
+          },
+          "nightStartHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "default": 22,
+            "description": "Currently unused (night mode is off). Local hour."
+          },
+          "nightEndHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "default": 8,
+            "description": "Currently unused (night mode is off). Local hour."
+          },
+          "utcOffsetMinutes": {
+            "type": "integer",
+            "minimum": -720,
+            "maximum": 840,
+            "default": -180,
+            "description": "Local time = UTC + this offset, in minutes. No daylight saving."
+          },
+          "watchdogDelayS": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 3600,
+            "default": 60,
+            "description": "Seconds between network checks (a ping to the router)."
+          },
+          "maxReconnects": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10,
+            "description": "Failed reconnect rounds in a row before the board restarts."
+          }
+        }
+      }
+    }
+  }
+}
