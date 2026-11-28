@@ -220,6 +220,40 @@
         }
       }
     },
+    "/log": {
+      "get": {
+        "operationId": "getLog",
+        "tags": [
+          "meta"
+        ],
+        "summary": "Recent log lines",
+        "description": "The last 150 log lines the device kept in memory. Ask again with after set to the next value of the previous answer to receive only new lines (the page does this every 2 seconds).",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Only lines with a higher number. 0 or missing: everything kept. At most 100 lines per answer.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Log lines, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Log"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/openapi.json": {
       "get": {
         "operationId": "getOpenApiDocument",
@@ -831,6 +865,59 @@
               "minFreeHeap": {
                 "type": "integer",
                 "description": "The lowest free memory in bytes since the last start."
+              }
+            }
+          }
+        }
+      },
+      "Log": {
+        "type": "object",
+        "required": [
+          "next",
+          "lines"
+        ],
+        "properties": {
+          "next": {
+            "type": "integer",
+            "description": "Number of the newest line. Pass it as after to get only newer lines."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "seq",
+                "ms",
+                "level",
+                "tag",
+                "message"
+              ],
+              "properties": {
+                "seq": {
+                  "type": "integer",
+                  "description": "Line number: grows with every line."
+                },
+                "ms": {
+                  "type": "integer",
+                  "description": "Milliseconds since the device started."
+                },
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "debug",
+                    "info",
+                    "warn",
+                    "error"
+                  ]
+                },
+                "tag": {
+                  "type": "string",
+                  "description": "The part of the firmware that wrote it, e.g. PumpController."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "The text, cut to 200 characters."
+                }
               }
             }
           }

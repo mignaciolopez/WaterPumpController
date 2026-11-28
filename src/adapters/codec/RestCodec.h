@@ -3,7 +3,10 @@
 #include <cstddef>
 #include <string>
 
+#include <vector>
+
 #include "core/DeviceInfo.h"
+#include "core/LogBuffer.h"
 #include "core/Messages.h"
 #include "core/ports/IWeatherSensor.h"
 
@@ -27,6 +30,9 @@ namespace CE::Adapters::RestCodec
 
     /// The firmware and the device: version, slot, update state, uptime, memory.
     std::string EncodeInfo(const Core::DeviceInfo& info);
+
+    /// Log lines; `next` is the number to ask for as `after` to get only newer lines.
+    std::string EncodeLog(const std::vector<Core::LogLine>& lines, uint32_t next);
     std::string EncodeOk();                            // {"ok":true}
     std::string EncodeError(Core::ErrorCode code);     // {"ok":false,"err":"PUMP_COOLDOWN"}
 

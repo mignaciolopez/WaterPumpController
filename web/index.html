@@ -54,6 +54,8 @@
   .setting:last-child { border-bottom: 0; }
   .setting .name { font-weight: 600; } .setting .help { grid-column: 1; font-size: .85rem; color: var(--muted); }
   .setting .field { grid-row: 1 / span 2; grid-column: 2; text-align: right; } .setting .range { display: block; font-size: .75rem; color: var(--muted); }
+  #logBox { height: 340px; overflow: auto; background: #0e1318; color: #d7dde3; border-radius: 6px; padding: 8px 10px; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  #logBox .warn { color: #e0a84a; } #logBox .error { color: #ff7b6e; } #logBox .debug { color: #8a96a3; } #logBox .t { color: #6f7c89; }
   .hidden { display: none; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
@@ -133,6 +135,16 @@
         <button id="settingsRevert" class="secondary" disabled>Undo changes</button>
       </div>
       <div id="settingsMsg" class="msg hidden"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Log</h2>
+      <div id="logBox"></div>
+      <div class="actions">
+        <label><input type="checkbox" id="logFollow" checked> Follow new lines</label>
+        <label><input type="checkbox" id="logDebug"> Show debug lines</label>
+        <button id="logClear" class="secondary">Clear view</button>
+      </div>
     </div>
   </section>
 </main>
@@ -425,13 +437,50 @@ $('settingsSave').onclick = async () => {
 };
 $('settingsRevert').onclick = () => { fillSettingsForm(true); $('settingsMsg').className = 'msg hidden'; };
 
+// ---------------------------------------------------------------- admin: log viewer
+let logNext = 0, logBusy = false;
+const MAX_LOG_ROWS = 400;
+
+function logTime(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') + '.' + String(ms % 1000).padStart(3, '0');
+}
+
+async function pollLog() {
+  if (logBusy || (location.hash || '#status') !== '#admin') return;
+  logBusy = true;
+  try {
+    const r = await fetch('/api/v1/log?after=' + logNext);
+    if (r.ok) {
+      const data = await r.json();
+      const box = $('logBox');
+      if (data.next < logNext) { box.textContent = ''; }          // the device restarted: numbering began again
+      logNext = data.next;
+      const showDebug = $('logDebug').checked;
+      for (const line of data.lines) {
+        if (line.level === 'debug' && !showDebug) continue;
+        const row = document.createElement('div');
+        row.className = line.level;
+        const t = document.createElement('span'); t.className = 't'; t.textContent = logTime(line.ms) + ' ';
+        row.append(t, document.createTextNode('[' + line.tag + '] ' + line.message));
+        box.append(row);
+      }
+      while (box.childElementCount > MAX_LOG_ROWS) box.firstChild.remove();
+      if ($('logFollow').checked) box.scrollTop = box.scrollHeight;
+    }
+  } catch (e) { /* the device is busy or restarting: try again */ }
+  logBusy = false;
+}
+$('logClear').onclick = () => { $('logBox').textContent = ''; };
+setInterval(pollLog, 2000);
+
 // ---------------------------------------------------------------- navigation
 function route() {
   const view = (location.hash || '#status').slice(1);
   for (const section of ['status', 'admin']) $('view-' + section).classList.toggle('hidden', section !== view);
   for (const a of document.querySelectorAll('nav a')) a.classList.toggle('active', a.dataset.view === view);
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => { route(); pollLog(); });
 
 // ---------------------------------------------------------------- start
 route();

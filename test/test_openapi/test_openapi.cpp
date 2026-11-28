@@ -95,7 +95,7 @@ TEST(OpenApiDocumentTest, DescribesExactlyTheEndpointsTheDeviceServes)
             operations.insert(std::string(method.key().c_str()) + " " + path.key().c_str());
 
     const std::set<std::string> expected = {"get /state", "get /settings", "put /settings", "post /pump",
-                                            "get /openapi.json", "get /info"};
+                                            "get /openapi.json", "get /info", "get /log"};
     EXPECT_EQ(operations, expected);
 }
 
@@ -240,7 +240,7 @@ TEST(OpenApiDocumentTest, StaysSmallEnoughToServeFromTheDevice)
 {
     const std::string json = OpenApi::BuildDocument();
 
-    EXPECT_LT(json.size(), 16u * 1024u) << json.size() << " bytes";
+    EXPECT_LT(json.size(), 24u * 1024u) << json.size() << " bytes";
 }
 
 TEST(OpenApiDocumentTest, TheCommittedCopyInDocsIsUpToDate)

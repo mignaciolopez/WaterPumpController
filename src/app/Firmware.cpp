@@ -97,6 +97,8 @@ namespace CE::App
             return false;
         }
 
+        _log.SetBuffer(&_logBuffer);
+        _rest.SetLogSource(&_logBuffer);
         _rest.SetInfoProvider([this] { return ReadDeviceInfo(); });
 
         UpdateSnapshot();  // so a REST read before the first control loop already has data

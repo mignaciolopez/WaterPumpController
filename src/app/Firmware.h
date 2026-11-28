@@ -63,6 +63,7 @@ namespace CE::App
 
         static constexpr const char* kTag = "Firmware";
 
+        Core::LogBuffer _logBuffer;   // declared before _log, which fills it
         Adapters::EspLog _log;
         Adapters::SpiffsStore _store;
         Adapters::RelaySwitch _relay;

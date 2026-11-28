@@ -118,6 +118,22 @@ namespace CE::Adapters::OpenApi
                 JsonResponse(get["responses"].to<JsonObject>(), "200", "Firmware and device information", "Info");
             }
             {
+                const JsonObject get = paths["/log"]["get"].to<JsonObject>();
+                get["operationId"] = "getLog";
+                get["tags"].add("meta");
+                get["summary"] = "Recent log lines";
+                get["description"] = "The last 150 log lines the device kept in memory. Ask again with after set to the next "
+                                     "value of the previous answer to receive only new lines (the page does this every 2 seconds).";
+                const JsonObject parameter = get["parameters"].add<JsonObject>();
+                parameter["name"] = "after";
+                parameter["in"] = "query";
+                parameter["required"] = false;
+                parameter["description"] = "Only lines with a higher number. 0 or missing: everything kept. At most 100 lines per answer.";
+                parameter["schema"]["type"] = "integer";
+                parameter["schema"]["minimum"] = 0;
+                JsonResponse(get["responses"].to<JsonObject>(), "200", "Log lines, oldest first", "Log");
+            }
+            {
                 const JsonObject get = paths["/openapi.json"]["get"].to<JsonObject>();
                 get["operationId"] = "getOpenApiDocument";
                 get["tags"].add("meta");
@@ -291,6 +307,29 @@ namespace CE::Adapters::OpenApi
             Property(d, "minFreeHeap", "integer", "The lowest free memory in bytes since the last start.");
         }
 
+        void BuildLog(const JsonObject schemas)
+        {
+            const JsonObject log = schemas["Log"].to<JsonObject>();
+            log["type"] = "object";
+            Required(log, {"next", "lines"});
+            const JsonObject properties = log["properties"].to<JsonObject>();
+            Property(properties, "next", "integer", "Number of the newest line. Pass it as after to get only newer lines.");
+            const JsonObject lines = properties["lines"].to<JsonObject>();
+            lines["type"] = "array";
+            const JsonObject item = lines["items"].to<JsonObject>();
+            item["type"] = "object";
+            Required(item, {"seq", "ms", "level", "tag", "message"});
+            const JsonObject p = item["properties"].to<JsonObject>();
+            Property(p, "seq", "integer", "Line number: grows with every line.");
+            Property(p, "ms", "integer", "Milliseconds since the device started.");
+            const JsonObject level = p["level"].to<JsonObject>();
+            level["type"] = "string";
+            const JsonArray levels = level["enum"].to<JsonArray>();
+            for (const char* name : {"debug", "info", "warn", "error"}) levels.add(name);
+            Property(p, "tag", "string", "The part of the firmware that wrote it, e.g. PumpController.");
+            Property(p, "message", "string", "The text, cut to 200 characters.");
+        }
+
         // The settings, straight from the table the firmware validates with.
         void BuildSettings(const JsonObject schemas)
         {
@@ -348,6 +387,7 @@ namespace CE::Adapters::OpenApi
         BuildSmallSchemas(schemas);
         BuildSettings(schemas);
         BuildInfo(schemas);
+        BuildLog(schemas);
 
         std::string out;
         serializeJson(doc, out);

@@ -2,6 +2,9 @@
 
 #include <strings.h>
 
+#include <algorithm>
+#include <cstdlib>
+
 #include "adapters/codec/OpenApi.h"
 #include "adapters/codec/RestCodec.h"
 
@@ -31,6 +34,7 @@ namespace CE::Adapters
             {"/api/v1/settings", HTTP_PUT,  &RestApi::OnSettingsPut, this},
             {OpenApi::kPath,     HTTP_GET,  &RestApi::OnOpenApi,     this},
             {"/api/v1/info",     HTTP_GET,  &RestApi::OnInfo,        this},
+            {"/api/v1/log",      HTTP_GET,  &RestApi::OnLog,         this},
         };
 
         for (const httpd_uri_t& route : routes)
@@ -51,6 +55,24 @@ namespace CE::Adapters
         RestApi* self = Self(req);
         self->_http.LogRequest(req, nullptr);
         return self->_http.Respond(req, 200, self->_snapshot.Settings());
+    }
+
+    esp_err_t RestApi::OnLog(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+        // Not logged: the page asks every 2 seconds and would fill the log with its own requests.
+        if (!self->_logBuffer) return self->Reply(req, Core::ErrorCode::Internal);
+
+        uint32_t after = 0;
+        char query[48];
+        char value[16];
+        if (httpd_req_get_url_query_str(req, query, sizeof query) == ESP_OK &&
+            httpd_query_key_value(query, "after", value, sizeof value) == ESP_OK)
+            after = static_cast<uint32_t>(strtoul(value, nullptr, 10));
+
+        const auto lines = self->_logBuffer->Since(after, 100);
+        const uint32_t next = lines.empty() ? std::max(after, self->_logBuffer->LastSeq()) : lines.back().seq;
+        return self->_http.Respond(req, 200, RestCodec::EncodeLog(lines, next));
     }
 
     esp_err_t RestApi::OnInfo(httpd_req_t* req)

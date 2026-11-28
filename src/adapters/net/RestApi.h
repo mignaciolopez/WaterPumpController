@@ -9,6 +9,7 @@
 #include "adapters/net/HttpServer.h"
 #include "adapters/net/SnapshotCache.h"
 #include "core/DeviceInfo.h"
+#include "core/LogBuffer.h"
 #include "core/Messages.h"
 
 namespace CE::Adapters
@@ -33,6 +34,9 @@ namespace CE::Adapters
         /// Where GET /api/v1/info gets its answer from (the composition root knows the adapters).
         void SetInfoProvider(std::function<Core::DeviceInfo()> provider) { _info = std::move(provider); }
 
+        /// Where GET /api/v1/log reads from.
+        void SetLogSource(const Core::LogBuffer* log) { _logBuffer = log; }
+
         /// Registers the routes (the server must be started).
         [[nodiscard]] bool Begin();
 
@@ -45,6 +49,7 @@ namespace CE::Adapters
         static esp_err_t OnSettingsPut(httpd_req_t* req);
         static esp_err_t OnOpenApi(httpd_req_t* req);
         static esp_err_t OnInfo(httpd_req_t* req);
+        static esp_err_t OnLog(httpd_req_t* req);
 
         // Reads the body, decodes it and, if valid, runs the command.
         template <typename Decoder>
@@ -58,6 +63,7 @@ namespace CE::Adapters
         CommandQueue& _commands;
         const SnapshotCache& _snapshot;
         std::function<Core::DeviceInfo()> _info;
+        const Core::LogBuffer* _logBuffer = nullptr;
         std::string _openApi;   // built once in Begin(): it never changes while the firmware runs
     };
 }

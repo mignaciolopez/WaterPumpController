@@ -87,6 +87,29 @@ namespace CE::Adapters::RestCodec
         return Serialize(doc);
     }
 
+    std::string EncodeLog(const std::vector<LogLine>& lines, const uint32_t next)
+    {
+        JsonDocument doc;
+        doc["next"] = next;
+        const JsonArray out = doc["lines"].to<JsonArray>();
+        for (const LogLine& line : lines)
+        {
+            const JsonObject item = out.add<JsonObject>();
+            item["seq"] = line.seq;
+            item["ms"] = line.ms;
+            switch (line.level)
+            {
+                case LogLevel::Debug: item["level"] = "debug"; break;
+                case LogLevel::Info:  item["level"] = "info"; break;
+                case LogLevel::Warn:  item["level"] = "warn"; break;
+                case LogLevel::Error: item["level"] = "error"; break;
+            }
+            item["tag"] = line.tag;
+            item["message"] = line.message;
+        }
+        return Serialize(doc);
+    }
+
     std::string EncodeOk()
     {
         return R"({"ok":true})";
