@@ -139,6 +139,22 @@ namespace CE::Core
         return PumpResult::Ok;
     }
 
+    void PumpController::Lockout(const uint32_t seconds)
+    {
+        // The cooldown ends at timeStampCooldown + cooldownS, so place its start accordingly.
+        const int64_t now = _clock.IsSynced() ? _clock.NowS() : 0;
+        _state.isOnCooldown = true;
+        _state.timeStampCooldown = now + static_cast<int64_t>(seconds) - static_cast<int64_t>(_config.cooldownS);
+        _log.Log(LogLevel::Warn, kTag, "Pump locked out");
+
+        if (_state.isOn) Stop(now);
+        else
+        {
+            _relay.Set(false);
+            Persist();
+        }
+    }
+
     void PumpController::Start(const int64_t now)
     {
         _relay.Set(true);

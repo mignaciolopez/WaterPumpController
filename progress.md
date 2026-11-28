@@ -244,6 +244,24 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
   wifiReconnectTimeoutS, maxServiceRestarts, minFreeHeapThresholdKb, maxErrorReports.
   `medianMeasurementCount` and `medianWindow` were duplicates; only `medianWindow` remains.
 
+## Web page, log viewer and over-the-air update
+- `web/index.html` is embedded in the firmware (`board_build.embed_txtfiles`) and served by `WebUi` at `/`.
+  It talks to the same REST and WebSocket API as any other client; the settings form is built from the OpenAPI document.
+- `GET /api/v1/info`: firmware version (`git describe`, written to `include/build_info.h` by `scripts/build_info.py`), slot,
+  update state, uptime, memory.
+- `GET /api/v1/log?after=N`: the last 150 lines kept in a `LogBuffer` filled by `EspLog`; the page polls every 2 s.
+  `max_uri_handlers` raised from 8 to 16.
+- `POST /api/v1/firmware` (`OtaApi`): raw bytes streamed with `httpd_req_recv` into `Update`. Refused when it does not fit the
+  slot, is under 100 KB, or does not contain the image marker (`MagicScanner`). Before writing, the control task runs
+  `PumpController::Lockout(300)`: pump off at once, cooldown for exactly 5 minutes whatever `pumpCooldownTimeM` is
+  (survives the restart). The network watchdog does not restart the device during an upload.
+- Rollback: `verifyRollbackLater()` returns true, so the Arduino core no longer confirms the image at startup. A health task
+  (`UpdateHealth`, 1 tick per second) confirms it only after 120 s with WiFi up, clock synced, control loop alive, heap above
+  30 KB; WiFi and the clock must be up by 60 s and a WiFi outage over 30 s fails it. On failure it stores the reason and calls
+  `esp_ota_mark_app_invalid_rollback_and_reboot()`. A crash or reset before confirmation is rolled back by the bootloader itself.
+- Not tested on the board yet: all of the above. First over-the-air update needs this firmware flashed over USB.
+- Known limits: the HTTP server has one task, so an upload blocks every other request; the browser shows the progress.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

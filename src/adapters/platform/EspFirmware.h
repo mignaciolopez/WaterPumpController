@@ -17,6 +17,15 @@ namespace CE::Adapters
         /// Why the board last restarted, e.g. "poweron", "software", "panic".
         const char* ResetReason();
 
+        /// The running image passed its tests: keep it (cancels the rollback).
+        void MarkValid();
+
+        /// The running image failed its tests: go back to the previous firmware now. Does not return.
+        void RollBack();
+
+        /// True when the bootloader went back to the previous firmware because the last update was never confirmed.
+        bool PreviousUpdateWasAbandoned();
+
         /// Seconds since boot, free heap and the lowest free heap so far.
         void FillRuntime(Core::DeviceInfo& info);
     }

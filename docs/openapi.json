@@ -220,6 +220,79 @@
         }
       }
     },
+    "/firmware": {
+      "post": {
+        "operationId": "uploadFirmware",
+        "tags": [
+          "meta"
+        ],
+        "summary": "Install a new firmware",
+        "description": "The body is the firmware file (the .bin the build produces) as raw bytes. Before it writes anything the device switches the pump off and keeps it off for 5 minutes. The file goes to the other flash slot; when it is complete the answer is sent and the device restarts into it. The new firmware is then tested for a while (WiFi, clock, no crashes) and the device returns to the old one if the test fails: read /info to see the outcome. While the file arrives the device answers no other request.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Installed; the device restarts in about 2 seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a firmware of this project, too small, or the upload stalled (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another update is running (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Larger than the firmware slot (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The pump could not be switched off, or the flash write failed (INTERNAL)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/log": {
       "get": {
         "operationId": "getLog",

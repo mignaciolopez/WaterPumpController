@@ -10,6 +10,8 @@
 #include "adapters/actuators/RelaySwitch.h"
 #include "adapters/net/CommandQueue.h"
 #include "adapters/net/HttpServer.h"
+#include "adapters/net/OtaApi.h"
+#include "core/UpdateHealth.h"
 #include "adapters/net/RestApi.h"
 #include "adapters/net/WebUi.h"
 #include "adapters/net/SnapshotCache.h"
@@ -59,6 +61,7 @@ namespace CE::App
         void ShareSettings();
         void UpdateSnapshot();
         Core::DeviceInfo ReadDeviceInfo();
+        bool PrepareForUpdate();
         void HandleIncoming(const Adapters::Incoming& incoming);
 
         static constexpr const char* kTag = "Firmware";
@@ -88,6 +91,7 @@ namespace CE::App
         Adapters::WebSocketServer _server;
         Adapters::RestApi _rest;
         Adapters::WebUi _web;
+        Adapters::OtaApi _ota;
 
         Controller _controller;
         Core::NetworkWatchdog _watchdog;
@@ -101,5 +105,18 @@ namespace CE::App
         std::atomic<uint32_t> _weatherDelayMs{30000};
         std::atomic<uint32_t> _networkDelayMs{60000};
         std::atomic<uint16_t> _maxReconnects{10};
+
+        // Firmware update: the HTTP task asks, the control task (which owns the pump) does.
+        std::atomic<bool> _lockoutRequested{false};
+        std::atomic<bool> _lockoutDone{false};
+        std::atomic<uint32_t> _restartAtMs{0};   // 0 = no restart planned
+
+        // The test a freshly installed firmware takes before it is kept.
+        void HealthLoop();
+        static void HealthTask(void* self);
+        Core::UpdateStatus ReadUpdateStatus();
+        std::atomic<uint32_t> _loopBeatMs{0};          // when the control task last ran
+        std::atomic<int32_t> _testSecondsLeft{-1};     // -1 = no test running
+        bool _testing = false;
     };
 }

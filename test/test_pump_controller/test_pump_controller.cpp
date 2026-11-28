@@ -321,6 +321,58 @@ namespace
         for (const auto& m : log.messages) logged = logged || m == "Failed to persist state";
         EXPECT_TRUE(logged);
     }
+
+    TEST_F(PumpControllerTest, LockoutStopsARunningPumpAtOnceAndKeepsItOffForTheGivenTime)
+    {
+        NeedWater();
+        pump.Update();
+        ASSERT_TRUE(relay.on);
+
+        pump.Lockout(300);   // no minimum run time applies
+
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(pump.Mode(), PumpMode::Cooldown);
+
+        clock.now += 299;
+        pump.Update();
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(pump.Mode(), PumpMode::Cooldown);
+
+        clock.now += 2;
+        pump.Update();
+        EXPECT_NE(pump.Mode(), PumpMode::Cooldown);
+    }
+
+    TEST_F(PumpControllerTest, LockoutLastsTheGivenTimeEvenWhenTheConfiguredCooldownIsShorter)
+    {
+        PumpController shortCooldown{relay, low, high, clock, store, log, PumpConfig{10, 10, 1200, 60}};
+        shortCooldown.Begin();
+        shortCooldown.Lockout(300);
+
+        clock.now += 200;
+        shortCooldown.Update();
+        EXPECT_EQ(shortCooldown.Mode(), PumpMode::Cooldown);
+
+        clock.now += 101;
+        shortCooldown.Update();
+        EXPECT_NE(shortCooldown.Mode(), PumpMode::Cooldown);
+    }
+
+    TEST_F(PumpControllerTest, LockoutSurvivesARestart)
+    {
+        NeedWater();
+        pump.Update();
+        pump.Lockout(300);
+
+        PumpController restarted{relay, low, high, clock, store, log, config};
+        restarted.Begin();
+
+        EXPECT_EQ(restarted.Mode(), PumpMode::Cooldown);
+        clock.now += 301;
+        restarted.Update();
+        EXPECT_NE(restarted.Mode(), PumpMode::Cooldown);
+    }
+
 }
 
 #include "../support/Main.h"

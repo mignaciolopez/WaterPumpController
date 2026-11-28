@@ -289,6 +289,27 @@ At 115200 baud. Tags tell you where a line comes from:
 The log level is verbose (`CORE_DEBUG_LEVEL=5` in `platformio.ini`), so WiFi internals also appear. Lower it to
 reduce the noise.
 
+## Web page and updates over WiFi
+
+Open `http://<device-ip>/` in any browser (no login: keep the device on a trusted network).
+
+- **Status**: water level, pump state, temperature and humidity, firmware version and uptime. It updates live.
+- **Admin**: pump on/off, every setting (the form is built from `/api/v1/openapi.json`), the firmware update, and the log viewer.
+
+### Updating the firmware
+
+1. Build: `pio run -e esp-wrover-kit`. The file is `.pio/build/esp-wrover-kit/firmware.bin`.
+2. In **Admin > Firmware** choose the file and press *Upload and install*, or run `tools/ota.ps1 -Device <ip>`.
+3. The device switches the pump off and keeps it off for **5 minutes**, receives the file into the other flash slot, restarts
+   into it, and **tests it for about 2 minutes**: WiFi must connect, the clock must synchronize, the control loop must keep
+   running and memory must stay healthy. Then it keeps the new firmware.
+4. If the test fails, or the new firmware crashes or restarts before passing, the bootloader returns to the previous firmware.
+   `GET /api/v1/info` (and the page) then shows `update.last = rolledBack` and why.
+5. Open the page again to check the version.
+
+The first firmware with this feature must be flashed over USB once. While a file is arriving the device answers no other
+request (one HTTP task), so the page pauses; the pump is already off by then.
+
 ## Troubleshooting
 
 | Symptom | Likely cause and what to do |

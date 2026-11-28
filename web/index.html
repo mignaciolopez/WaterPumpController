@@ -56,6 +56,8 @@
   .setting .field { grid-row: 1 / span 2; grid-column: 2; text-align: right; } .setting .range { display: block; font-size: .75rem; color: var(--muted); }
   #logBox { height: 340px; overflow: auto; background: #0e1318; color: #d7dde3; border-radius: 6px; padding: 8px 10px; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
   #logBox .warn { color: #e0a84a; } #logBox .error { color: #ff7b6e; } #logBox .debug { color: #8a96a3; } #logBox .t { color: #6f7c89; }
+  progress { width: 100%; height: 14px; margin-top: 10px; }
+  .steps { margin: 10px 0 0; padding-left: 1.2em; } .steps li { color: var(--muted); } .steps li.done { color: var(--ok); } .steps li.now { color: var(--text); font-weight: 700; } .steps li.bad { color: var(--bad); font-weight: 700; }
   .hidden { display: none; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
@@ -124,6 +126,23 @@
         </div>
         <div id="pumpMsg" class="msg hidden"></div>
       </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Firmware</h2>
+      <div class="row"><span>Installed</span><span><span id="fwVersion">–</span> <span class="tag" id="fwState"></span></span></div>
+      <div class="row"><span>Running from</span><span id="fwSlot">–</span></div>
+      <p class="muted">Choose the <code>firmware.bin</code> the build produced. The pump is switched off and stays off for 5 minutes. The device then restarts into the new firmware and tests it for about 2 minutes (WiFi, clock, no crashes); if it fails, the device goes back to the version it had before. While the file is arriving the device does not answer other requests, so this page may pause.</p>
+      <input type="file" id="fwFile" accept=".bin,application/octet-stream">
+      <div class="actions"><button id="fwUpload" disabled>Upload and install</button></div>
+      <progress id="fwProgress" class="hidden" max="100" value="0"></progress>
+      <ol id="fwSteps" class="steps hidden">
+        <li id="st1">Sending the file</li>
+        <li id="st2">Installing and restarting</li>
+        <li id="st3">Testing the new firmware</li>
+        <li id="st4">Result</li>
+      </ol>
+      <div id="fwMsg" class="msg hidden"></div>
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -328,7 +347,7 @@ function renderStatus() {
   }
 }
 
-function render() { renderStatus(); }
+function render() { renderStatus(); renderFirmware(); }
 
 // ---------------------------------------------------------------- admin: pump
 async function setPump(on) {
@@ -436,6 +455,114 @@ $('settingsSave').onclick = async () => {
   } catch (e) { show(box, 'Cannot reach the device.', 'bad'); }
 };
 $('settingsRevert').onclick = () => { fillSettingsForm(true); $('settingsMsg').className = 'msg hidden'; };
+
+// ---------------------------------------------------------------- admin: firmware update
+let updating = false;
+
+function renderFirmware() {
+  const i = S.info;
+  if (!i) return;
+  $('fwVersion').textContent = i.firmware.version;
+  $('fwSlot').textContent = i.firmware.partition + ' (' + Math.round(i.firmware.imageBytes / 1024) + ' KB of ' + Math.round(i.firmware.slotBytes / 1024) + ' KB)';
+  const tag = $('fwState');
+  tag.textContent = i.firmware.state === 'testing' ? 'being tested' : i.firmware.state;
+  tag.className = 'tag ' + i.firmware.state;
+}
+
+$('fwFile').onchange = () => { $('fwUpload').disabled = updating || !$('fwFile').files.length; };
+
+function setStep(n, bad) {
+  for (let k = 1; k <= 4; k++) {
+    const li = $('st' + k);
+    li.className = bad && k === n ? 'bad' : k < n ? 'done' : k === n ? 'now' : '';
+  }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function readInfo() {
+  try {
+    const r = await fetch('/api/v1/info', { cache: 'no-store' });
+    return r.ok ? await r.json() : null;
+  } catch (e) { return null; }
+}
+
+$('fwUpload').onclick = async () => {
+  const file = $('fwFile').files[0];
+  if (!file || updating) return;
+  if (!confirm('Install ' + file.name + ' (' + Math.round(file.size / 1024) + ' KB)?\n\nThe pump will be switched off for 5 minutes.')) return;
+
+  updating = true;
+  $('fwUpload').disabled = true; $('fwFile').disabled = true;
+  const msg = $('fwMsg'), bar = $('fwProgress');
+  $('fwSteps').classList.remove('hidden'); bar.classList.remove('hidden'); bar.value = 0;
+  const before = S.info ? S.info.firmware.version : null;
+  const bootBefore = S.info ? S.info.device.uptimeS : 0;
+  const askedAt = Date.now();
+  show(msg, 'Sending ' + file.name + '…');
+  setStep(1);
+
+  const sent = await new Promise(resolve => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/v1/firmware');
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.onprogress = e => { if (e.lengthComputable) { bar.value = e.loaded / e.total * 100; show(msg, 'Sending… ' + Math.round(e.loaded / e.total * 100) + ' %'); } };
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
+    xhr.onerror = () => resolve({ status: 0, text: '' });
+    xhr.send(file);
+  });
+
+  if (sent.status !== 200) {
+    setStep(1, true);
+    show(msg, sent.status === 0
+      ? 'The connection broke while sending. Nothing was installed. See the log below.'
+      : 'The device refused the file (HTTP ' + sent.status + '): it must be the firmware.bin of this project and fit the slot. See the log below.', 'bad');
+    updating = false; $('fwFile').disabled = false; $('fwUpload').disabled = false;
+    return;
+  }
+
+  bar.value = 100;
+  setStep(2);
+  show(msg, 'Installed. The device is restarting…');
+
+  // Wait for the device to go away and come back: the uptime starts again from zero.
+  let info = null, restarted = false;
+  for (let t = 0; t < 120 && !info; t++) {
+    await sleep(2000);
+    const got = await readInfo();
+    if (!got) { restarted = true; continue; }
+    if (restarted || got.device.uptimeS < bootBefore || Date.now() - askedAt > 20000) info = got;
+  }
+  if (!info) { setStep(2, true); show(msg, 'The device did not come back within 4 minutes. Check it, then reload this page.', 'bad'); updating = false; return; }
+
+  applyInfo(info);
+  setStep(3);
+  while (info && info.update.testSecondsLeft !== null && info.firmware.state === 'testing') {
+    show(msg, 'Running ' + info.firmware.version + '. Testing it: ' + info.update.testSecondsLeft + ' s left…');
+    await sleep(3000);
+    const got = await readInfo();
+    if (got) { info = got; applyInfo(info); }
+    else show(msg, 'The device is not answering: it may be rolling back…');
+  }
+
+  // A rollback restarts the device once more: look until it answers and has settled.
+  for (let t = 0; t < 30; t++) {
+    const got = await readInfo();
+    if (got) { info = got; applyInfo(info); if (info.firmware.state !== 'testing') break; }
+    await sleep(2000);
+  }
+
+  setStep(4);
+  if (info.update.last === 'rolledBack') {
+    setStep(4, true);
+    show(msg, 'The new firmware failed (' + (info.update.reason || 'unknown reason') + '). The device went back to ' + info.firmware.version + '.', 'bad');
+  } else if (info.firmware.version !== before) {
+    show(msg, 'Done. The new firmware ' + info.firmware.version + ' passed its tests and is kept.', 'ok');
+  } else {
+    show(msg, 'The device runs ' + info.firmware.version + ' (the same version as before the update).', 'ok');
+  }
+  updating = false; $('fwFile').disabled = false; $('fwUpload').disabled = !$('fwFile').files.length;
+};
 
 // ---------------------------------------------------------------- admin: log viewer
 let logNext = 0, logBusy = false;

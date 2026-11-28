@@ -89,6 +89,10 @@ namespace CE::Core
         /// Manual/level command. Returns why it was refused (TooSoon, Cooldown, ...).
         PumpResult Request(bool on);
 
+        /// Switches the pump off now (even before the minimum run time) and keeps it off for `seconds`,
+        /// whatever the configured cooldown is. Used before a firmware update. The lockout survives a restart.
+        void Lockout(uint32_t seconds);
+
         void SetConfig(const PumpConfig& config);
 
         const PumpState& State() const { return _state; }

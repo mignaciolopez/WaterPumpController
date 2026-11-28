@@ -103,6 +103,9 @@ namespace CE::App
             ++_revision;   // the cached state changed
         }
         const Core::SensorRange& GetSensorRange() const { return _sensorRange; }
+        /// Switches the pump off now and keeps it off for `seconds` (before a firmware update).
+        void LockoutPump(uint32_t seconds) { _pump.Lockout(seconds); }
+
         const Core::PumpState& GetPumpState() const { return _pump.State(); }
         bool HasLevel() const { return _tank.HasLevel(); }
         float LevelCm() const { return _tank.LevelCm(); }

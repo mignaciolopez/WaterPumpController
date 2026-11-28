@@ -10,6 +10,9 @@ namespace CE::App
 {
     namespace
     {
+        constexpr uint32_t kUpdateLockoutS = 5 * 60;      // the pump rests this long after an update starts
+        constexpr int kLockoutWaitMs = 3000;              // how long the upload waits for the control task to switch the pump off
+        constexpr uint32_t kRestartAfterUpdateMs = 1500;  // lets the answer reach the browser before restarting
         // Stack sizes in bytes, priorities: the control task must win over the others.
         constexpr uint32_t kControlStack = 8192;
         constexpr uint32_t kSensorStack  = 4096;
@@ -51,6 +54,7 @@ namespace CE::App
           _server(_http, _commands, _log),
           _rest(_http, _commands, _snapshot),
           _web(_http),
+          _ota(_http),
           _controller(_relay, _xkcLow, _xkcHigh, _clock, _store, _log, _server),
           _watchdog(_wifi, _restarter, _log)
     {
@@ -98,11 +102,13 @@ namespace CE::App
         }
 
         _log.SetBuffer(&_logBuffer);
+        _ota.SetPrepare([this] { return PrepareForUpdate(); });
+        _ota.SetOnInstalled([this] { _restartAtMs = std::max<uint32_t>(1, millis() + kRestartAfterUpdateMs); });
         _rest.SetLogSource(&_logBuffer);
         _rest.SetInfoProvider([this] { return ReadDeviceInfo(); });
 
         UpdateSnapshot();  // so a REST read before the first control loop already has data
-        if (!_http.Begin() || !_server.Begin() || !_rest.Begin() || !_web.Begin())  // start, then register /ws/v1 and /api/v1/...
+        if (!_http.Begin() || !_server.Begin() || !_rest.Begin() || !_web.Begin() || !_ota.Begin())  // start, then register /ws/v1 and /api/v1/...
         {
             _log.Log(Core::LogLevel::Error, kTag, "HTTP server failed to start");
             return false;
@@ -121,6 +127,15 @@ namespace CE::App
             xTaskCreate(ControlTask, "control", kControlStack, this, kControlPriority, nullptr) == pdPASS &&
             xTaskCreate(SensorTask, "sensor", kSensorStack, this, kSensorPriority, nullptr) == pdPASS &&
             xTaskCreate(NetworkTask, "network", kNetworkStack, this, kNetworkPriority, nullptr) == pdPASS;
+
+        _loopBeatMs = millis();
+        if (started && Adapters::EspFirmware::Read().state == Core::ImageState::Testing)
+        {
+            _testing = true;
+            _testSecondsLeft = 120;
+            if (xTaskCreate(HealthTask, "health", 4096, this, 2, nullptr) != pdPASS)
+                _log.Log(Core::LogLevel::Error, kTag, "Cannot start the update test: the new firmware is kept as it is");
+        }
 
         if (!started) _log.Log(Core::LogLevel::Error, kTag, "Cannot start tasks");
         return started;
@@ -152,11 +167,106 @@ namespace CE::App
         _maxReconnects = static_cast<uint16_t>(settings.maxReconnects);
     }
 
+    // Stored in the settings file: 1 = the last update was kept, 2 = it was rolled back (and why).
+    namespace
+    {
+        constexpr const char* kKeyUpdateResult = "ota.res";
+        constexpr const char* kKeyUpdateFailure = "ota.why";
+    }
+
+    Core::UpdateStatus Firmware::ReadUpdateStatus()
+    {
+        Core::UpdateStatus status;
+        status.testSecondsLeft = _testSecondsLeft.load();
+
+        int64_t result = 0, why = 0;
+        _store.GetI64(kKeyUpdateResult, result);
+        _store.GetI64(kKeyUpdateFailure, why);
+
+        if (result == 1) status.last = Core::UpdateResult::Succeeded;
+        else if (result == 2)
+        {
+            status.last = Core::UpdateResult::RolledBack;
+            status.reason = Core::HealthFailureText(static_cast<Core::HealthFailure>(why));
+        }
+        else if (Adapters::EspFirmware::PreviousUpdateWasAbandoned())
+        {
+            // The new firmware never got to say anything: the bootloader went back on its own.
+            status.last = Core::UpdateResult::RolledBack;
+            status.reason = Core::HealthFailureText(Core::HealthFailure::Crashed);
+        }
+        return status;
+    }
+
+    void Firmware::HealthTask(void* self)
+    {
+        static_cast<Firmware*>(self)->HealthLoop();
+    }
+
+    void Firmware::HealthLoop()
+    {
+        Core::UpdateHealth health;
+        _log.Log(Core::LogLevel::Info, kTag, "New firmware: testing it before keeping it (WiFi, clock, no crashes)");
+
+        for (;;)
+        {
+            vTaskDelay(pdMS_TO_TICKS(1000));
+
+            Core::HealthInputs inputs;
+            inputs.wifiUp = _wifi.IsConnected();
+            inputs.clockSynced = _clock.IsSynced();
+            inputs.loopStalledS = (millis() - _loopBeatMs.load()) / 1000;
+            inputs.freeHeap = ESP.getFreeHeap();
+
+            const Core::HealthVerdict verdict = health.Tick(inputs);
+            _testSecondsLeft = static_cast<int32_t>(health.SecondsLeft());
+
+            if (verdict.result == Core::HealthResult::Healthy)
+            {
+                Adapters::EspFirmware::MarkValid();
+                _store.SetI64(kKeyUpdateResult, 1);
+                _store.SetI64(kKeyUpdateFailure, 0);
+                _store.Commit();
+                _testSecondsLeft = -1;
+                _log.Log(Core::LogLevel::Info, kTag, "New firmware passed its tests: kept");
+                vTaskDelete(nullptr);
+            }
+
+            if (verdict.result == Core::HealthResult::Failed)
+            {
+                char message[120];
+                snprintf(message, sizeof message, "New firmware failed its tests (%s): going back to the previous one",
+                         Core::HealthFailureText(verdict.failure));
+                _log.Log(Core::LogLevel::Error, kTag, message);
+
+                _store.SetI64(kKeyUpdateResult, 2);
+                _store.SetI64(kKeyUpdateFailure, static_cast<int64_t>(verdict.failure));
+                _store.Commit();
+                vTaskDelay(pdMS_TO_TICKS(500));   // lets the lines above leave
+                Adapters::EspFirmware::RollBack();
+            }
+        }
+    }
+
+    bool Firmware::PrepareForUpdate()
+    {
+        _lockoutDone = false;
+        _lockoutRequested = true;
+        for (int waited = 0; waited < kLockoutWaitMs; waited += 20)
+        {
+            if (_lockoutDone) return true;
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+        _lockoutRequested = false;
+        return false;
+    }
+
     Core::DeviceInfo Firmware::ReadDeviceInfo()
     {
         Core::DeviceInfo info;
         info.firmware = Adapters::EspFirmware::Read();
         Adapters::EspFirmware::FillRuntime(info);
+        info.update = ReadUpdateStatus();
         info.timeSynced = _clock.IsSynced();
         info.timeUnix = _clock.NowS();
         return info;
@@ -213,6 +323,17 @@ namespace CE::App
                 received = _commands.Poll(incoming, 0);
             }
 
+            _loopBeatMs = millis();
+
+            if (_lockoutRequested.exchange(false))
+            {
+                _controller.LockoutPump(kUpdateLockoutS);
+                _lockoutDone = true;
+            }
+
+            const uint32_t restartAt = _restartAtMs.load();
+            if (restartAt != 0 && static_cast<int32_t>(millis() - restartAt) >= 0) _restarter.Restart();
+
             ShareSettings();
             _controller.Update();
             UpdateSnapshot();
@@ -266,7 +387,7 @@ namespace CE::App
             Core::NetworkWatchdogConfig config;
             config.reconnectsBeforeRestart = _maxReconnects.load();
             _watchdog.SetConfig(config);
-            _watchdog.Tick();
+            if (!_ota.Busy()) _watchdog.Tick();   // an upload keeps the HTTP task busy: do not restart in the middle of it
         }
     }
 }

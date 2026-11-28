@@ -68,7 +68,7 @@ writes go through the same command queue and wait for the control task's result.
 ## Keeping the REST description honest
 `GET /api/v1/openapi.json` (`adapters/codec/OpenApi.cpp`) is built from the firmware's own tables (settings, error codes,
 pump modes). Adding or changing an endpoint, a state field or a setting means updating the description in the same change;
-`test_openapi` checks it against the tables, and `docs/openapi.json` must be regenerated (see `docs/rest-api.md`).
+`test_openapi` checks it against the tables (new endpoints, such as `/info`, `/log` and `/firmware`, are described there too), and `docs/openapi.json` must be regenerated (see `docs/rest-api.md`).
 
 ## Protocol (versioned JSON)
 Full specification lives in `docs/protocol.md`.

@@ -118,6 +118,27 @@ namespace CE::Adapters::OpenApi
                 JsonResponse(get["responses"].to<JsonObject>(), "200", "Firmware and device information", "Info");
             }
             {
+                const JsonObject post = paths["/firmware"]["post"].to<JsonObject>();
+                post["operationId"] = "uploadFirmware";
+                post["tags"].add("meta");
+                post["summary"] = "Install a new firmware";
+                post["description"] = "The body is the firmware file (the .bin the build produces) as raw bytes. Before it writes anything "
+                                      "the device switches the pump off and keeps it off for 5 minutes. The file goes to the other flash "
+                                      "slot; when it is complete the answer is sent and the device restarts into it. The new firmware is "
+                                      "then tested for a while (WiFi, clock, no crashes) and the device returns to the old one if the test "
+                                      "fails: read /info to see the outcome. While the file arrives the device answers no other request.";
+                const JsonObject body = post["requestBody"].to<JsonObject>();
+                body["required"] = true;
+                body["content"]["application/octet-stream"]["schema"]["type"] = "string";
+                body["content"]["application/octet-stream"]["schema"]["format"] = "binary";
+                const JsonObject responses = post["responses"].to<JsonObject>();
+                JsonResponse(responses, "200", "Installed; the device restarts in about 2 seconds", "Ok");
+                JsonResponse(responses, "400", "Not a firmware of this project, too small, or the upload stalled (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "409", "Another update is running (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "413", "Larger than the firmware slot (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "500", "The pump could not be switched off, or the flash write failed (INTERNAL)", "Error");
+            }
+            {
                 const JsonObject get = paths["/log"]["get"].to<JsonObject>();
                 get["operationId"] = "getLog";
                 get["tags"].add("meta");

@@ -53,6 +53,21 @@ namespace CE::Adapters::EspFirmware
         return info;
     }
 
+    void MarkValid()
+    {
+        esp_ota_mark_app_valid_cancel_rollback();
+    }
+
+    void RollBack()
+    {
+        esp_ota_mark_app_invalid_rollback_and_reboot();
+    }
+
+    bool PreviousUpdateWasAbandoned()
+    {
+        return esp_ota_get_last_invalid_partition() != nullptr;
+    }
+
     const char* ResetReason()
     {
         switch (esp_reset_reason())
@@ -78,4 +93,11 @@ namespace CE::Adapters::EspFirmware
         info.freeHeap = ESP.getFreeHeap();
         info.minFreeHeap = ESP.getMinFreeHeap();
     }
+}
+
+// The Arduino core confirms a new image on its own at startup unless this says otherwise. We confirm it
+// ourselves, only after the image has run healthy for a while (see UpdateHealth).
+extern "C" bool verifyRollbackLater()
+{
+    return true;
 }
