@@ -24,6 +24,11 @@ namespace CE::App
         /* weatherSensor  */ WeatherSensorType::Dht11,
         /* weatherPin     */ 12,  // DHT11 data
 
+        /* ledRedPin      */ 32,
+        /* ledGreenPin    */ 33,
+        /* ledBluePin     */ 22,
+        /* ledCommonAnode */ false,  // common cathode: common pin to GND
+
         /* wifiSsid       */ WIFI_SSID,
         /* wifiPassword   */ WIFI_PASS,
         /* ntpServer      */ "pool.ntp.org",

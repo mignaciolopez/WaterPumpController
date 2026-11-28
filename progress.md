@@ -275,6 +275,11 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
   Setting descriptions come from the OpenAPI document, so Spanish ones live in `ES_SETTINGS` (by setting name).
 - The choice is stored in localStorage and in a `lang` cookie; the default is the browser's language. Log lines stay in English.
 
+## Status LED
+- RGB LED on GPIO 32 (red), 33 (green), 22 (blue); profile fields `ledRedPin/GreenPin/BluePin/CommonAnode`. `DecideLed` (core, tested): red for a fault, blue when not ready, green otherwise. The control loop shows it every cycle; `RgbLed` only writes pins when the colour changes.
+- Waiting for the clock (pump fault `noTime`) is blue, not red. Runtime distance-reading failures are not red (silence in the blind zone is normal).
+- Not tested on the board.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

@@ -13,6 +13,7 @@
 #include "adapters/actuators/RelaySwitch.h"
 #include "adapters/net/CommandQueue.h"
 #include "adapters/net/HttpServer.h"
+#include "adapters/actuators/RgbLed.h"
 #include "adapters/net/OtaApi.h"
 #include "core/UpdateHealth.h"
 #include "core/WifiConfig.h"
@@ -100,6 +101,8 @@ namespace CE::App
         Adapters::WebSocketServer _server;
         Adapters::RestApi _rest;
         Adapters::WebUi _web;
+        Adapters::RgbLed _led;
+        std::atomic<bool> _systemFault{false};   // storage / sensor start failed, or memory corruption
         Adapters::OtaApi _ota;
 
         Controller _controller;

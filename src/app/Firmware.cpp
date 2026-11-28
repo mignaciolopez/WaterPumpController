@@ -54,6 +54,7 @@ namespace CE::App
           _server(_http, _commands, _log),
           _rest(_http, _commands, _snapshot),
           _web(_http),
+          _led(profile.ledRedPin, profile.ledGreenPin, profile.ledBluePin, profile.ledCommonAnode),
           _ota(_http),
           _controller(_relay, _xkcLow, _xkcHigh, _clock, _store, _log, _server),
           _watchdog(_wifi, _restarter, _log)
@@ -71,6 +72,7 @@ namespace CE::App
 
         // Pins first: the relay must be off before anything else can go wrong.
         _relay.Begin();
+        _led.Begin();   // blue: starting
         _xkcLow.Begin();
         _xkcHigh.Begin();
 
@@ -79,12 +81,18 @@ namespace CE::App
         const bool distanceReady =
             _distanceType == DistanceSensorType::A02YYUW_UART ? _distanceUart.Begin() : _distancePwm.Begin();
         if (!distanceReady)
+        {
+            _systemFault = true;
             _log.Log(Core::LogLevel::Error, kTag, "Distance sensor failed to start; level will be unknown");
+        }
 
         if (_dht) _dht->Begin();
 
         if (!_store.Begin())
+        {
+            _systemFault = true;
             _log.Log(Core::LogLevel::Error, kTag, "Storage unavailable: settings and pump state will not persist");
+        }
 
         _controller.Begin();
         _controller.SetWeatherSensorPresent(_weatherSensor != nullptr);
@@ -405,6 +413,15 @@ namespace CE::App
             _loopBeatMs = millis();
             StepWifi();
 
+            Core::StatusInputs light;
+            light.wifiUp = _wifi.IsConnected();
+            light.clockSynced = _clock.IsSynced();
+            light.updating = _ota.Busy() || _restartAtMs.load() != 0;
+            light.testingFirmware = _testSecondsLeft.load() >= 0;
+            light.pumpFault = _controller.GetPumpState().fault;
+            light.systemFault = _systemFault.load();
+            _led.Show(Core::DecideLed(light));
+
             if (_lockoutRequested.exchange(false))
             {
                 _controller.LockoutPump(kUpdateLockoutS);
@@ -422,6 +439,7 @@ namespace CE::App
                 !heap_caps_check_integrity_all(true))
             {
                 heapDamaged = true;  // the details were printed above; log the rest only once
+                _systemFault = true;
                 _log.Log(Core::LogLevel::Error, kTag,
                          "HEAP CORRUPTION DETECTED: something wrote outside its memory. See the REST/WS lines before this one.");
             }

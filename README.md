@@ -104,6 +104,9 @@ Pins come from `src/app/profiles/EspWroverKit.h`.
 | XKC_Y23 **High** | **27** | Sensor output | Same as above |
 | A02YYUW **TX** | **19** | ESP32 RX | The sensor's TX goes to GPIO 19 (echo) |
 | A02YYUW **RX** | **18** | ESP32 TX | The sensor's RX goes to GPIO 18 (trigger) |
+| Status LED **red** | **32** | LED red leg, through 220 Ohm | Common cathode: the LED's long leg to GND |
+| Status LED **green** | **33** | LED green leg, through 220 Ohm | |
+| Status LED **blue** | **22** | LED blue leg, through 220 Ohm | |
 | DHT11 **data** | **21** | Sensor data pin | Optional. The module needs a pull-up on the data line (most DHT breakout boards have one; a bare sensor needs about 4.7-10 kOhm to 3.3 V) |
 
 ```
@@ -117,6 +120,16 @@ Pins come from `src/app/profiles/EspWroverKit.h`.
    3V3 / 5V / GND +-------------------+   (each module on the supply its datasheet asks for;
                                            all grounds joined)
 ```
+
+### Status LED
+
+| Colour | Meaning |
+|---|---|
+| **Blue** | Not ready: starting, no WiFi, the clock is not set yet, a firmware update is arriving, or a new firmware is in its test period |
+| **Green** | All fine: WiFi up, clock set, no fault |
+| **Red** | A fault: the level sensors disagree (`sensorInconsistent`), storage or the distance sensor failed to start, or memory corruption was detected |
+
+A fault wins over everything. For a common-anode LED (long leg to 3.3 V) set `ledCommonAnode` to `true` in the profile; to leave the LED out set the three pins to `kNoPin`.
 
 Placement:
 

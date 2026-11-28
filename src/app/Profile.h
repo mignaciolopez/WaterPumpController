@@ -4,6 +4,8 @@
 
 namespace CE::App
 {
+    inline constexpr uint8_t kNoPin = 255;
+
     /// Which distance sensor (and mode) a device uses.
     enum class DistanceSensorType : uint8_t
     {
@@ -35,6 +37,12 @@ namespace CE::App
 
         WeatherSensorType weatherSensor;
         uint8_t weatherPin;         // DHT data pin (ignored when weatherSensor is None)
+
+        // Status LED (RGB). Set all three pins to kNoPin for no LED.
+        uint8_t ledRedPin;
+        uint8_t ledGreenPin;
+        uint8_t ledBluePin;
+        bool    ledCommonAnode;     // true: the LED's common pin goes to 3.3 V instead of GND
 
         const char* wifiSsid;
         const char* wifiPassword;
