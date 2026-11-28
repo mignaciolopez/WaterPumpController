@@ -55,7 +55,7 @@ namespace CE::App
           _server(_http, _commands, _log),
           _rest(_http, _commands, _snapshot),
           _web(_http),
-          _led(profile.ledRedPin, profile.ledGreenPin, profile.ledBluePin, profile.ledCommonAnode),
+          _led(profile.ledRedPin, profile.ledGreenPin, profile.ledBluePin, profile.ledCommonAnode, profile.ledYellowGreen),
           _ota(_http),
           _controller(_relay, _xkcLow, _xkcHigh, _clock, _store, _log, _server),
           _watchdog(_wifi, _restarter, _log)

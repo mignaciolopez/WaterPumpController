@@ -7,7 +7,7 @@ using namespace CE::Core;
 namespace
 {
     const LedPattern kSteadyGreen{LedColor::Green, false};
-    const LedPattern kBlinkGreen{LedColor::Green, true};
+    const LedPattern kSteadyYellow{LedColor::Yellow, false};
     const LedPattern kSteadyBlue{LedColor::Blue, false};
     const LedPattern kBlinkBlue{LedColor::Blue, true};
     const LedPattern kSteadyRed{LedColor::Red, false};
@@ -26,11 +26,11 @@ namespace
         EXPECT_EQ(DecideLed(AllFine()), kSteadyGreen);
     }
 
-    TEST(StatusLightTest, BlinkingGreenWhileThePumpRuns)
+    TEST(StatusLightTest, SteadyYellowWhileThePumpRuns)
     {
         StatusInputs in = AllFine();
         in.pumpOn = true;
-        EXPECT_EQ(DecideLed(in), kBlinkGreen);
+        EXPECT_EQ(DecideLed(in), kSteadyYellow);
     }
 
     TEST(StatusLightTest, SteadyBlueWhileStartingWithNoWifi)
@@ -121,7 +121,7 @@ namespace
         EXPECT_EQ(DecideLed(in), kSteadyGreen);
 
         in.pumpOn = true;
-        EXPECT_EQ(DecideLed(in), kBlinkGreen);
+        EXPECT_EQ(DecideLed(in), kSteadyYellow);
     }
 
     TEST(StatusLightTest, NoWifiStaysBlueEvenWhenASensorIsSilent)

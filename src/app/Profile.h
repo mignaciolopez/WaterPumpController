@@ -43,6 +43,7 @@ namespace CE::App
         uint8_t ledGreenPin;
         uint8_t ledBluePin;
         bool    ledCommonAnode;     // true: the LED's common pin goes to 3.3 V instead of GND
+        uint8_t ledYellowGreen;     // 0..255: green mixed into red to make yellow (lower it if the yellow looks green)
 
         const char* wifiSsid;
         const char* wifiPassword;

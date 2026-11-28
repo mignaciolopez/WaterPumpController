@@ -28,6 +28,7 @@ namespace CE::App
         /* ledGreenPin    */ 33,
         /* ledBluePin     */ 22,
         /* ledCommonAnode */ false,  // common cathode: common pin to GND
+        /* ledYellowGreen */ 110,    // yellow = full red + this much green; adjust to your LED
 
         /* wifiSsid       */ WIFI_SSID,
         /* wifiPassword   */ WIFI_PASS,

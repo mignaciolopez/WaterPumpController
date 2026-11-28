@@ -4,7 +4,7 @@
 
 namespace CE::Core
 {
-    enum class LedColor : uint8_t { Off, Blue, Green, Red };
+    enum class LedColor : uint8_t { Off, Blue, Green, Yellow, Red };
 
     /// A colour, steady or blinking.
     struct LedPattern
@@ -35,7 +35,7 @@ namespace CE::Core
     ///   Blue, blinking  firmware work: an update is arriving, or the new firmware is being tested
     ///   Blue, steady    not ready: starting, no WiFi, the clock is not set yet
     ///   Red, blinking   a sensor has no data (distance or weather), after the startup grace period
-    ///   Green, blinking all fine and the pump is running
+    ///   Yellow, steady  all fine and the pump is running
     ///   Green, steady   all fine
     /// Waiting for the clock is "not ready" (blue), not a fault.
     inline LedPattern DecideLed(const StatusInputs& in)
@@ -44,6 +44,7 @@ namespace CE::Core
         if (in.updating || in.testingFirmware) return {LedColor::Blue, true};
         if (!in.wifiUp || !in.clockSynced) return {LedColor::Blue, false};
         if (!in.startupGrace && (in.distanceMissing || in.weatherMissing)) return {LedColor::Red, true};
-        return {LedColor::Green, in.pumpOn};
+        if (in.pumpOn) return {LedColor::Yellow, false};
+        return {LedColor::Green, false};
     }
 }

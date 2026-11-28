@@ -60,6 +60,19 @@
   #logBox .warn { color: #e0a84a; } #logBox .error { color: #ff7b6e; } #logBox .debug { color: #8a96a3; } #logBox .t { color: #6f7c89; }
   progress { width: 100%; height: 14px; margin-top: 10px; }
   .steps { margin: 10px 0 0; padding-left: 1.2em; } .steps li { color: var(--muted); } .steps li.done { color: var(--ok); } .steps li.now { color: var(--text); font-weight: 700; } .steps li.bad { color: var(--bad); font-weight: 700; }
+  .led-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  .led-table th, .led-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .led-table th { white-space: nowrap; font-weight: 700; }
+  .led-cell { width: 2.4em; }
+  .dot { display: inline-block; width: 1.4em; height: 1.4em; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 2px var(--line); vertical-align: middle; }
+  .dot.red { background: #e53935; } .dot.green { background: #2fb457; } .dot.blue { background: #2f7de1; } .dot.yellow { background: #f2c230; }
+  .dot.blink { animation: ledblink 1s steps(1) infinite; }
+  @keyframes ledblink { 50% { opacity: .12; } }
+  @media (prefers-reduced-motion: reduce) { .dot.blink { animation: none; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 .35em var(--card); } }
+  #view-manual .card { margin-top: 16px; } #view-manual .card:first-child { margin-top: 0; }
+  #view-manual ul { padding-left: 1.2em; } #view-manual li { margin: 4px 0; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: var(--bg); padding: 0 .3em; border-radius: 4px; }
+  html[lang="es"] .m-en, html:not([lang="es"]) .m-es { display: none; }
   .hidden { display: none; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
@@ -70,6 +83,7 @@
   <nav>
     <a href="#status" data-view="status">Status</a>
     <a href="#admin" data-view="admin">Admin</a>
+    <a href="#manual" data-view="manual">Manual</a>
   </nav>
   <span id="conn">offline</span>
 </header>
@@ -189,6 +203,117 @@
         <button id="logClear" class="secondary">Clear view</button>
       </div>
     </div>
+  </section>
+
+  <!-- ============================== MANUAL ============================== -->
+  <section id="view-manual" class="hidden">
+<div class="m-en">
+  <div class="card">
+    <h2>Status LED</h2>
+    <p>The LED on the device shows its state at a glance. When two rows apply, the one higher in the list wins.</p>
+<table class="led-table">
+<tr><td class="led-cell"><span class="dot red"></span></td><th>Red, steady</th><td>A fault: the two level sensors disagree, or storage or memory failed. The pump stays off.</td></tr>
+<tr><td class="led-cell"><span class="dot blue blink"></span></td><th>Blue, blinking</th><td>Firmware work: a new firmware is arriving, or the new firmware is in its 2-minute test.</td></tr>
+<tr><td class="led-cell"><span class="dot blue"></span></td><th>Blue, steady</th><td>Not ready: starting up, no WiFi, or the clock is not set yet.</td></tr>
+<tr><td class="led-cell"><span class="dot red blink"></span></td><th>Red, blinking</th><td>A sensor has no data: the distance sensor gives no valid level, or the weather sensor gives no valid reading. Not reported right after power-up.</td></tr>
+<tr><td class="led-cell"><span class="dot yellow"></span></td><th>Yellow, steady</th><td>All fine, and the pump is running.</td></tr>
+<tr><td class="led-cell"><span class="dot green"></span></td><th>Green, steady</th><td>All fine. The pump is stopped.</td></tr>
+</table>
+    <p class="muted">Wiring: red on GPIO 32 through 150 &Omega;, green on GPIO 33 through 100 &Omega;, blue on GPIO 22 through 100 &Omega;; the LED's long leg (common cathode) to GND. Green and blue LEDs drop about 3 V (red about 2 V), so on 3.3 V they get a smaller resistor, and they look brighter than the red one: if the yellow looks green, lower <code>ledYellowGreen</code> in the profile.</p>
+  </div>
+
+  <div class="card">
+    <h2>Status page</h2>
+    <p><b>Water level</b> is measured from the bottom of the tank up. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Weather</b> is the temperature and humidity at the tank. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
+  </div>
+
+  <div class="card">
+    <h2>How the pump decides</h2>
+    <ul>
+      <li>It <b>starts</b> when the low sensor stops seeing water, and <b>stops</b> when the high sensor sees water.</li>
+      <li>It will not start again within 10 seconds of stopping, and a stop request is not accepted within 10 seconds of starting.</li>
+      <li>After <b>20 minutes</b> of continuous running it stops and rests for <b>60 minutes</b> (both can be changed in Settings).</li>
+      <li>It stays off until the clock is set (about 30 seconds after power-up), and if the two sensors disagree.</li>
+      <li>The distance sensor shows the level, but it does not control the pump.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Admin page</h2>
+    <ul>
+      <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply.</li>
+      <li><b>WiFi:</b> join another network. It is tried for 30 seconds; if it does not connect, the device goes back to the previous one. The device may get a new address: look for it in your router.</li>
+      <li><b>Firmware:</b> choose the <i>firmware.bin</i> and press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. The device restarts into the new firmware and tests it for about 2 minutes (blue, blinking); if the test fails, it goes back to the previous version by itself. Open this page again to check the version.</li>
+      <li><b>Settings:</b> every adjustable value, with its allowed range. Change what you need and press <i>Save changes</i>.</li>
+      <li><b>Language:</b> English or Spanish, at the bottom of Settings. It is remembered in this browser.</li>
+      <li><b>Log:</b> the device's latest messages, for finding out what happened.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>If something looks wrong</h2>
+    <ul>
+      <li><b>Red, steady:</b> check that the low sensor is at or below the high one, and their wiring. See the Log.</li>
+      <li><b>Red, blinking:</b> the Log says which sensor has no data. Check its wiring and power.</li>
+      <li><b>Blue, steady for a long time:</b> no WiFi. Check the network and the signal.</li>
+      <li><b>The page does not open:</b> use the device's current address (see your router). Update the page after a WiFi change.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="m-es">
+  <div class="card">
+    <h2>LED de estado</h2>
+    <p>El LED del dispositivo muestra su estado de un vistazo. Cuando se cumplen dos filas, gana la que está más arriba en la lista.</p>
+<table class="led-table">
+<tr><td class="led-cell"><span class="dot red"></span></td><th>Rojo, fijo</th><td>Una falla: los dos sensores de nivel no coinciden, o fallaron el almacenamiento o la memoria. La bomba permanece apagada.</td></tr>
+<tr><td class="led-cell"><span class="dot blue blink"></span></td><th>Azul, parpadeando</th><td>Trabajo de firmware: está llegando un firmware nuevo, o el nuevo firmware está en su prueba de 2 minutos.</td></tr>
+<tr><td class="led-cell"><span class="dot blue"></span></td><th>Azul, fijo</th><td>No está listo: iniciando, sin WiFi, o el reloj todavía no está en hora.</td></tr>
+<tr><td class="led-cell"><span class="dot red blink"></span></td><th>Rojo, parpadeando</th><td>Un sensor no tiene datos: el sensor de distancia no da un nivel válido, o el sensor de clima no da una lectura válida. No se avisa justo después de encender.</td></tr>
+<tr><td class="led-cell"><span class="dot yellow"></span></td><th>Amarillo, fijo</th><td>Todo bien, y la bomba está funcionando.</td></tr>
+<tr><td class="led-cell"><span class="dot green"></span></td><th>Verde, fijo</th><td>Todo bien. La bomba está detenida.</td></tr>
+</table>
+    <p class="muted">Conexión: rojo en GPIO 32 con 150 &Omega;, verde en GPIO 33 con 100 &Omega;, azul en GPIO 22 con 100 &Omega;; la pata larga del LED (cátodo común) a GND. Los LED verde y azul caen unos 3 V (el rojo unos 2 V), por eso con 3,3 V llevan una resistencia menor y se ven más brillantes que el rojo: si el amarillo se ve verdoso, baje <code>ledYellowGreen</code> en el perfil.</p>
+  </div>
+
+  <div class="card">
+    <h2>Página de estado</h2>
+    <p><b>Nivel de agua</b> se mide desde el fondo del tanque hacia arriba. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Clima</b> es la temperatura y la humedad en el tanque. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
+  </div>
+
+  <div class="card">
+    <h2>Cómo decide la bomba</h2>
+    <ul>
+      <li><b>Arranca</b> cuando el sensor bajo deja de ver agua, y <b>se detiene</b> cuando el sensor alto ve agua.</li>
+      <li>No vuelve a arrancar antes de 10 segundos desde que se detuvo, y no acepta una orden de parada antes de 10 segundos desde que arrancó.</li>
+      <li>Tras <b>20 minutos</b> de funcionamiento continuo se detiene y descansa <b>60 minutos</b> (ambos valores se cambian en Ajustes).</li>
+      <li>Permanece apagada hasta que el reloj esté en hora (unos 30 segundos después de encender) y si los dos sensores no coinciden.</li>
+      <li>El sensor de distancia muestra el nivel, pero no controla la bomba.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Página de administración</h2>
+    <ul>
+      <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes.</li>
+      <li><b>WiFi:</b> unirse a otra red. Se prueba durante 30 segundos; si no se conecta, el dispositivo vuelve a la anterior. Puede recibir otra dirección: búsquela en su router.</li>
+      <li><b>Firmware:</b> elija el <i>firmware.bin</i> y pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. El dispositivo se reinicia con el nuevo firmware y lo prueba unos 2 minutos (azul, parpadeando); si la prueba falla, vuelve solo a la versión anterior. Abra esta página otra vez para ver la versión.</li>
+      <li><b>Ajustes:</b> todos los valores configurables, con su rango permitido. Cambie lo que necesite y pulse <i>Guardar cambios</i>.</li>
+      <li><b>Idioma:</b> inglés o español, al final de Ajustes. Se recuerda en este navegador.</li>
+      <li><b>Registro:</b> los últimos mensajes del dispositivo, para saber qué ocurrió.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Si algo parece estar mal</h2>
+    <ul>
+      <li><b>Rojo, fijo:</b> compruebe que el sensor bajo esté a la misma altura o más abajo que el alto, y su cableado. Vea el Registro.</li>
+      <li><b>Rojo, parpadeando:</b> el Registro indica qué sensor no tiene datos. Revise su cableado y alimentación.</li>
+      <li><b>Azul, fijo durante mucho tiempo:</b> no hay WiFi. Revise la red y la señal.</li>
+      <li><b>La página no abre:</b> use la dirección actual del dispositivo (véala en su router). Actualice la página después de cambiar el WiFi.</li>
+    </ul>
+  </div>
+</div>
   </section>
 </main>
 
@@ -847,7 +972,7 @@ $('langSelect').onchange = () => { LANG = $('langSelect').value === 'es' ? 'es' 
 // ---------------------------------------------------------------- navigation
 function route() {
   const view = (location.hash || '#status').slice(1);
-  for (const section of ['status', 'admin']) $('view-' + section).classList.toggle('hidden', section !== view);
+  for (const section of ['status', 'admin', 'manual']) $('view-' + section).classList.toggle('hidden', section !== view);
   for (const a of document.querySelectorAll('nav a')) a.classList.toggle('active', a.dataset.view === view);
 }
 window.addEventListener('hashchange', () => { route(); pollLog(); });
