@@ -6,13 +6,21 @@ namespace CE::Core
 {
     enum class LedColor : uint8_t { Off, Blue, Green, Yellow, Red };
 
-    /// A colour, steady or blinking.
+    enum class LedEffect : uint8_t
+    {
+        Steady,
+        Blink,        // 1 per second
+        FastBlink,    // 4 per second
+        Breathe       // fades in and out slowly
+    };
+
+    /// A colour and how it is shown.
     struct LedPattern
     {
         LedColor color = LedColor::Off;
-        bool blink = false;
+        LedEffect effect = LedEffect::Steady;
 
-        bool operator==(const LedPattern& other) const { return color == other.color && blink == other.blink; }
+        bool operator==(const LedPattern& other) const { return color == other.color && effect == other.effect; }
     };
 
     /// What decides the status LED.
@@ -20,7 +28,8 @@ namespace CE::Core
     {
         bool wifiUp = false;
         bool clockSynced = false;
-        bool updating = false;          // a firmware file is arriving, or the device is about to restart into it
+        bool uploading = false;         // a firmware file is arriving
+        bool restarting = false;        // the firmware is installed and the device is about to restart into it
         bool testingFirmware = false;   // a freshly installed firmware is in its test period
         PumpFault pumpFault = PumpFault::None;
         bool systemFault = false;       // storage unavailable, memory corruption...
@@ -31,20 +40,24 @@ namespace CE::Core
     };
 
     /// In priority order:
-    ///   Red, steady     a fault: the level sensors disagree, or storage / memory failed
-    ///   Blue, blinking  firmware work: an update is arriving, or the new firmware is being tested
-    ///   Blue, steady    not ready: starting, no WiFi, the clock is not set yet
-    ///   Red, blinking   a sensor has no data (distance or weather), after the startup grace period
-    ///   Yellow, steady  all fine and the pump is running
-    ///   Green, steady   all fine
+    ///   Red, steady          a fault: the level sensors disagree, or storage / memory failed
+    ///   Blue, fast blinking  a firmware file is arriving
+    ///   Blue, blinking       the firmware is installed and the device is restarting into it
+    ///   Blue, breathing      the new firmware is being tested
+    ///   Blue, steady         not ready: starting, no WiFi, the clock is not set yet
+    ///   Red, blinking        a sensor has no data (distance or weather), after the startup grace period
+    ///   Yellow, steady       all fine and the pump is running
+    ///   Green, steady        all fine
     /// Waiting for the clock is "not ready" (blue), not a fault.
     inline LedPattern DecideLed(const StatusInputs& in)
     {
-        if (in.systemFault || in.pumpFault == PumpFault::SensorInconsistent) return {LedColor::Red, false};
-        if (in.updating || in.testingFirmware) return {LedColor::Blue, true};
-        if (!in.wifiUp || !in.clockSynced) return {LedColor::Blue, false};
-        if (!in.startupGrace && (in.distanceMissing || in.weatherMissing)) return {LedColor::Red, true};
-        if (in.pumpOn) return {LedColor::Yellow, false};
-        return {LedColor::Green, false};
+        if (in.systemFault || in.pumpFault == PumpFault::SensorInconsistent) return {LedColor::Red, LedEffect::Steady};
+        if (in.uploading) return {LedColor::Blue, LedEffect::FastBlink};
+        if (in.restarting) return {LedColor::Blue, LedEffect::Blink};
+        if (in.testingFirmware) return {LedColor::Blue, LedEffect::Breathe};
+        if (!in.wifiUp || !in.clockSynced) return {LedColor::Blue, LedEffect::Steady};
+        if (!in.startupGrace && (in.distanceMissing || in.weatherMissing)) return {LedColor::Red, LedEffect::Blink};
+        if (in.pumpOn) return {LedColor::Yellow, LedEffect::Steady};
+        return {LedColor::Green, LedEffect::Steady};
     }
 }

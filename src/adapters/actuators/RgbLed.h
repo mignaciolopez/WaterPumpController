@@ -2,12 +2,18 @@
 
 #include <Arduino.h>
 
+#include <atomic>
+
 #include "core/ports/IStatusLed.h"
 
 namespace CE::Adapters
 {
     /// One RGB LED on three GPIO pins, each through its own resistor, dimmed with PWM so colours can be mixed
-    /// (yellow = red + some green). A pin of kNoPin leaves that colour out. With a common-anode LED the levels are inverted.
+    /// (yellow = red + some green) and faded (breathing). A pin of kNoPin leaves that colour out. With a
+    /// common-anode LED the levels are inverted.
+    ///
+    /// Show() only says what to show; a small task of its own keeps the blinking and the fading going, so they stay
+    /// smooth however busy the control loop is.
     class RgbLed final : public Core::IStatusLed
     {
     public:
@@ -17,7 +23,7 @@ namespace CE::Adapters
         /// than red ones, so a full-strength green would look green: lower it until the yellow looks yellow.
         RgbLed(uint8_t redPin, uint8_t greenPin, uint8_t bluePin, bool commonAnode, uint8_t yellowGreen);
 
-        /// Configures the pins and shows blue (the device is starting).
+        /// Configures the pins, shows blue (the device is starting) and starts the LED task.
         void Begin();
 
         void Show(Core::LedPattern pattern) override;
@@ -30,9 +36,17 @@ namespace CE::Adapters
         static constexpr uint8_t kBlueChannel = 2;
         static constexpr uint32_t kPwmHz = 5000;      // fast enough to look steady, and to not show up on a camera
         static constexpr uint8_t kPwmBits = 8;
-        static constexpr uint32_t kBlinkHalfPeriodMs = 500;   // one blink per second
+        static constexpr uint32_t kBlinkHalfPeriodMs = 500;       // 1 blink per second
+        static constexpr uint32_t kFastBlinkHalfPeriodMs = 125;   // 4 blinks per second
+        static constexpr uint32_t kBreathePeriodMs = 3000;        // one fade in and out
+        static constexpr uint32_t kTickMs = 20;                   // how often the LED task updates the pins
 
-        Mix MixOf(Core::LedColor color) const;
+        static void Task(void* self);
+        void Run();
+
+        /// How bright (0..255) the pattern is at time `nowMs`.
+        static uint8_t BrightnessAt(Core::LedEffect effect, uint32_t nowMs);
+        Mix MixOf(Core::LedColor color, uint8_t brightness) const;
         void Write(uint8_t pin, uint8_t channel, uint8_t level) const;
 
         uint8_t _red;
@@ -41,7 +55,7 @@ namespace CE::Adapters
         bool _commonAnode;
         uint8_t _yellowGreen;
 
-        Core::LedColor _shown = Core::LedColor::Off;   // what the pins show now
-        bool _hasShown = false;
+        std::atomic<uint16_t> _pattern{0};   // colour in the low byte, effect in the high byte
+        bool _running = false;
     };
 }

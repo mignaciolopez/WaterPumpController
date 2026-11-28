@@ -421,7 +421,8 @@ namespace CE::App
             Core::StatusInputs light;
             light.wifiUp = _wifi.IsConnected();
             light.clockSynced = _clock.IsSynced();
-            light.updating = _ota.Busy() || _restartAtMs.load() != 0;
+            light.uploading = _ota.Busy();
+            light.restarting = _restartAtMs.load() != 0;
             light.testingFirmware = _testSecondsLeft.load() >= 0;
             light.pumpFault = _controller.GetPumpState().fault;
             light.systemFault = _systemFault.load();

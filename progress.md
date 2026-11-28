@@ -277,6 +277,7 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 
 ## Status LED
 - RGB LED on GPIO 32 (red), 33 (green), 22 (blue); profile fields `ledRedPin/GreenPin/BluePin/CommonAnode`. `DecideLed` (core, tested): red for a fault, blue when not ready, green otherwise. The control loop shows it every cycle; `RgbLed` only writes pins when the colour changes.
+- Effects: steady, blink (1/s), fast blink (4/s), breathe (3 s fade). Upload = blue fast blink, installed and restarting = blue blink, new firmware in test = blue breathing. `RgbLed` has its own task (20 ms tick) so the fade is smooth; `Show()` only stores the pattern.
 - PWM (LEDC channels 0-2, 5 kHz, 8 bit) so colours can be mixed: yellow = red 255 + green `ledYellowGreen` (profile, 110). Pump on = yellow steady (replaces green blinking). Resistors: 150 Ohm red, 100 Ohm green and blue. Manual tab added to the web page (English and Spanish blocks, toggled by the language).
 - Patterns (`LedPattern`, blink = 0.5 s on / 0.5 s off by the clock): red steady = fault; blue blinking = update arriving or new firmware in test; blue steady = not ready; red blinking = distance or weather has no data after the startup grace; green blinking = ok and pump on; green steady = ok. The distance sensor failing to start is no longer a steady-red fault: the missing level shows as red blinking.
 - Waiting for the clock (pump fault `noTime`) is blue, not red. Runtime distance-reading failures are not red (silence in the blind zone is normal).

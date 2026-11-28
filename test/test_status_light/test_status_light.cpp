@@ -6,12 +6,14 @@ using namespace CE::Core;
 
 namespace
 {
-    const LedPattern kSteadyGreen{LedColor::Green, false};
-    const LedPattern kSteadyYellow{LedColor::Yellow, false};
-    const LedPattern kSteadyBlue{LedColor::Blue, false};
-    const LedPattern kBlinkBlue{LedColor::Blue, true};
-    const LedPattern kSteadyRed{LedColor::Red, false};
-    const LedPattern kBlinkRed{LedColor::Red, true};
+    const LedPattern kSteadyGreen{LedColor::Green, LedEffect::Steady};
+    const LedPattern kSteadyYellow{LedColor::Yellow, LedEffect::Steady};
+    const LedPattern kSteadyBlue{LedColor::Blue, LedEffect::Steady};
+    const LedPattern kFastBlueBlink{LedColor::Blue, LedEffect::FastBlink};
+    const LedPattern kBlinkBlue{LedColor::Blue, LedEffect::Blink};
+    const LedPattern kBreatheBlue{LedColor::Blue, LedEffect::Breathe};
+    const LedPattern kSteadyRed{LedColor::Red, LedEffect::Steady};
+    const LedPattern kBlinkRed{LedColor::Red, LedEffect::Blink};
 
     StatusInputs AllFine()
     {
@@ -50,23 +52,45 @@ namespace
         EXPECT_EQ(DecideLed(in), kSteadyBlue);
     }
 
-    TEST(StatusLightTest, BlinkingBlueWhileUpdatingAndWhileTestingTheNewFirmware)
+    TEST(StatusLightTest, FastBlueBlinkWhileTheFileIsArriving)
     {
         StatusInputs in = AllFine();
-        in.updating = true;
-        EXPECT_EQ(DecideLed(in), kBlinkBlue);
+        in.uploading = true;
+        EXPECT_EQ(DecideLed(in), kFastBlueBlink);
+    }
 
-        in.updating = false;
-        in.testingFirmware = true;
+    TEST(StatusLightTest, NormalBlueBlinkWhileRestartingIntoTheNewFirmware)
+    {
+        StatusInputs in = AllFine();
+        in.restarting = true;
         EXPECT_EQ(DecideLed(in), kBlinkBlue);
     }
 
-    TEST(StatusLightTest, BlinkingBlueEvenWhenThePumpIsOnOrASensorIsSilent)
+    TEST(StatusLightTest, BlueBreathingWhileTheNewFirmwareIsTested)
     {
         StatusInputs in = AllFine();
-        in.updating = true;
+        in.testingFirmware = true;
+        EXPECT_EQ(DecideLed(in), kBreatheBlue);
+    }
+
+    TEST(StatusLightTest, FirmwareWorkWinsOverThePumpAndSilentSensors)
+    {
+        StatusInputs in = AllFine();
+        in.testingFirmware = true;
         in.pumpOn = true;
         in.distanceMissing = true;
+        EXPECT_EQ(DecideLed(in), kBreatheBlue);
+    }
+
+    TEST(StatusLightTest, TheLaterStepOfAnUpdateWinsOverTheEarlierOne)
+    {
+        StatusInputs in = AllFine();
+        in.uploading = true;
+        in.restarting = true;
+        in.testingFirmware = true;
+        EXPECT_EQ(DecideLed(in), kFastBlueBlink);
+
+        in.uploading = false;
         EXPECT_EQ(DecideLed(in), kBlinkBlue);
     }
 
@@ -84,7 +108,7 @@ namespace
     TEST(StatusLightTest, ASteadyFaultWinsOverEverything)
     {
         StatusInputs in;
-        in.updating = true;
+        in.uploading = true;
         in.systemFault = true;
         in.distanceMissing = true;
         EXPECT_EQ(DecideLed(in), kSteadyRed);
