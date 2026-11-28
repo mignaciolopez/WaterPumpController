@@ -270,6 +270,11 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
   network. Saved credentials replace the ones in `secrets.h` at boot. The PUT body is never logged (it holds the password).
 - Not tested on the board.
 
+## Spanish web page
+- `web/index.html` has an `ES` table (English text -> Spanish) and `tr()`; fixed texts are translated by walking the DOM, built texts call `tr()`.
+  Setting descriptions come from the OpenAPI document, so Spanish ones live in `ES_SETTINGS` (by setting name).
+- The choice is stored in localStorage and in a `lang` cookie; the default is the browser's language. Log lines stay in English.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

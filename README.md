@@ -296,6 +296,10 @@ Open `http://<device-ip>/` in any browser (no login: keep the device on a truste
 - **Status**: water level, pump state, temperature and humidity, firmware version and uptime. It updates live.
 - **Admin**: pump on/off, every setting (the form is built from `/api/v1/openapi.json`), the firmware update, and the log viewer.
 
+### Language
+
+The page is available in English and Spanish. It starts in the browser's language; change it at the bottom of **Admin > Settings**. The choice is kept in the browser (local storage and a `lang` cookie). Log lines and the OpenAPI text stay in English. To add a language, add its texts to the `ES` table at the top of the script in `web/index.html` and a choice to the selector.
+
 ### WiFi from the Admin page
 
 `include/secrets.h` holds the network the firmware starts with. **Admin > WiFi** (or `PUT /api/v1/wifi`) joins another one:
