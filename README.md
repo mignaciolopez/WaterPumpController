@@ -107,7 +107,7 @@ Pins come from `src/app/profiles/EspWroverKit.h`.
 | Status LED **red** | **32** | LED red leg, through 220 Ohm | Common cathode: the LED's long leg to GND |
 | Status LED **green** | **33** | LED green leg, through 220 Ohm | |
 | Status LED **blue** | **22** | LED blue leg, through 220 Ohm | |
-| DHT11 **data** | **21** | Sensor data pin | Optional. The module needs a pull-up on the data line (most DHT breakout boards have one; a bare sensor needs about 4.7-10 kOhm to 3.3 V) |
+| DHT11 **data** | **12** | Sensor data pin | Optional. GPIO 12 is a strapping pin: keep the sensor from pulling it high while the board boots (a DHT with its pull-up normally does not). The module needs a pull-up on the data line (most DHT breakout boards have one; a bare sensor needs about 4.7-10 kOhm to 3.3 V) |
 
 ```
                   +-------------------+
@@ -116,7 +116,7 @@ Pins come from `src/app/profiles/EspWroverKit.h`.
    XKC High  ---->+ GPIO27   ESP32    |
    A02YYUW TX --->+ GPIO19  (WROVER)  |
    A02YYUW RX <---+ GPIO18            |
-   DHT11 data <-->+ GPIO21            |
+   DHT11 data <-->+ GPIO12            |
    3V3 / 5V / GND +-------------------+   (each module on the supply its datasheet asks for;
                                            all grounds joined)
 ```
@@ -344,7 +344,7 @@ request (one HTTP task), so the page pauses; the pump is already off by then.
 | ... answers `PUMP_COOLDOWN` | The pump ran too long; wait for the cooldown (`pumpCooldownTimeM`). The log shows `Pump on cooldown: N min left` every 10 s |
 | ... answers `PUMP_TOO_SOON` | Stop/start requested too soon after the last change; wait `pumpMinRunS` / `pumpMinRestartS` seconds |
 | Level shows `null` | Not enough valid distance readings yet (needs `medianWindow` readings), or the sensor is not wired / out of range (3-450 cm), or the sensor goes silent after an ordinary reading. When the water rises into the blind zone (closer than 3 cm), the level should read `heightCm - 3` instead (see the blind zone note above); the log then says `No echo right after a reading near the minimum range` |
-| `weather` values are `null` | The DHT gave no valid reading yet (it needs about 2 s after power-up) or three readings in a row failed. Check the data wire and pull-up on GPIO 21; the log shows `Weather read invalid` |
+| `weather` values are `null` | The DHT gave no valid reading yet (it needs about 2 s after power-up) or three readings in a row failed. Check the data wire and pull-up on GPIO 12; the log shows `Weather read invalid` |
 | Can't reach the board | Look for the IP in the log. Same network? `ping <ip>`. In PowerShell use `Invoke-RestMethod`, not `curl` |
 | `Network check failed: the WiFi link is down` | WiFi dropped. The board reconnects by itself and restarts after `maxReconnects` failed rounds |
 | `Command failed: the settings could not be saved` | Flash storage problem; the change was rolled back |
