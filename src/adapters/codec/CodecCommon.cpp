@@ -30,6 +30,28 @@ namespace CE::Adapters::Codec
         return "none";
     }
 
+    const char* ImageStateName(const ImageState state)
+    {
+        switch (state)
+        {
+            case ImageState::Valid:   return "valid";
+            case ImageState::Testing: return "testing";
+            case ImageState::Unknown: return "unknown";
+        }
+        return "unknown";
+    }
+
+    const char* UpdateResultName(const UpdateResult result)
+    {
+        switch (result)
+        {
+            case UpdateResult::None:       return "none";
+            case UpdateResult::Succeeded:  return "succeeded";
+            case UpdateResult::RolledBack: return "rolledBack";
+        }
+        return "none";
+    }
+
     void FillPump(const JsonObject out, const PumpState& pump)
     {
         out["mode"] = ModeName(PumpModeOf(pump));

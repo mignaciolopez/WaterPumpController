@@ -2,11 +2,13 @@
 
 #include <esp_http_server.h>
 
+#include <functional>
 #include <string>
 
 #include "adapters/net/CommandQueue.h"
 #include "adapters/net/HttpServer.h"
 #include "adapters/net/SnapshotCache.h"
+#include "core/DeviceInfo.h"
 #include "core/Messages.h"
 
 namespace CE::Adapters
@@ -17,6 +19,7 @@ namespace CE::Adapters
     ///   GET  /api/v1/settings   latest settings, from the cache
     ///   POST /api/v1/pump       {"on":true}   goes through the command queue
     ///   PUT  /api/v1/settings   {"minLevelCm":90,...}   goes through the command queue
+    ///   GET  /api/v1/info       the firmware version and the device (uptime, memory, update state)
     ///   GET  /api/v1/openapi.json   the OpenAPI description of all of the above (see OpenApi.h)
     ///
     /// Handlers run in the HTTP server task. A write waits (up to 2 s) for the control task to run it, then
@@ -26,6 +29,9 @@ namespace CE::Adapters
     {
     public:
         RestApi(HttpServer& http, CommandQueue& commands, const SnapshotCache& snapshot);
+
+        /// Where GET /api/v1/info gets its answer from (the composition root knows the adapters).
+        void SetInfoProvider(std::function<Core::DeviceInfo()> provider) { _info = std::move(provider); }
 
         /// Registers the routes (the server must be started).
         [[nodiscard]] bool Begin();
@@ -38,6 +44,7 @@ namespace CE::Adapters
         static esp_err_t OnPump(httpd_req_t* req);
         static esp_err_t OnSettingsPut(httpd_req_t* req);
         static esp_err_t OnOpenApi(httpd_req_t* req);
+        static esp_err_t OnInfo(httpd_req_t* req);
 
         // Reads the body, decodes it and, if valid, runs the command.
         template <typename Decoder>
@@ -50,6 +57,7 @@ namespace CE::Adapters
         HttpServer& _http;
         CommandQueue& _commands;
         const SnapshotCache& _snapshot;
+        std::function<Core::DeviceInfo()> _info;
         std::string _openApi;   // built once in Begin(): it never changes while the firmware runs
     };
 }

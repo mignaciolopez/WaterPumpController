@@ -108,6 +108,16 @@ namespace CE::Adapters::OpenApi
                 JsonResponse(responses, "500", "Device error, queue full or no answer within 2 seconds (INTERNAL)", "Error");
             }
             {
+                const JsonObject get = paths["/info"]["get"].to<JsonObject>();
+                get["operationId"] = "getInfo";
+                get["tags"].add("meta");
+                get["summary"] = "The installed firmware and the device";
+                get["description"] = "Version and build time of the firmware, the slot it runs from, whether an over-the-air "
+                                     "update is still being tested, and uptime and memory. Read it after an update to see "
+                                     "which firmware is running.";
+                JsonResponse(get["responses"].to<JsonObject>(), "200", "Firmware and device information", "Info");
+            }
+            {
                 const JsonObject get = paths["/openapi.json"]["get"].to<JsonObject>();
                 get["operationId"] = "getOpenApiDocument";
                 get["tags"].add("meta");
@@ -230,6 +240,57 @@ namespace CE::Adapters::OpenApi
             }
         }
 
+        void BuildInfo(const JsonObject schemas)
+        {
+            const JsonObject info = schemas["Info"].to<JsonObject>();
+            info["type"] = "object";
+            Required(info, {"firmware", "update", "device"});
+            const JsonObject properties = info["properties"].to<JsonObject>();
+
+            const JsonObject firmware = properties["firmware"].to<JsonObject>();
+            firmware["type"] = "object";
+            Required(firmware, {"name", "version", "buildTime", "idfVersion", "partition", "slotBytes", "imageBytes", "state"});
+            const JsonObject f = firmware["properties"].to<JsonObject>();
+            Property(f, "name", "string", "Always WaterPumpController.");
+            Property(f, "version", "string", "git describe of the source the firmware was built from, for example 2ff725e or 2ff725e-dirty.");
+            Property(f, "buildTime", "string", "When it was built, ISO 8601 in UTC.");
+            Property(f, "idfVersion", "string", "The ESP-IDF version of the Arduino core it runs on.");
+            Property(f, "partition", "string", "The slot it runs from (app0 or app1). An update goes to the other one.");
+            Property(f, "slotBytes", "integer", "Size of one firmware slot in bytes: an update file must fit in it.");
+            Property(f, "imageBytes", "integer", "Size of the running image in bytes.");
+            const JsonObject state = f["state"].to<JsonObject>();
+            state["type"] = "string";
+            state["description"] = "testing: just updated over the air and being tested; it rolls back if the test fails. "
+                                   "valid: flashed over USB, or an update that passed its test.";
+            const JsonArray states = state["enum"].to<JsonArray>();
+            for (const ImageState s : {ImageState::Valid, ImageState::Testing, ImageState::Unknown})
+                states.add(Codec::ImageStateName(s));
+
+            const JsonObject update = properties["update"].to<JsonObject>();
+            update["type"] = "object";
+            Required(update, {"last", "reason", "testSecondsLeft"});
+            const JsonObject u = update["properties"].to<JsonObject>();
+            const JsonObject last = u["last"].to<JsonObject>();
+            last["type"] = "string";
+            last["description"] = "The outcome of the most recent over-the-air update.";
+            const JsonArray results = last["enum"].to<JsonArray>();
+            for (const UpdateResult r : {UpdateResult::None, UpdateResult::Succeeded, UpdateResult::RolledBack})
+                results.add(Codec::UpdateResultName(r));
+            Property(u, "reason", "string", "Why the last update was rolled back. Empty otherwise.");
+            NullableNumber(u, "testSecondsLeft", "While the firmware is being tested: seconds until the test gives up. null otherwise.");
+
+            const JsonObject device = properties["device"].to<JsonObject>();
+            device["type"] = "object";
+            Required(device, {"time", "timeSynced", "uptimeS", "resetReason", "freeHeap", "minFreeHeap"});
+            const JsonObject d = device["properties"].to<JsonObject>();
+            Property(d, "time", "integer", "The device's clock, Unix seconds (UTC). Meaningful when timeSynced is true.");
+            Property(d, "timeSynced", "boolean", "The clock has been set from the internet.");
+            Property(d, "uptimeS", "integer", "Seconds since the last start.");
+            Property(d, "resetReason", "string", "Why it last restarted: poweron, software, panic, taskWatchdog, brownout...");
+            Property(d, "freeHeap", "integer", "Free memory in bytes.");
+            Property(d, "minFreeHeap", "integer", "The lowest free memory in bytes since the last start.");
+        }
+
         // The settings, straight from the table the firmware validates with.
         void BuildSettings(const JsonObject schemas)
         {
@@ -286,6 +347,7 @@ namespace CE::Adapters::OpenApi
         BuildPumpState(schemas);
         BuildSmallSchemas(schemas);
         BuildSettings(schemas);
+        BuildInfo(schemas);
 
         std::string out;
         serializeJson(doc, out);

@@ -3,3 +3,4 @@ include/secrets.h
 compile_commands.json
 tools/csharp-client/bin/
 tools/csharp-client/obj/
+include/build_info.h

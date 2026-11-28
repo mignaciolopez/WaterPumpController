@@ -1,0 +1,54 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace CE::Core
+{
+    /// Where the running firmware stands after an update.
+    enum class ImageState : uint8_t
+    {
+        Valid,     // flashed over USB, or an update that passed its health test
+        Testing,   // just updated over the air: being tested; it rolls back if the test fails
+        Unknown
+    };
+
+    enum class UpdateResult : uint8_t
+    {
+        None,        // no update since the last USB flash
+        Succeeded,   // the last update passed its health test
+        RolledBack   // the last update failed its health test; the previous firmware is running again
+    };
+
+    struct FirmwareInfo
+    {
+        std::string name;          // "WaterPumpController"
+        std::string version;       // git describe of the source it was built from
+        std::string buildTime;     // ISO 8601, UTC
+        std::string idfVersion;    // the ESP-IDF version of the core
+        std::string partition;     // the slot it runs from: "app0" or "app1"
+        uint32_t slotBytes = 0;    // size of one firmware slot: an update must fit in it
+        uint32_t imageBytes = 0;   // size of the running image
+        ImageState state = ImageState::Valid;
+    };
+
+    struct UpdateStatus
+    {
+        UpdateResult last = UpdateResult::None;
+        std::string reason;                 // why the last update was rolled back (empty otherwise)
+        int32_t testSecondsLeft = -1;       // while Testing: seconds until the test gives up; -1 otherwise
+    };
+
+    /// What the web page and the API show about the device itself.
+    struct DeviceInfo
+    {
+        FirmwareInfo firmware;
+        UpdateStatus update;
+        int64_t timeUnix = 0;               // the device's clock (Unix seconds, UTC)
+        bool timeSynced = false;
+        uint32_t uptimeS = 0;
+        std::string resetReason;            // why it last restarted: "poweron", "software", "panic", ...
+        uint32_t freeHeap = 0;
+        uint32_t minFreeHeap = 0;           // the lowest free heap since start
+    };
+}

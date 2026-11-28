@@ -155,6 +155,49 @@ TEST(RestCodecRoundTripTest, TheFullSettingsObjectFitsInOneRequestBody)
     EXPECT_EQ(command.valueCount, SettingFieldCount());
 }
 
+TEST(RestCodecEncodeTest, InfoCarriesTheFirmwareTheUpdateAndTheDevice)
+{
+    DeviceInfo info;
+    info.firmware.name = "WaterPumpController";
+    info.firmware.version = "2ff725e";
+    info.firmware.buildTime = "2026-11-28T18:02:11Z";
+    info.firmware.partition = "app1";
+    info.firmware.slotBytes = 1310720;
+    info.firmware.imageBytes = 918993;
+    info.firmware.state = ImageState::Testing;
+    info.update.last = UpdateResult::RolledBack;
+    info.update.reason = "WiFi did not come back";
+    info.update.testSecondsLeft = 42;
+    info.timeUnix = 1795875075;
+    info.timeSynced = true;
+    info.uptimeS = 77;
+    info.resetReason = "software";
+    info.freeHeap = 200000;
+    info.minFreeHeap = 183000;
+
+    const auto doc = Parse(EncodeInfo(info));
+
+    EXPECT_STREQ(doc["firmware"]["version"], "2ff725e");
+    EXPECT_STREQ(doc["firmware"]["partition"], "app1");
+    EXPECT_STREQ(doc["firmware"]["state"], "testing");
+    EXPECT_EQ(doc["firmware"]["slotBytes"].as<int>(), 1310720);
+    EXPECT_STREQ(doc["update"]["last"], "rolledBack");
+    EXPECT_STREQ(doc["update"]["reason"], "WiFi did not come back");
+    EXPECT_EQ(doc["update"]["testSecondsLeft"].as<int>(), 42);
+    EXPECT_EQ(doc["device"]["time"].as<long long>(), 1795875075LL);
+    EXPECT_TRUE(doc["device"]["timeSynced"].as<bool>());
+    EXPECT_STREQ(doc["device"]["resetReason"], "software");
+}
+
+TEST(RestCodecEncodeTest, InfoHasANullTestTimeWhenNothingIsBeingTested)
+{
+    const auto doc = Parse(EncodeInfo(DeviceInfo{}));
+
+    EXPECT_TRUE(doc["update"]["testSecondsLeft"].isNull());
+    EXPECT_STREQ(doc["firmware"]["state"], "valid");
+    EXPECT_STREQ(doc["update"]["last"], "none");
+}
+
 TEST(RestCodecEncodeTest, OkAndErrorBodies)
 {
     EXPECT_EQ(EncodeOk(), R"({"ok":true})");

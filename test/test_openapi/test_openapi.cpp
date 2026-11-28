@@ -95,7 +95,7 @@ TEST(OpenApiDocumentTest, DescribesExactlyTheEndpointsTheDeviceServes)
             operations.insert(std::string(method.key().c_str()) + " " + path.key().c_str());
 
     const std::set<std::string> expected = {"get /state", "get /settings", "put /settings", "post /pump",
-                                            "get /openapi.json"};
+                                            "get /openapi.json", "get /info"};
     EXPECT_EQ(operations, expected);
 }
 
@@ -221,6 +221,19 @@ TEST(OpenApiDocumentTest, TheWriteEndpointsListTheStatusCodesTheyReallyUse)
     EXPECT_EQ(codes("/pump", "post"), (std::set<std::string>{"200", "400", "409", "415", "500"}));
     EXPECT_EQ(codes("/settings", "put"), (std::set<std::string>{"200", "400", "415", "422", "500"}));
     EXPECT_EQ(codes("/state", "get"), (std::set<std::string>{"200"}));
+}
+
+TEST(OpenApiDocumentTest, TheInfoSchemaListsTheStatesTheDeviceReports)
+{
+    const auto doc = Document();
+    const JsonObjectConst info = Schema(doc, "Info");
+
+    EXPECT_EQ(Strings(info["required"]), (std::set<std::string>{"firmware", "update", "device"}));
+    EXPECT_EQ(Strings(info["properties"]["firmware"]["properties"]["state"]["enum"]),
+              (std::set<std::string>{"valid", "testing", "unknown"}));
+    EXPECT_EQ(Strings(info["properties"]["update"]["properties"]["last"]["enum"]),
+              (std::set<std::string>{"none", "succeeded", "rolledBack"}));
+    EXPECT_TRUE(info["properties"]["update"]["properties"]["testSecondsLeft"]["nullable"].as<bool>());
 }
 
 TEST(OpenApiDocumentTest, StaysSmallEnoughToServeFromTheDevice)

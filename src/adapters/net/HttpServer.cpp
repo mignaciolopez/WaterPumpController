@@ -53,7 +53,7 @@ namespace CE::Adapters
         config.server_port = _port;
         config.stack_size = 10240;           // handlers use JSON and formatted logging
         config.max_open_sockets = 6;         // leaves room for lwIP's 10 sockets (ping, ...)
-        config.max_uri_handlers = 8;
+        config.max_uri_handlers = 16;
         config.lru_purge_enable = true;      // a new client replaces the oldest idle one
         config.global_user_ctx = this;
         config.global_user_ctx_free_fn = NoFree;

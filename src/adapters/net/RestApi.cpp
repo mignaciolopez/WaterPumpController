@@ -30,6 +30,7 @@ namespace CE::Adapters
             {"/api/v1/pump",     HTTP_POST, &RestApi::OnPump,        this},
             {"/api/v1/settings", HTTP_PUT,  &RestApi::OnSettingsPut, this},
             {OpenApi::kPath,     HTTP_GET,  &RestApi::OnOpenApi,     this},
+            {"/api/v1/info",     HTTP_GET,  &RestApi::OnInfo,        this},
         };
 
         for (const httpd_uri_t& route : routes)
@@ -50,6 +51,14 @@ namespace CE::Adapters
         RestApi* self = Self(req);
         self->_http.LogRequest(req, nullptr);
         return self->_http.Respond(req, 200, self->_snapshot.Settings());
+    }
+
+    esp_err_t RestApi::OnInfo(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+        self->_http.LogRequest(req, nullptr);
+        if (!self->_info) return self->Reply(req, Core::ErrorCode::Internal);
+        return self->_http.Respond(req, 200, RestCodec::EncodeInfo(self->_info()));
     }
 
     esp_err_t RestApi::OnOpenApi(httpd_req_t* req)

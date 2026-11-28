@@ -4,6 +4,7 @@
 #include <esp_heap_caps.h>
 
 #include "adapters/codec/RestCodec.h"
+#include "adapters/platform/EspFirmware.h"
 
 namespace CE::App
 {
@@ -95,6 +96,8 @@ namespace CE::App
             return false;
         }
 
+        _rest.SetInfoProvider([this] { return ReadDeviceInfo(); });
+
         UpdateSnapshot();  // so a REST read before the first control loop already has data
         if (!_http.Begin() || !_server.Begin() || !_rest.Begin())  // start, then register /ws/v1 and /api/v1/...
         {
@@ -144,6 +147,16 @@ namespace CE::App
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;
         _maxReconnects = static_cast<uint16_t>(settings.maxReconnects);
+    }
+
+    Core::DeviceInfo Firmware::ReadDeviceInfo()
+    {
+        Core::DeviceInfo info;
+        info.firmware = Adapters::EspFirmware::Read();
+        Adapters::EspFirmware::FillRuntime(info);
+        info.timeSynced = _clock.IsSynced();
+        info.timeUnix = _clock.NowS();
+        return info;
     }
 
     void Firmware::UpdateSnapshot()

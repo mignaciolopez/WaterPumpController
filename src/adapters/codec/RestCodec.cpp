@@ -56,6 +56,37 @@ namespace CE::Adapters::RestCodec
         return Serialize(doc);
     }
 
+    std::string EncodeInfo(const DeviceInfo& info)
+    {
+        JsonDocument doc;
+
+        const JsonObject firmware = doc["firmware"].to<JsonObject>();
+        firmware["name"] = info.firmware.name;
+        firmware["version"] = info.firmware.version;
+        firmware["buildTime"] = info.firmware.buildTime;
+        firmware["idfVersion"] = info.firmware.idfVersion;
+        firmware["partition"] = info.firmware.partition;
+        firmware["slotBytes"] = info.firmware.slotBytes;
+        firmware["imageBytes"] = info.firmware.imageBytes;
+        firmware["state"] = Codec::ImageStateName(info.firmware.state);
+
+        const JsonObject update = doc["update"].to<JsonObject>();
+        update["last"] = Codec::UpdateResultName(info.update.last);
+        update["reason"] = info.update.reason;
+        if (info.update.testSecondsLeft >= 0) update["testSecondsLeft"] = info.update.testSecondsLeft;
+        else update["testSecondsLeft"] = nullptr;
+
+        const JsonObject device = doc["device"].to<JsonObject>();
+        device["time"] = info.timeUnix;
+        device["timeSynced"] = info.timeSynced;
+        device["uptimeS"] = info.uptimeS;
+        device["resetReason"] = info.resetReason;
+        device["freeHeap"] = info.freeHeap;
+        device["minFreeHeap"] = info.minFreeHeap;
+
+        return Serialize(doc);
+    }
+
     std::string EncodeOk()
     {
         return R"({"ok":true})";

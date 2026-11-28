@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <string>
 
+#include "core/DeviceInfo.h"
 #include "core/Messages.h"
 #include "core/ports/IWeatherSensor.h"
 
@@ -23,6 +24,9 @@ namespace CE::Adapters::RestCodec
     std::string EncodeState(const Core::PumpState& pump, bool levelValid, float levelCm,
                             const Core::SensorRange& sensor = {}, const Core::WeatherSample* weather = nullptr);
     std::string EncodeSettings(const Core::Settings& settings);
+
+    /// The firmware and the device: version, slot, update state, uptime, memory.
+    std::string EncodeInfo(const Core::DeviceInfo& info);
     std::string EncodeOk();                            // {"ok":true}
     std::string EncodeError(Core::ErrorCode code);     // {"ok":false,"err":"PUMP_COOLDOWN"}
 

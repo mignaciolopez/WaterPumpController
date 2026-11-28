@@ -57,6 +57,7 @@ namespace CE::App
 
         void ShareSettings();
         void UpdateSnapshot();
+        Core::DeviceInfo ReadDeviceInfo();
         void HandleIncoming(const Adapters::Incoming& incoming);
 
         static constexpr const char* kTag = "Firmware";

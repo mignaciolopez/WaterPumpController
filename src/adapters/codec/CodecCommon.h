@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 
+#include "core/DeviceInfo.h"
 #include "core/Messages.h"
 #include "core/PumpController.h"
 #include "core/Settings.h"
@@ -14,6 +15,11 @@ namespace CE::Adapters::Codec
     /// Wire names of the pump mode and fault ("idle", "running", ... / "none", "noTime", ...).
     const char* ModeName(Core::PumpMode mode);
     const char* FaultName(Core::PumpFault fault);
+
+    /// Wire names of the firmware image state ("valid", "testing") and of the last update result
+    /// ("none", "succeeded", "rolledBack").
+    const char* ImageStateName(Core::ImageState state);
+    const char* UpdateResultName(Core::UpdateResult result);
 
     void FillPump(JsonObject out, const Core::PumpState& pump);
 
