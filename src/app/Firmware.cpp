@@ -50,6 +50,7 @@ namespace CE::App
           _http(profile.httpPort, _log),
           _server(_http, _commands, _log),
           _rest(_http, _commands, _snapshot),
+          _web(_http),
           _controller(_relay, _xkcLow, _xkcHigh, _clock, _store, _log, _server),
           _watchdog(_wifi, _restarter, _log)
     {
@@ -99,7 +100,7 @@ namespace CE::App
         _rest.SetInfoProvider([this] { return ReadDeviceInfo(); });
 
         UpdateSnapshot();  // so a REST read before the first control loop already has data
-        if (!_http.Begin() || !_server.Begin() || !_rest.Begin())  // start, then register /ws/v1 and /api/v1/...
+        if (!_http.Begin() || !_server.Begin() || !_rest.Begin() || !_web.Begin())  // start, then register /ws/v1 and /api/v1/...
         {
             _log.Log(Core::LogLevel::Error, kTag, "HTTP server failed to start");
             return false;

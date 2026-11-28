@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water Tank</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #ffffff; --text: #1d2733; --muted: #64707d; --line: #dde3e9;
+    --accent: #1b6fd1; --ok: #1d8a4a; --warn: #b7791f; --bad: #c0392b; --water: #3b9be8; --water-bg: #e6f1fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12171c; --card: #1b222a; --text: #e6ebf0; --muted: #93a0ad; --line: #2c3641;
+      --accent: #5aa2f0; --ok: #46c177; --warn: #e0a84a; --bad: #ec6b5c; --water: #3b8fd9; --water-bg: #1d2b38;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 1.15rem; margin: 0; }
+  nav { display: flex; gap: 4px; }
+  nav a { padding: 6px 14px; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 600; }
+  nav a.active { background: var(--accent); color: #fff; }
+  #conn { margin-left: auto; font-size: .85rem; color: var(--muted); }
+  #conn::before { content: ""; display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-right: .4em; background: var(--bad); }
+  #conn.live::before { background: var(--ok); } #conn.polling::before { background: var(--warn); }
+  main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .big { font-size: 2.4rem; font-weight: 700; line-height: 1.1; }
+  .unit { font-size: 1rem; font-weight: 400; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row span:first-child { color: var(--muted); }
+  .level-card { display: flex; gap: 20px; align-items: center; }
+  .tank { position: relative; width: 84px; height: 170px; border: 3px solid var(--muted); border-top-width: 1px; border-radius: 4px 4px 12px 12px; background: var(--water-bg); overflow: hidden; flex: none; }
+  .tank .water { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--water); transition: height .6s ease; }
+  .badge { display: inline-block; padding: 3px 12px; border-radius: 999px; font-weight: 700; color: #fff; background: var(--muted); }
+  .badge.running { background: var(--ok); } .badge.cooldown { background: var(--warn); } .badge.fault { background: var(--bad); }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: .8rem; font-weight: 700; background: var(--line); }
+  .tag.testing { background: var(--warn); color: #fff; } .tag.valid { background: var(--ok); color: #fff; }
+  button { font: inherit; padding: 8px 16px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+  button.secondary { background: var(--line); color: var(--text); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  input[type=number] { width: 7.5em; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+  input.changed { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .msg { margin-top: 10px; padding: 8px 12px; border-radius: 6px; background: var(--line); }
+  .msg.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); }
+  .msg.bad { background: color-mix(in srgb, var(--bad) 20%, transparent); }
+  .setting { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .setting:last-child { border-bottom: 0; }
+  .setting .name { font-weight: 600; } .setting .help { grid-column: 1; font-size: .85rem; color: var(--muted); }
+  .setting .field { grid-row: 1 / span 2; grid-column: 2; text-align: right; } .setting .range { display: block; font-size: .75rem; color: var(--muted); }
+  .hidden { display: none; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Water Tank</h1>
+  <nav>
+    <a href="#status" data-view="status">Status</a>
+    <a href="#admin" data-view="admin">Admin</a>
+  </nav>
+  <span id="conn">offline</span>
+</header>
+
+<main>
+  <!-- ============================== STATUS ============================== -->
+  <section id="view-status">
+    <div class="grid">
+      <div class="card level-card">
+        <div class="tank" id="tank" title="Water level"><div class="water" id="water"></div></div>
+        <div>
+          <h2>Water level</h2>
+          <div class="big"><span id="level">–</span> <span class="unit">cm</span></div>
+          <div class="muted" id="levelPercent">&nbsp;</div>
+          <div class="muted" id="levelDistance">&nbsp;</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Pump</h2>
+        <div><span class="badge" id="pumpBadge">–</span></div>
+        <p id="pumpText" class="muted">&nbsp;</p>
+        <div class="row"><span>Switched on</span><span id="pumpOnAt">–</span></div>
+        <div class="row"><span>Switched off</span><span id="pumpOffAt">–</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Weather at the tank</h2>
+        <div class="big"><span id="temp">–</span> <span class="unit">°C</span></div>
+        <div class="row"><span>Humidity</span><span id="humidity">–</span></div>
+        <div class="row"><span>Feels like</span><span id="heatIndex">–</span></div>
+        <div class="muted" id="weatherNote"></div>
+      </div>
+
+      <div class="card">
+        <h2>Device</h2>
+        <div class="row"><span>Firmware</span><span><span id="version">–</span> <span class="tag" id="imageState"></span></span></div>
+        <div class="row"><span>Built</span><span id="buildTime">–</span></div>
+        <div class="row"><span>Uptime</span><span id="uptime">–</span></div>
+        <div class="row"><span>Device clock</span><span id="deviceTime">–</span></div>
+        <div class="row"><span>Free memory</span><span id="heap">–</span></div>
+        <div class="row"><span>Last restart</span><span id="resetReason">–</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== ADMIN ============================== -->
+  <section id="view-admin" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <h2>Pump control</h2>
+        <p class="muted">The pump's safety rules still apply: it will not start during a cooldown, when the tank is full or during a fault.</p>
+        <div class="actions">
+          <button id="pumpOn">Switch on</button>
+          <button id="pumpOff" class="secondary">Switch off</button>
+        </div>
+        <div id="pumpMsg" class="msg hidden"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Settings</h2>
+      <p class="muted">Loaded from the device's own API description. Values are checked against the ranges the firmware enforces.</p>
+      <div id="settingsForm"><span class="muted">Loading…</span></div>
+      <div class="actions">
+        <button id="settingsSave" disabled>Save changes</button>
+        <button id="settingsRevert" class="secondary" disabled>Undo changes</button>
+      </div>
+      <div id="settingsMsg" class="msg hidden"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+
+// ---------------------------------------------------------------- helpers
+const $ = id => document.getElementById(id);
+const S = { pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
+            clockOffset: 0, mode: 'offline', ws: null, editing: {} };
+
+const ERRORS = {
+  BAD_REQUEST: 'The request was not understood.', UNKNOWN_COMMAND: 'Unknown command.', UNKNOWN_FIELD: 'Unknown setting.',
+  INVALID_VALUE: 'A value is out of range or breaks a rule between settings (critical < min < max <= height).',
+  PUMP_COOLDOWN: 'The pump is resting after running too long.', PUMP_TOO_SOON: 'Too soon after the last start or stop.',
+  HIGH_LEVEL: 'The tank is full (the high sensor sees water).', PUMP_FAULT: 'The pump is in a fault: see the Status page.',
+  INTERNAL: 'The device could not do it (busy or an internal error).'
+};
+
+function num(v, digits = 1) { return v === null || v === undefined ? '–' : Number(v).toFixed(digits); }
+function deviceNow() { return Date.now() / 1000 + S.clockOffset; }
+
+function duration(seconds) {
+  seconds = Math.max(0, Math.round(seconds));
+  if (seconds < 90) return seconds + ' s';
+  const m = Math.round(seconds / 60);
+  if (m < 90) return m + ' min';
+  const h = Math.floor(m / 60);
+  if (h < 48) return h + ' h ' + (m % 60) + ' min';
+  return Math.floor(h / 24) + ' d ' + (h % 24) + ' h';
+}
+
+function ago(unix) {
+  if (!unix) return 'never';
+  if (!S.info || !S.info.device.timeSynced) return new Date(unix * 1000).toLocaleString();
+  const d = deviceNow() - unix;
+  return d < 0 ? 'just now' : duration(d) + ' ago';
+}
+
+async function api(method, path, body) {
+  const options = { method, headers: {} };
+  if (body !== undefined) { options.headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(body); }
+  const response = await fetch('/api/v1' + path, options);
+  let data = null;
+  try { data = await response.json(); } catch (e) { /* no JSON body */ }
+  return { status: response.status, data };
+}
+
+function show(box, text, kind) {
+  box.textContent = text;
+  box.className = 'msg ' + (kind || '');
+}
+
+// ---------------------------------------------------------------- state
+function applyState(data) {
+  S.pump = data.pump; S.level = data.level; S.sensor = data.sensor || null; S.weather = data.weather || null;
+  render();
+}
+
+async function loadAll() {
+  try {
+    const [state, settings, info] = await Promise.all([api('GET', '/state'), api('GET', '/settings'), api('GET', '/info')]);
+    if (state.status === 200) applyState(state.data);
+    if (settings.status === 200) { S.settings = settings.data; fillSettingsForm(false); }
+    if (info.status === 200) applyInfo(info.data);
+    if (S.mode === 'offline') setMode('polling');
+    render();
+  } catch (e) {
+    if (S.mode !== 'live') setMode('offline');
+  }
+}
+
+function applyInfo(info) {
+  S.info = info;
+  if (info.device.timeSynced) S.clockOffset = info.device.time - Date.now() / 1000;
+  render();
+}
+
+function handleEvent(message) {
+  switch (message.event) {
+    case 'pump.state': S.pump = message.data; break;
+    case 'tank.level': S.level = message.data; break;
+    case 'tank.weather': S.weather = message.data; break;
+    case 'settings.changed': S.settings = message.data; fillSettingsForm(false); break;
+    default: return;
+  }
+  render();
+}
+
+function setMode(mode) {
+  S.mode = mode;
+  const c = $('conn');
+  c.className = mode;
+  c.textContent = mode === 'live' ? 'live' : mode === 'polling' ? 'updating every 5 s' : 'offline';
+}
+
+function connectSocket() {
+  let ws;
+  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/v1'); }
+  catch (e) { setTimeout(connectSocket, 3000); return; }
+  S.ws = ws;
+  ws.onopen = () => {
+    setMode('live');
+    ws.send(JSON.stringify({ cmd: 'state.get', id: 1 }));
+    ws.send(JSON.stringify({ cmd: 'settings.get', id: 2 }));
+  };
+  ws.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.event) handleEvent(m);
+    else if (m.id === 1 && m.ok) applyState(m.data);
+    else if (m.id === 2 && m.ok) { S.settings = m.data; fillSettingsForm(false); render(); }
+  };
+  ws.onclose = () => { S.ws = null; if (S.mode === 'live') setMode('polling'); setTimeout(connectSocket, 3000); };
+  ws.onerror = () => ws.close();
+}
+
+// ---------------------------------------------------------------- status view
+const FAULTS = {
+  noTime: 'Waiting for the clock to synchronize with the internet. The pump stays off until it does.',
+  sensorInconsistent: 'The two level sensors disagree (the high one sees water, the low one does not). Check the XKC sensors.'
+};
+
+function renderStatus() {
+  const height = S.settings ? S.settings.heightCm : null;
+  const cm = S.level ? S.level.cm : null;
+
+  $('level').textContent = num(cm);
+  const water = $('water');
+  if (cm !== null && height) {
+    const pct = Math.max(0, Math.min(100, cm / height * 100));
+    water.style.height = pct + '%';
+    $('levelPercent').textContent = Math.round(pct) + ' % full';
+    $('levelDistance').textContent = 'Water is ' + num(height - cm) + ' cm below the sensor';
+  } else {
+    water.style.height = '0';
+    $('levelPercent').textContent = cm === null ? 'Level unknown (no valid reading)' : '';
+    $('levelDistance').textContent = '';
+  }
+
+  const p = S.pump;
+  const badge = $('pumpBadge');
+  if (p) {
+    badge.textContent = { idle: 'Idle', running: 'Running', cooldown: 'Resting', fault: 'Fault' }[p.mode] || p.mode;
+    badge.className = 'badge ' + p.mode;
+    let text = '';
+    if (p.mode === 'running') text = 'Filling the tank.';
+    else if (p.mode === 'idle') text = 'Waiting for the level to drop.';
+    else if (p.mode === 'fault') text = FAULTS[p.fault] || p.fault;
+    if (p.cooldown) {
+      const cooldownMin = S.settings ? S.settings.pumpCooldownTimeM : 0;
+      const left = p.cooldownAt + cooldownMin * 60 - deviceNow();
+      text = (p.mode === 'fault' ? text + ' ' : '') + 'Resting after running too long' + (cooldownMin && left > 0 ? ': back in ' + duration(left) + '.' : '.');
+    }
+    $('pumpText').textContent = text;
+    $('pumpOnAt').textContent = ago(p.onAt);
+    $('pumpOffAt').textContent = ago(p.offAt);
+  }
+
+  const w = S.weather;
+  if (w) {
+    $('temp').textContent = num(w.temperatureC);
+    $('humidity').textContent = w.humidity === null ? '–' : num(w.humidity, 0) + ' %';
+    $('heatIndex').textContent = w.heatIndexC === null ? '–' : num(w.heatIndexC) + ' °C';
+    $('weatherNote').textContent = w.temperatureC === null ? 'No valid reading yet.' : '';
+  } else {
+    $('weatherNote').textContent = 'This device has no temperature sensor.';
+  }
+
+  const i = S.info;
+  if (i) {
+    $('version').textContent = i.firmware.version;
+    const tag = $('imageState');
+    tag.textContent = i.firmware.state === 'testing' ? 'being tested' : i.firmware.state;
+    tag.className = 'tag ' + i.firmware.state;
+    $('buildTime').textContent = new Date(i.firmware.buildTime).toLocaleString();
+    $('uptime').textContent = duration(i.device.uptimeS);
+    $('deviceTime').textContent = i.device.timeSynced ? new Date(deviceNow() * 1000).toLocaleString() : 'not synchronized yet';
+    $('heap').textContent = Math.round(i.device.freeHeap / 1024) + ' KB (lowest ' + Math.round(i.device.minFreeHeap / 1024) + ' KB)';
+    $('resetReason').textContent = i.device.resetReason;
+  }
+}
+
+function render() { renderStatus(); }
+
+// ---------------------------------------------------------------- admin: pump
+async function setPump(on) {
+  const box = $('pumpMsg');
+  show(box, 'Sending…');
+  try {
+    const r = await api('POST', '/pump', { on });
+    if (r.status === 200) show(box, on ? 'Switch on: done.' : 'Switch off: done.', 'ok');
+    else show(box, (ERRORS[r.data && r.data.err] || 'Refused.') + (r.data && r.data.err ? ' (' + r.data.err + ')' : ''), 'bad');
+  } catch (e) { show(box, 'Cannot reach the device.', 'bad'); }
+}
+$('pumpOn').onclick = () => setPump(true);
+$('pumpOff').onclick = () => setPump(false);
+
+// ---------------------------------------------------------------- admin: settings, built from the OpenAPI document
+let fields = {};          // name -> { input, original }
+
+async function loadSpec() {
+  try {
+    const r = await fetch('/api/v1/openapi.json');
+    S.spec = await r.json();
+    buildSettingsForm();
+  } catch (e) {
+    $('settingsForm').textContent = 'Could not load the settings description from the device.';
+  }
+}
+
+function buildSettingsForm() {
+  const props = S.spec.components.schemas.Settings.properties;
+  const form = $('settingsForm');
+  form.textContent = '';
+  fields = {};
+  for (const name of Object.keys(props)) {
+    const p = props[name];
+    const row = document.createElement('div'); row.className = 'setting';
+    const label = document.createElement('div'); label.className = 'name'; label.textContent = name;
+    const help = document.createElement('div'); help.className = 'help'; help.textContent = p.description;
+    const field = document.createElement('div'); field.className = 'field';
+    const input = document.createElement('input');
+    input.type = 'number'; input.step = '1'; input.min = p.minimum; input.max = p.maximum;
+    const range = document.createElement('span'); range.className = 'range';
+    range.textContent = p.minimum + ' to ' + p.maximum + ', default ' + p.default;
+    input.oninput = updateSettingsButtons;
+    field.append(input, range);
+    row.append(label, help, field);
+    form.append(row);
+    fields[name] = { input, original: null };
+  }
+  fillSettingsForm(true);
+}
+
+// Puts the device's values into the inputs, without overwriting what the user is typing.
+function fillSettingsForm(force) {
+  if (!S.settings) return;
+  for (const name of Object.keys(fields)) {
+    const f = fields[name];
+    const dirty = f.input.value !== '' && String(f.original) !== f.input.value;
+    if (force || !dirty) f.input.value = S.settings[name];
+    f.original = S.settings[name];
+  }
+  updateSettingsButtons();
+}
+
+function changedSettings() {
+  const out = {};
+  for (const name of Object.keys(fields)) {
+    const f = fields[name];
+    f.input.classList.toggle('changed', String(f.original) !== f.input.value);
+    if (String(f.original) !== f.input.value && f.input.value !== '') out[name] = Number(f.input.value);
+  }
+  return out;
+}
+
+function updateSettingsButtons() {
+  const any = Object.keys(changedSettings()).length > 0;
+  $('settingsSave').disabled = !any;
+  $('settingsRevert').disabled = !any;
+}
+
+function checkLocally(changes) {
+  const props = S.spec.components.schemas.Settings.properties;
+  for (const name of Object.keys(changes)) {
+    const p = props[name], v = changes[name];
+    if (!Number.isInteger(v)) return name + ' must be a whole number.';
+    if (v < p.minimum || v > p.maximum) return name + ' must be between ' + p.minimum + ' and ' + p.maximum + '.';
+  }
+  return null;
+}
+
+$('settingsSave').onclick = async () => {
+  const box = $('settingsMsg');
+  const changes = changedSettings();
+  const problem = checkLocally(changes);
+  if (problem) { show(box, problem, 'bad'); return; }
+  show(box, 'Saving…');
+  try {
+    const r = await api('PUT', '/settings', changes);
+    if (r.status === 200) {
+      show(box, 'Saved ' + Object.keys(changes).length + ' setting(s).', 'ok');
+      const fresh = await api('GET', '/settings');
+      if (fresh.status === 200) { S.settings = fresh.data; fillSettingsForm(true); render(); }
+    } else {
+      show(box, (ERRORS[r.data && r.data.err] || 'Refused.') + (r.data && r.data.err ? ' (' + r.data.err + ')' : ''), 'bad');
+    }
+  } catch (e) { show(box, 'Cannot reach the device.', 'bad'); }
+};
+$('settingsRevert').onclick = () => { fillSettingsForm(true); $('settingsMsg').className = 'msg hidden'; };
+
+// ---------------------------------------------------------------- navigation
+function route() {
+  const view = (location.hash || '#status').slice(1);
+  for (const section of ['status', 'admin']) $('view-' + section).classList.toggle('hidden', section !== view);
+  for (const a of document.querySelectorAll('nav a')) a.classList.toggle('active', a.dataset.view === view);
+}
+window.addEventListener('hashchange', route);
+
+// ---------------------------------------------------------------- start
+route();
+loadAll();
+loadSpec();
+connectSocket();
+setInterval(() => { if (S.mode !== 'live') loadAll(); }, 5000);                 // fallback while the live connection is down
+setInterval(async () => { try { const r = await api('GET', '/info'); if (r.status === 200) applyInfo(r.data); } catch (e) { /* keep the last info */ } }, 30000);
+setInterval(render, 1000);                                                       // countdowns and "x ago"
+</script>
+</body>
+</html>

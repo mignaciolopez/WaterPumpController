@@ -11,6 +11,7 @@
 #include "adapters/net/CommandQueue.h"
 #include "adapters/net/HttpServer.h"
 #include "adapters/net/RestApi.h"
+#include "adapters/net/WebUi.h"
 #include "adapters/net/SnapshotCache.h"
 #include "adapters/net/WebSocketServer.h"
 #include "adapters/platform/EspLog.h"
@@ -85,6 +86,7 @@ namespace CE::App
         Adapters::SnapshotCache _snapshot;    // control task -> REST reads
         Adapters::WebSocketServer _server;
         Adapters::RestApi _rest;
+        Adapters::WebUi _web;
 
         Controller _controller;
         Core::NetworkWatchdog _watchdog;
