@@ -123,13 +123,16 @@ Pins come from `src/app/profiles/EspWroverKit.h`.
 
 ### Status LED
 
-| Colour | Meaning |
+| Pattern | Meaning |
 |---|---|
-| **Blue** | Not ready: starting, no WiFi, the clock is not set yet, a firmware update is arriving, or a new firmware is in its test period |
-| **Green** | All fine: WiFi up, clock set, no fault |
-| **Red** | A fault: the level sensors disagree (`sensorInconsistent`), storage or the distance sensor failed to start, or memory corruption was detected |
+| **Red, steady** | A fault: the level sensors disagree (`sensorInconsistent`), or storage / memory failed |
+| **Blue, blinking** | Firmware work: an update is arriving, or the new firmware is in its test period |
+| **Blue, steady** | Not ready: starting, no WiFi, or the clock is not set yet |
+| **Red, blinking** | A sensor has no data: the distance sensor gives no valid level, or the weather sensor gives no valid reading |
+| **Green, blinking** | All fine and the **pump is running** |
+| **Green, steady** | All fine |
 
-A fault wins over everything. For a common-anode LED (long leg to 3.3 V) set `ledCommonAnode` to `true` in the profile; to leave the LED out set the three pins to `kNoPin`.
+Higher rows win. Missing sensor data is not reported during the startup grace period (30 s plus the time the first readings take: a full median window of distance readings, or one weather period), and not while the LED is blue because there is no WiFi. A device without a weather sensor never shows the weather fault. For a common-anode LED (long leg to 3.3 V) set `ledCommonAnode` to `true` in the profile; to leave the LED out set the three pins to `kNoPin`.
 
 Placement:
 

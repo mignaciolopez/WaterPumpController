@@ -6,6 +6,13 @@ using namespace CE::Core;
 
 namespace
 {
+    const LedPattern kSteadyGreen{LedColor::Green, false};
+    const LedPattern kBlinkGreen{LedColor::Green, true};
+    const LedPattern kSteadyBlue{LedColor::Blue, false};
+    const LedPattern kBlinkBlue{LedColor::Blue, true};
+    const LedPattern kSteadyRed{LedColor::Red, false};
+    const LedPattern kBlinkRed{LedColor::Red, true};
+
     StatusInputs AllFine()
     {
         StatusInputs in;
@@ -14,62 +21,114 @@ namespace
         return in;
     }
 
-    TEST(StatusLightTest, GreenWhenEverythingIsFine)
+    TEST(StatusLightTest, SteadyGreenWhenEverythingIsFine)
     {
-        EXPECT_EQ(DecideLed(AllFine()), LedColor::Green);
+        EXPECT_EQ(DecideLed(AllFine()), kSteadyGreen);
     }
 
-    TEST(StatusLightTest, BlueWhileStartingWithNoWifi)
+    TEST(StatusLightTest, BlinkingGreenWhileThePumpRuns)
     {
-        EXPECT_EQ(DecideLed(StatusInputs{}), LedColor::Blue);
+        StatusInputs in = AllFine();
+        in.pumpOn = true;
+        EXPECT_EQ(DecideLed(in), kBlinkGreen);
     }
 
-    TEST(StatusLightTest, BlueWithoutWifiEvenWhenTheClockIsSet)
+    TEST(StatusLightTest, SteadyBlueWhileStartingWithNoWifi)
+    {
+        EXPECT_EQ(DecideLed(StatusInputs{}), kSteadyBlue);
+    }
+
+    TEST(StatusLightTest, SteadyBlueWithoutWifiOrUntilTheClockIsSet)
     {
         StatusInputs in = AllFine();
         in.wifiUp = false;
-        EXPECT_EQ(DecideLed(in), LedColor::Blue);
-    }
+        EXPECT_EQ(DecideLed(in), kSteadyBlue);
 
-    TEST(StatusLightTest, BlueUntilTheClockIsSet)
-    {
-        StatusInputs in = AllFine();
+        in = AllFine();
         in.clockSynced = false;
         in.pumpFault = PumpFault::NoTime;   // waiting for the clock is not a red fault
-        EXPECT_EQ(DecideLed(in), LedColor::Blue);
+        EXPECT_EQ(DecideLed(in), kSteadyBlue);
     }
 
-    TEST(StatusLightTest, BlueWhileUpdatingAndWhileTestingTheNewFirmware)
+    TEST(StatusLightTest, BlinkingBlueWhileUpdatingAndWhileTestingTheNewFirmware)
     {
         StatusInputs in = AllFine();
         in.updating = true;
-        EXPECT_EQ(DecideLed(in), LedColor::Blue);
+        EXPECT_EQ(DecideLed(in), kBlinkBlue);
 
         in.updating = false;
         in.testingFirmware = true;
-        EXPECT_EQ(DecideLed(in), LedColor::Blue);
+        EXPECT_EQ(DecideLed(in), kBlinkBlue);
     }
 
-    TEST(StatusLightTest, RedForAPumpFault)
+    TEST(StatusLightTest, BlinkingBlueEvenWhenThePumpIsOnOrASensorIsSilent)
+    {
+        StatusInputs in = AllFine();
+        in.updating = true;
+        in.pumpOn = true;
+        in.distanceMissing = true;
+        EXPECT_EQ(DecideLed(in), kBlinkBlue);
+    }
+
+    TEST(StatusLightTest, SteadyRedForAPumpFaultOrASystemFault)
     {
         StatusInputs in = AllFine();
         in.pumpFault = PumpFault::SensorInconsistent;
-        EXPECT_EQ(DecideLed(in), LedColor::Red);
-    }
+        EXPECT_EQ(DecideLed(in), kSteadyRed);
 
-    TEST(StatusLightTest, RedForASystemFault)
-    {
-        StatusInputs in = AllFine();
+        in = AllFine();
         in.systemFault = true;
-        EXPECT_EQ(DecideLed(in), LedColor::Red);
+        EXPECT_EQ(DecideLed(in), kSteadyRed);
     }
 
-    TEST(StatusLightTest, AFaultWinsOverNotReadyAndUpdating)
+    TEST(StatusLightTest, ASteadyFaultWinsOverEverything)
     {
         StatusInputs in;
         in.updating = true;
         in.systemFault = true;
-        EXPECT_EQ(DecideLed(in), LedColor::Red);
+        in.distanceMissing = true;
+        EXPECT_EQ(DecideLed(in), kSteadyRed);
+    }
+
+    TEST(StatusLightTest, BlinkingRedWhenTheDistanceHasNoData)
+    {
+        StatusInputs in = AllFine();
+        in.distanceMissing = true;
+        EXPECT_EQ(DecideLed(in), kBlinkRed);
+    }
+
+    TEST(StatusLightTest, BlinkingRedWhenTheWeatherHasNoData)
+    {
+        StatusInputs in = AllFine();
+        in.weatherMissing = true;
+        EXPECT_EQ(DecideLed(in), kBlinkRed);
+    }
+
+    TEST(StatusLightTest, BlinkingRedWinsOverTheRunningPump)
+    {
+        StatusInputs in = AllFine();
+        in.pumpOn = true;
+        in.weatherMissing = true;
+        EXPECT_EQ(DecideLed(in), kBlinkRed);
+    }
+
+    TEST(StatusLightTest, MissingSensorDataIsNotAFaultDuringTheStartupGrace)
+    {
+        StatusInputs in = AllFine();
+        in.distanceMissing = true;
+        in.weatherMissing = true;
+        in.startupGrace = true;
+        EXPECT_EQ(DecideLed(in), kSteadyGreen);
+
+        in.pumpOn = true;
+        EXPECT_EQ(DecideLed(in), kBlinkGreen);
+    }
+
+    TEST(StatusLightTest, NoWifiStaysBlueEvenWhenASensorIsSilent)
+    {
+        StatusInputs in;
+        in.distanceMissing = true;
+        EXPECT_EQ(DecideLed(in), kSteadyBlue);
     }
 }
 

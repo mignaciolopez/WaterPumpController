@@ -11,6 +11,7 @@ namespace CE::App
     namespace
     {
         constexpr uint32_t kUpdateLockoutS = 5 * 60;      // the pump rests this long after an update starts
+        constexpr uint32_t kStartupGraceBaseMs = 30 * 1000;   // plus the time the first readings take (see StartupGraceMs)
         constexpr int kLockoutWaitMs = 3000;              // how long the upload waits for the control task to switch the pump off
         constexpr uint32_t kRestartAfterUpdateMs = 1500;  // lets the answer reach the browser before restarting
         // Stack sizes in bytes, priorities: the control task must win over the others.
@@ -81,10 +82,7 @@ namespace CE::App
         const bool distanceReady =
             _distanceType == DistanceSensorType::A02YYUW_UART ? _distanceUart.Begin() : _distancePwm.Begin();
         if (!distanceReady)
-        {
-            _systemFault = true;
             _log.Log(Core::LogLevel::Error, kTag, "Distance sensor failed to start; level will be unknown");
-        }
 
         if (_dht) _dht->Begin();
 
@@ -335,6 +333,13 @@ namespace CE::App
         }
     }
 
+    uint32_t Firmware::StartupGraceMs()
+    {
+        // The first distance reading needs a full median window; the first weather reading one weather period.
+        const uint32_t distanceMs = static_cast<uint32_t>(_controller.GetSettings().medianWindow) * _sensorDelayMs.load();
+        return kStartupGraceBaseMs + std::max(distanceMs, _weatherDelayMs.load());
+    }
+
     bool Firmware::PrepareForUpdate()
     {
         _lockoutDone = false;
@@ -420,6 +425,10 @@ namespace CE::App
             light.testingFirmware = _testSecondsLeft.load() >= 0;
             light.pumpFault = _controller.GetPumpState().fault;
             light.systemFault = _systemFault.load();
+            light.pumpOn = _controller.GetPumpState().isOn;
+            light.distanceMissing = !_controller.HasLevel();
+            light.weatherMissing = _weatherSensor != nullptr && !_controller.GetWeather().valid;
+            light.startupGrace = millis() < StartupGraceMs();
             _led.Show(Core::DecideLed(light));
 
             if (_lockoutRequested.exchange(false))

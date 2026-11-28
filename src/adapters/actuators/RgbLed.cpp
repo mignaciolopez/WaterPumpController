@@ -13,7 +13,7 @@ namespace CE::Adapters
             if (pin != kNoPin) pinMode(pin, OUTPUT);
 
         _shown = Core::LedColor::Off;
-        Show(Core::LedColor::Blue);
+        Show({Core::LedColor::Blue, false});
     }
 
     void RgbLed::Write(const uint8_t pin, const bool on) const
@@ -22,9 +22,14 @@ namespace CE::Adapters
         digitalWrite(pin, on != _commonAnode ? HIGH : LOW);
     }
 
-    void RgbLed::Show(const Core::LedColor color)
+    void RgbLed::Show(const Core::LedPattern pattern)
     {
-        if (color == _shown) return;   // the control loop calls this every cycle
+        // A blinking pattern is on for half a second, off for half a second, by the clock: it does not depend on how
+        // often this is called, and it keeps the same rhythm when the colour changes.
+        const bool lit = !pattern.blink || (millis() / kBlinkHalfPeriodMs) % 2 == 0;
+        const Core::LedColor color = lit ? pattern.color : Core::LedColor::Off;
+
+        if (color == _shown) return;   // the control loop calls this every cycle: write the pins only on a change
         _shown = color;
 
         Write(_red, color == Core::LedColor::Red);

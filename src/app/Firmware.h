@@ -67,6 +67,7 @@ namespace CE::App
         void UpdateSnapshot();
         Core::DeviceInfo ReadDeviceInfo();
         bool PrepareForUpdate();
+        uint32_t StartupGraceMs();
 
         // WiFi changed from the web page: the HTTP task hands it over, the control task tries it.
         Core::ErrorCode ApplyWifi(const Core::WifiCredentials& credentials);

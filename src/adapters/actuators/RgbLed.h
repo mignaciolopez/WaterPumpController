@@ -18,7 +18,7 @@ namespace CE::Adapters
         /// Configures the pins and shows blue (the device is starting).
         void Begin();
 
-        void Show(Core::LedColor color) override;
+        void Show(Core::LedPattern pattern) override;
 
     private:
         void Write(uint8_t pin, bool on) const;
@@ -27,6 +27,8 @@ namespace CE::Adapters
         uint8_t _green;
         uint8_t _blue;
         bool _commonAnode;
-        Core::LedColor _shown = Core::LedColor::Off;
+        static constexpr uint32_t kBlinkHalfPeriodMs = 500;   // one blink per second
+
+        Core::LedColor _shown = Core::LedColor::Off;   // what the pins show now
     };
 }
