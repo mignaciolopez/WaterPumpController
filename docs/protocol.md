@@ -114,7 +114,7 @@ Same data object as the `settings.get` response.
 | `pumpCooldownTimeM` | 60 | 1..1440 | Lockout after a max-on-time stop (minutes) |
 | `nightStartHour` | 22 | 0..23 | Currently unused (night mode is off) |
 | `nightEndHour` | 8 | 0..23 | Currently unused (night mode is off) |
-| `utcOffsetMinutes` | -180 | -720..840 | Local time = UTC + this offset (minutes, no daylight saving). -180 = UTC-3 |
+| `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset (whole hours, no daylight saving). -3 = UTC-3 |
 | `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks (ping to the router) |
 | `maxReconnects` | 10 | 1..100 | Failed reconnect rounds before the device restarts |
 

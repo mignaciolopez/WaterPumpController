@@ -173,7 +173,7 @@ pio device monitor            # 115200 baud, to watch the log
 - The pump stays in a `noTime` fault for about 30 seconds until the clock is synchronized. Then you see
   `Fault cleared`, and the pump may start if the low sensor is dry.
 - The board's IP address appears in the log (`STA IP: 192.168.x.y`). Everything below uses it.
-- Set your time zone with `utcOffsetMinutes` (default -180, UTC-3) so that the clock and the logs match your day.
+- Set your time zone with `utcOffsetHours` (default -3, UTC-3) so that the clock and the logs match your day.
 
 ## Using it
 
@@ -264,7 +264,7 @@ Rule: `criticalLevelCm < minLevelCm < maxLevelCm <= heightCm`.
 | `pumpCooldownTimeM` | 60 | 1..1440 | Lockout after a max-on-time stop (minutes) |
 | `nightStartHour` | 22 | 0..23 | *Currently unused* (night mode is off) |
 | `nightEndHour` | 8 | 0..23 | *Currently unused* (night mode is off) |
-| `utcOffsetMinutes` | -180 | -720..840 | Local time = UTC + this (minutes, no daylight saving) |
+| `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this (whole hours, no daylight saving) |
 | `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks |
 | `maxReconnects` | 10 | 1..100 | Failed reconnect rounds before the board restarts |
 
@@ -295,6 +295,13 @@ Open `http://<device-ip>/` in any browser (no login: keep the device on a truste
 
 - **Status**: water level, pump state, temperature and humidity, firmware version and uptime. It updates live.
 - **Admin**: pump on/off, every setting (the form is built from `/api/v1/openapi.json`), the firmware update, and the log viewer.
+
+### WiFi from the Admin page
+
+`include/secrets.h` holds the network the firmware starts with. **Admin > WiFi** (or `PUT /api/v1/wifi`) joins another one:
+the device tries it for 30 seconds; if it connects, the new network is saved and survives restarts, otherwise the device
+returns to the previous network, so a typo cannot cut it off. The password is never shown again or written to the log.
+After changing network the device may get a new address: look for it in your router.
 
 ### Updating the firmware
 
@@ -394,7 +401,7 @@ Run both at once for the toughest check.
 ## Limitations
 
 - One tank and one pump per board.
-- Local time uses a fixed offset (`utcOffsetMinutes`): **no daylight saving**.
+- Local time uses a fixed offset (`utcOffsetHours`): **no daylight saving**.
 - At most 6 simultaneous connections (REST and WebSocket together); the one idle the longest is dropped when more
   arrive. REST bodies are limited to 512 bytes, WebSocket messages to 1024 bytes.
 - A WebSocket client receives nothing when it connects; it has to ask with `state.get`.

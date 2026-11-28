@@ -139,6 +139,32 @@ namespace CE::Adapters::OpenApi
                 JsonResponse(responses, "500", "The pump could not be switched off, or the flash write failed (INTERNAL)", "Error");
             }
             {
+                const JsonObject path = paths["/wifi"].to<JsonObject>();
+                const JsonObject get = path["get"].to<JsonObject>();
+                get["operationId"] = "getWifi";
+                get["tags"].add("meta");
+                get["summary"] = "The WiFi connection";
+                get["description"] = "The network the device is set to join, whether it is connected, its address and signal. "
+                                     "The password is never returned.";
+                JsonResponse(get["responses"].to<JsonObject>(), "200", "The WiFi connection", "Wifi");
+
+                const JsonObject put = path["put"].to<JsonObject>();
+                put["operationId"] = "setWifi";
+                put["tags"].add("meta");
+                put["summary"] = "Join another WiFi network";
+                put["description"] = "The device tries the new network. If it connects within 30 seconds the credentials are saved "
+                                     "(they survive restarts); if not, it goes back to the previous network, so a typo cannot cut it "
+                                     "off. The answer comes before the switch: the connection of the caller may drop and the device "
+                                     "may get a new address. Read GET /wifi (lastChange: applied or reverted) to see the outcome.";
+                RequestBody(put, "WifiRequest", "The network name and password");
+                const JsonObject responses = put["responses"].to<JsonObject>();
+                JsonResponse(responses, "200", "Accepted: the device is trying the network", "Ok");
+                JsonResponse(responses, "400", "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)", "Error");
+                JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "422", "The name is empty or over 32 bytes, or the password is not empty and not 8 to 63 characters (INVALID_VALUE)", "Error");
+                JsonResponse(responses, "500", "A change is already being tried (INTERNAL)", "Error");
+            }
+            {
                 const JsonObject get = paths["/log"]["get"].to<JsonObject>();
                 get["operationId"] = "getLog";
                 get["tags"].add("meta");
@@ -328,6 +354,44 @@ namespace CE::Adapters::OpenApi
             Property(d, "minFreeHeap", "integer", "The lowest free memory in bytes since the last start.");
         }
 
+        void BuildWifi(const JsonObject schemas)
+        {
+            const JsonObject wifi = schemas["Wifi"].to<JsonObject>();
+            wifi["type"] = "object";
+            Required(wifi, {"ssid", "connected", "ip", "rssiDbm", "saved", "trying", "lastChange"});
+            const JsonObject p = wifi["properties"].to<JsonObject>();
+            Property(p, "ssid", "string", "The network it is set to join.");
+            Property(p, "connected", "boolean", "Connected to it now.");
+            const JsonObject ip = p["ip"].to<JsonObject>();
+            ip["type"] = "string";
+            ip["nullable"] = true;
+            ip["description"] = "Its address on the network. null when not connected.";
+            NullableNumber(p, "rssiDbm", "Signal strength in dBm (about -30 excellent, -70 weak). null when not connected.");
+            Property(p, "saved", "boolean", "false: still using the network built into the firmware; true: the one set from the web page or this API.");
+            Property(p, "trying", "boolean", "A change is being tried right now.");
+            const JsonObject last = p["lastChange"].to<JsonObject>();
+            last["type"] = "string";
+            last["description"] = "The outcome of the last change since the device started: none, applied (kept) or reverted (it could not connect).";
+            const JsonArray values = last["enum"].to<JsonArray>();
+            for (const char* name : {"none", "applied", "reverted"}) values.add(name);
+
+            const JsonObject request = schemas["WifiRequest"].to<JsonObject>();
+            request["type"] = "object";
+            request["additionalProperties"] = false;
+            Required(request, {"ssid"});
+            const JsonObject r = request["properties"].to<JsonObject>();
+            const JsonObject ssid = r["ssid"].to<JsonObject>();
+            ssid["type"] = "string";
+            ssid["minLength"] = 1;
+            ssid["maxLength"] = 32;
+            ssid["description"] = "Network name (at most 32 bytes).";
+            const JsonObject password = r["password"].to<JsonObject>();
+            password["type"] = "string";
+            password["maxLength"] = 63;
+            password["writeOnly"] = true;
+            password["description"] = "8 to 63 characters, or empty / missing for an open network.";
+        }
+
         void BuildLog(const JsonObject schemas)
         {
             const JsonObject log = schemas["Log"].to<JsonObject>();
@@ -409,6 +473,7 @@ namespace CE::Adapters::OpenApi
         BuildSettings(schemas);
         BuildInfo(schemas);
         BuildLog(schemas);
+        BuildWifi(schemas);
 
         std::string out;
         serializeJson(doc, out);

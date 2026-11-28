@@ -841,9 +841,9 @@ namespace
 
     TEST_F(ControllerTest, NegativeSettingValuesWork)
     {
-        controller.OnCommand(1, SetSetting("utcOffsetMinutes", -300, 8));
+        controller.OnCommand(1, SetSetting("utcOffsetHours", -5, 8));
 
-        EXPECT_EQ(controller.GetSettings().utcOffsetMinutes, -300);
+        EXPECT_EQ(controller.GetSettings().utcOffsetHours, -5);
         EXPECT_EQ(sink.sent[0].message, R"({"id":8,"ok":true})");
     }
 

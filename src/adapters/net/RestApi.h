@@ -11,6 +11,7 @@
 #include "core/DeviceInfo.h"
 #include "core/LogBuffer.h"
 #include "core/Messages.h"
+#include "core/WifiConfig.h"
 
 namespace CE::Adapters
 {
@@ -20,6 +21,7 @@ namespace CE::Adapters
     ///   GET  /api/v1/settings   latest settings, from the cache
     ///   POST /api/v1/pump       {"on":true}   goes through the command queue
     ///   PUT  /api/v1/settings   {"minLevelCm":90,...}   goes through the command queue
+    ///   GET/PUT /api/v1/wifi   the WiFi connection; PUT {"ssid":..,"password":..} tries new credentials
     ///   GET  /api/v1/info       the firmware version and the device (uptime, memory, update state)
     ///   GET  /api/v1/openapi.json   the OpenAPI description of all of the above (see OpenApi.h)
     ///
@@ -33,6 +35,14 @@ namespace CE::Adapters
 
         /// Where GET /api/v1/info gets its answer from (the composition root knows the adapters).
         void SetInfoProvider(std::function<Core::DeviceInfo()> provider) { _info = std::move(provider); }
+
+        /// WiFi: what GET /api/v1/wifi shows, and what PUT /api/v1/wifi does with the new credentials
+        /// (the composition root owns the connection). The applier returns None when it accepted them.
+        void SetWifi(std::function<Core::WifiStatus()> status, std::function<Core::ErrorCode(const Core::WifiCredentials&)> apply)
+        {
+            _wifiStatus = std::move(status);
+            _wifiApply = std::move(apply);
+        }
 
         /// Where GET /api/v1/log reads from.
         void SetLogSource(const Core::LogBuffer* log) { _logBuffer = log; }
@@ -50,6 +60,11 @@ namespace CE::Adapters
         static esp_err_t OnOpenApi(httpd_req_t* req);
         static esp_err_t OnInfo(httpd_req_t* req);
         static esp_err_t OnLog(httpd_req_t* req);
+        static esp_err_t OnWifiGet(httpd_req_t* req);
+        static esp_err_t OnWifiPut(httpd_req_t* req);
+
+        /// Reads the request body (up to RestCodec::kMaxBodyBytes). False when it is missing or too large.
+        static bool ReadBody(httpd_req_t* req, std::string& body);
 
         // Reads the body, decodes it and, if valid, runs the command.
         template <typename Decoder>
@@ -64,6 +79,8 @@ namespace CE::Adapters
         const SnapshotCache& _snapshot;
         std::function<Core::DeviceInfo()> _info;
         const Core::LogBuffer* _logBuffer = nullptr;
+        std::function<Core::WifiStatus()> _wifiStatus;
+        std::function<Core::ErrorCode(const Core::WifiCredentials&)> _wifiApply;
         std::string _openApi;   // built once in Begin(): it never changes while the firmware runs
     };
 }

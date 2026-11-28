@@ -51,6 +51,7 @@ namespace CE::Fakes
     {
     public:
         std::map<std::string, int64_t> values;
+        std::map<std::string, std::string> strings;
         bool failWrites = false;     // SetI64 fails
         bool failCommits = false;    // Commit fails
         int commitCount = 0;
@@ -67,6 +68,21 @@ namespace CE::Fakes
         {
             if (failWrites) return false;
             values[key] = value;
+            return true;
+        }
+
+        bool GetString(const char* key, std::string& value) const override
+        {
+            const auto it = strings.find(key);
+            if (it == strings.end()) return false;
+            value = it->second;
+            return true;
+        }
+
+        bool SetString(const char* key, const std::string& value) override
+        {
+            if (failWrites) return false;
+            strings[key] = value;
             return true;
         }
 

@@ -64,14 +64,14 @@ TEST(RestCodecDecodeTest, PumpBodyTooLargeIsRejected)
 TEST(RestCodecDecodeTest, SettingsBodyCollectsValues)
 {
     Command c;
-    ASSERT_EQ(SettingsBody(R"({"minLevelCm":90,"maxLevelCm":100,"utcOffsetMinutes":-300})", c), ErrorCode::None);
+    ASSERT_EQ(SettingsBody(R"({"minLevelCm":90,"maxLevelCm":100,"utcOffsetHours":-5})", c), ErrorCode::None);
 
     EXPECT_EQ(c.type, CommandType::SettingsSet);
     ASSERT_EQ(c.valueCount, 3u);
     int64_t offset = 0;
     for (size_t i = 0; i < c.valueCount; ++i)
-        if (std::string(c.values[i].name) == "utcOffsetMinutes") offset = c.values[i].value;
-    EXPECT_EQ(offset, -300);
+        if (std::string(c.values[i].name) == "utcOffsetHours") offset = c.values[i].value;
+    EXPECT_EQ(offset, -5);
 }
 
 TEST(RestCodecDecodeTest, SettingsBodyRejectsBadInput)
@@ -196,6 +196,61 @@ TEST(RestCodecEncodeTest, InfoHasANullTestTimeWhenNothingIsBeingTested)
     EXPECT_TRUE(doc["update"]["testSecondsLeft"].isNull());
     EXPECT_STREQ(doc["firmware"]["state"], "valid");
     EXPECT_STREQ(doc["update"]["last"], "none");
+}
+
+TEST(RestCodecWifiTest, DecodesANetworkAndItsPassword)
+{
+    WifiCredentials c;
+    const std::string body = R"({"ssid":"Home","password":"12345678"})";
+    ASSERT_EQ(DecodeWifiBody(body.c_str(), body.size(), c), ErrorCode::None);
+    EXPECT_EQ(c.ssid, "Home");
+    EXPECT_EQ(c.password, "12345678");
+}
+
+TEST(RestCodecWifiTest, AnOpenNetworkNeedsNoPassword)
+{
+    WifiCredentials c;
+    const std::string body = R"({"ssid":"Cafe"})";
+    ASSERT_EQ(DecodeWifiBody(body.c_str(), body.size(), c), ErrorCode::None);
+    EXPECT_EQ(c.password, "");
+}
+
+TEST(RestCodecWifiTest, RejectsBadBodies)
+{
+    WifiCredentials c{"keep", "keep"};
+    auto decode = [&](const std::string& body) { return DecodeWifiBody(body.c_str(), body.size(), c); };
+
+    EXPECT_EQ(decode("nope"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode("[]"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode(R"({"password":"12345678"})"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode(R"({"ssid":5})"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode(R"({"ssid":"Home","password":5})"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode(R"({"ssid":"Home","color":"red"})"), ErrorCode::UnknownField);
+    EXPECT_EQ(decode(R"({"ssid":"","password":"12345678"})"), ErrorCode::InvalidValue);
+    EXPECT_EQ(decode(R"({"ssid":"Home","password":"short"})"), ErrorCode::InvalidValue);
+    EXPECT_EQ(c.ssid, "keep");   // nothing changed by a refused body
+}
+
+TEST(RestCodecWifiTest, StatusNeverCarriesAPasswordAndHasNullsWhenOffline)
+{
+    WifiStatus status;
+    status.ssid = "Home";
+    status.saved = true;
+
+    const auto offline = Parse(EncodeWifi(status));
+    EXPECT_STREQ(offline["ssid"], "Home");
+    EXPECT_FALSE(offline["connected"].as<bool>());
+    EXPECT_TRUE(offline["ip"].isNull());
+    EXPECT_TRUE(offline["rssiDbm"].isNull());
+    EXPECT_FALSE(offline["password"].is<const char*>());
+
+    status.connected = true;
+    status.ip = "192.168.1.50";
+    status.rssiDbm = -61;
+    const auto online = Parse(EncodeWifi(status));
+    EXPECT_STREQ(online["ip"], "192.168.1.50");
+    EXPECT_EQ(online["rssiDbm"].as<int>(), -61);
+    EXPECT_STREQ(online["lastChange"], "none");
 }
 
 TEST(RestCodecEncodeTest, OkAndErrorBodies)

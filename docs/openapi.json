@@ -293,6 +293,99 @@
         }
       }
     },
+    "/wifi": {
+      "get": {
+        "operationId": "getWifi",
+        "tags": [
+          "meta"
+        ],
+        "summary": "The WiFi connection",
+        "description": "The network the device is set to join, whether it is connected, its address and signal. The password is never returned.",
+        "responses": {
+          "200": {
+            "description": "The WiFi connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wifi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setWifi",
+        "tags": [
+          "meta"
+        ],
+        "summary": "Join another WiFi network",
+        "description": "The device tries the new network. If it connects within 30 seconds the credentials are saved (they survive restarts); if not, it goes back to the previous network, so a typo cannot cut it off. The answer comes before the switch: the connection of the caller may drop and the device may get a new address. Read GET /wifi (lastChange: applied or reverted) to see the outcome.",
+        "requestBody": {
+          "required": true,
+          "description": "The network name and password",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WifiRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted: the device is trying the network",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The name is empty or over 32 bytes, or the password is not empty and not 8 to 63 characters (INVALID_VALUE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A change is already being tried (INTERNAL)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/log": {
       "get": {
         "operationId": "getLog",
@@ -563,7 +656,7 @@
           "pumpCooldownTimeM",
           "nightStartHour",
           "nightEndHour",
-          "utcOffsetMinutes",
+          "utcOffsetHours",
           "watchdogDelayS",
           "maxReconnects"
         ],
@@ -666,12 +759,12 @@
             "default": 8,
             "description": "Currently unused (night mode is off). Local hour."
           },
-          "utcOffsetMinutes": {
+          "utcOffsetHours": {
             "type": "integer",
-            "minimum": -720,
-            "maximum": 840,
-            "default": -180,
-            "description": "Local time = UTC + this offset, in minutes. No daylight saving."
+            "minimum": -12,
+            "maximum": 14,
+            "default": -3,
+            "description": "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."
           },
           "watchdogDelayS": {
             "type": "integer",
@@ -793,12 +886,12 @@
             "default": 8,
             "description": "Currently unused (night mode is off). Local hour."
           },
-          "utcOffsetMinutes": {
+          "utcOffsetHours": {
             "type": "integer",
-            "minimum": -720,
-            "maximum": 840,
-            "default": -180,
-            "description": "Local time = UTC + this offset, in minutes. No daylight saving."
+            "minimum": -12,
+            "maximum": 14,
+            "default": -3,
+            "description": "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."
           },
           "watchdogDelayS": {
             "type": "integer",
@@ -993,6 +1086,76 @@
                 }
               }
             }
+          }
+        }
+      },
+      "Wifi": {
+        "type": "object",
+        "required": [
+          "ssid",
+          "connected",
+          "ip",
+          "rssiDbm",
+          "saved",
+          "trying",
+          "lastChange"
+        ],
+        "properties": {
+          "ssid": {
+            "type": "string",
+            "description": "The network it is set to join."
+          },
+          "connected": {
+            "type": "boolean",
+            "description": "Connected to it now."
+          },
+          "ip": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its address on the network. null when not connected."
+          },
+          "rssiDbm": {
+            "type": "number",
+            "nullable": true,
+            "description": "Signal strength in dBm (about -30 excellent, -70 weak). null when not connected."
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "false: still using the network built into the firmware; true: the one set from the web page or this API."
+          },
+          "trying": {
+            "type": "boolean",
+            "description": "A change is being tried right now."
+          },
+          "lastChange": {
+            "type": "string",
+            "description": "The outcome of the last change since the device started: none, applied (kept) or reverted (it could not connect).",
+            "enum": [
+              "none",
+              "applied",
+              "reverted"
+            ]
+          }
+        }
+      },
+      "WifiRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ssid"
+        ],
+        "properties": {
+          "ssid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "Network name (at most 32 bytes)."
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 63,
+            "writeOnly": true,
+            "description": "8 to 63 characters, or empty / missing for an open network."
           }
         }
       }

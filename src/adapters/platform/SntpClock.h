@@ -16,7 +16,7 @@ namespace CE::Adapters
         void Begin();
 
         /// Local time = UTC + offset (no daylight saving). Safe to call from any task.
-        void SetUtcOffsetMinutes(int minutes) { _utcOffsetMinutes = minutes; }
+        void SetUtcOffsetHours(int hours) { _utcOffsetHours = hours; }
 
         int64_t NowS() const override;
         bool IsSynced() const override;
@@ -24,6 +24,6 @@ namespace CE::Adapters
 
     private:
         const char* _server;
-        std::atomic<int> _utcOffsetMinutes{0};
+        std::atomic<int> _utcOffsetHours{0};
     };
 }

@@ -45,6 +45,7 @@
   button { font: inherit; padding: 8px 16px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
   button.secondary { background: var(--line); color: var(--text); }
   button:disabled { opacity: .5; cursor: not-allowed; }
+  input[type=text], input[type=password] { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
   input[type=number] { width: 7.5em; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
   input.changed { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
   .msg { margin-top: 10px; padding: 8px 12px; border-radius: 6px; background: var(--line); }
@@ -126,6 +127,20 @@
         </div>
         <div id="pumpMsg" class="msg hidden"></div>
       </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>WiFi</h2>
+      <div class="row"><span>Network</span><span id="wfSsid">–</span></div>
+      <div class="row"><span>Connection</span><span id="wfState">–</span></div>
+      <div class="row"><span>Address</span><span id="wfIp">–</span></div>
+      <div class="row"><span>Signal</span><span id="wfSignal">–</span></div>
+      <div class="row"><span>Set from</span><span id="wfSource">–</span></div>
+      <p class="muted">Join another network. The device tries it for 30 seconds: if it connects, it is saved; if not, the device goes back to the current network. Your browser may lose the connection, and the device may get a new address: look for it in your router. The password is never shown again.</p>
+      <div class="setting"><div class="name">Network name</div><div class="field"><input type="text" id="wfNewSsid" maxlength="32" autocomplete="off" style="width:14em"></div></div>
+      <div class="setting"><div class="name">Password</div><div class="field"><input type="password" id="wfNewPass" maxlength="63" autocomplete="new-password" style="width:14em"><span class="range">8 to 63 characters, empty for an open network</span></div></div>
+      <div class="actions"><button id="wfSave">Connect to this network</button></div>
+      <div id="wfMsg" class="msg hidden"></div>
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -348,6 +363,7 @@ function renderStatus() {
 }
 
 function render() { renderStatus(); renderFirmware(); }
+setInterval(() => { if ((location.hash || '#status') === '#admin' && !wifiWatching) loadWifi(); }, 5000);
 
 // ---------------------------------------------------------------- admin: pump
 async function setPump(on) {
@@ -455,6 +471,56 @@ $('settingsSave').onclick = async () => {
   } catch (e) { show(box, 'Cannot reach the device.', 'bad'); }
 };
 $('settingsRevert').onclick = () => { fillSettingsForm(true); $('settingsMsg').className = 'msg hidden'; };
+
+// ---------------------------------------------------------------- admin: WiFi
+let wifiWatching = false;
+
+function renderWifi(w) {
+  $('wfSsid').textContent = w.ssid;
+  $('wfState').textContent = w.trying ? 'trying a new network…' : w.connected ? 'connected' : 'not connected';
+  $('wfIp').textContent = w.ip || '–';
+  $('wfSignal').textContent = w.rssiDbm === null ? '–' : w.rssiDbm + ' dBm (' + (w.rssiDbm > -60 ? 'good' : w.rssiDbm > -75 ? 'fair' : 'weak') + ')';
+  $('wfSource').textContent = w.saved ? 'this page / the API' : 'the firmware (secrets.h)';
+}
+
+async function loadWifi() {
+  try {
+    const r = await api('GET', '/wifi');
+    if (r.status === 200) { renderWifi(r.data); return r.data; }
+  } catch (e) { /* the device is busy or the network changed */ }
+  return null;
+}
+
+$('wfSave').onclick = async () => {
+  const ssid = $('wfNewSsid').value, password = $('wfNewPass').value, box = $('wfMsg');
+  if (!ssid) { show(box, 'Enter the network name.', 'bad'); return; }
+  if (password && (password.length < 8 || password.length > 63)) { show(box, 'The password must have 8 to 63 characters (or be empty for an open network).', 'bad'); return; }
+  if (!confirm('Connect the device to "' + ssid + '"?\n\nIf it cannot connect within 30 seconds it goes back to the current network.')) return;
+
+  show(box, 'Sending…');
+  let r;
+  try { r = await api('PUT', '/wifi', password ? { ssid, password } : { ssid }); }
+  catch (e) { show(box, 'Cannot reach the device.', 'bad'); return; }
+  if (r.status !== 200) {
+    show(box, (ERRORS[r.data && r.data.err] || 'Refused.') + (r.data && r.data.err ? ' (' + r.data.err + ')' : ''), 'bad');
+    return;
+  }
+  $('wfNewPass').value = '';
+  show(box, 'The device is trying "' + ssid + '"… If this page stops answering, the device moved to the new network (find its address in your router) or went back to the old one.');
+  if (wifiWatching) return;
+  wifiWatching = true;
+  for (let t = 0; t < 20; t++) {
+    await sleep(3000);
+    const w = await loadWifi();
+    if (w && !w.trying && w.lastChange !== 'none') {
+      show(box, w.lastChange === 'applied'
+        ? 'Connected to "' + w.ssid + '" and saved. Address: ' + w.ip
+        : 'Could not connect to "' + ssid + '": the device went back to "' + w.ssid + '".', w.lastChange === 'applied' ? 'ok' : 'bad');
+      break;
+    }
+  }
+  wifiWatching = false;
+};
 
 // ---------------------------------------------------------------- admin: firmware update
 let updating = false;
@@ -612,6 +678,7 @@ window.addEventListener('hashchange', () => { route(); pollLog(); });
 // ---------------------------------------------------------------- start
 route();
 loadAll();
+loadWifi();
 loadSpec();
 connectSocket();
 setInterval(() => { if (S.mode !== 'live') loadAll(); }, 5000);                 // fallback while the live connection is down

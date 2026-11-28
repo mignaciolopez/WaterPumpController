@@ -12,6 +12,8 @@ request/response calls. Nothing is pushed to the client; for live updates use th
 | `GET` | `/api/v1/settings` | - | All settings |
 | `POST` | `/api/v1/pump` | `{"on":true}` | Switch the pump on or off |
 | `PUT` | `/api/v1/settings` | `{"minLevelCm":90,...}` | Change one or more settings (atomic) |
+| `GET` | `/api/v1/wifi` | - | The WiFi connection (network, address, signal; never the password) |
+| `PUT` | `/api/v1/wifi` | `{"ssid":"..","password":".."}` | Tries another network; kept if it connects in 30 s, otherwise reverted |
 | `GET` | `/api/v1/info` | - | Firmware version, slot, update state, uptime, memory |
 | `GET` | `/api/v1/log?after=N` | - | Recent log lines (up to 100 newer than line N) |
 | `POST` | `/api/v1/firmware` | raw firmware file (`application/octet-stream`) | Installs it: pump off for 5 min, restart, test, rollback on failure |

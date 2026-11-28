@@ -93,6 +93,12 @@ namespace CE::App
 
         // Network and time do not block: the pump stays in a "no time" fault until the clock syncs.
         _clock.Begin();
+        Core::WifiCredentials savedWifi;
+        if (Core::LoadWifi(_store, savedWifi))
+        {
+            _wifi.SetCredentials(savedWifi);
+            _wifiSaved = true;
+        }
         _wifi.Begin();
 
         if (!_commands.Begin())
@@ -102,6 +108,8 @@ namespace CE::App
         }
 
         _log.SetBuffer(&_logBuffer);
+        _rest.SetWifi([this] { return ReadWifiStatus(); },
+                      [this](const Core::WifiCredentials& credentials) { return ApplyWifi(credentials); });
         _ota.SetPrepare([this] { return PrepareForUpdate(); });
         _ota.SetOnInstalled([this] { _restartAtMs = std::max<uint32_t>(1, millis() + kRestartAfterUpdateMs); });
         _rest.SetLogSource(&_logBuffer);
@@ -160,7 +168,7 @@ namespace CE::App
     {
         const Core::Settings& settings = _controller.GetSettings();
 
-        _clock.SetUtcOffsetMinutes(settings.utcOffsetMinutes);
+        _clock.SetUtcOffsetHours(settings.utcOffsetHours);
         _sensorDelayMs = static_cast<uint32_t>(settings.radarDelayS) * 1000;
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;
@@ -248,6 +256,77 @@ namespace CE::App
         }
     }
 
+    Core::ErrorCode Firmware::ApplyWifi(const Core::WifiCredentials& credentials)
+    {
+        std::lock_guard<std::mutex> lock(_wifiMutex);
+        if (_wifiPending.has_value() || _wifiTrial.Active()) return Core::ErrorCode::Internal;   // one change at a time
+
+        _wifiPending = credentials;
+        return Core::ErrorCode::None;
+    }
+
+    Core::WifiStatus Firmware::ReadWifiStatus()
+    {
+        Core::WifiStatus status;
+        status.ssid = _wifi.Credentials().ssid;
+        status.connected = _wifi.IsConnected();
+        status.ip = _wifi.Ip();
+        status.rssiDbm = _wifi.RssiDbm();
+
+        std::lock_guard<std::mutex> lock(_wifiMutex);
+        status.saved = _wifiSaved;
+        status.trying = _wifiPending.has_value() || _wifiTrial.Active();
+        status.lastChange = _wifiLastChange;
+        return status;
+    }
+
+    void Firmware::StepWifi()
+    {
+        std::optional<Core::WifiCredentials> pending;
+        {
+            std::lock_guard<std::mutex> lock(_wifiMutex);
+            if (_wifiPending.has_value() && !_wifiTrial.Active())
+            {
+                pending = std::move(_wifiPending);
+                _wifiPending.reset();
+            }
+        }
+
+        if (pending.has_value())
+        {
+            _wifiPrevious = _wifi.Credentials();
+            _wifiCandidate = *pending;
+            _log.Log(Core::LogLevel::Info, kTag, ("WiFi: trying the network \"" + _wifiCandidate.ssid + "\"").c_str());
+            _wifi.Connect(_wifiCandidate);
+            _wifiTrial.Start(millis());
+            return;
+        }
+
+        if (!_wifiTrial.Active()) return;
+
+        const bool onNew = _wifi.IsConnected() && _wifi.ConnectedSsid() == _wifiCandidate.ssid;
+        const Core::WifiTrial::Result result = _wifiTrial.Tick(millis(), onNew);
+
+        if (result == Core::WifiTrial::Result::Succeeded)
+        {
+            const bool stored = Core::SaveWifi(_store, _wifiCandidate);
+            _log.Log(stored ? Core::LogLevel::Info : Core::LogLevel::Error, kTag,
+                     stored ? "WiFi: connected to the new network and saved it"
+                            : "WiFi: connected to the new network, but saving it failed (it will not survive a restart)");
+            std::lock_guard<std::mutex> lock(_wifiMutex);
+            _wifiSaved = stored;
+            _wifiLastChange = "applied";
+        }
+        else if (result == Core::WifiTrial::Result::Failed)
+        {
+            _log.Log(Core::LogLevel::Error, kTag,
+                     ("WiFi: could not connect to \"" + _wifiCandidate.ssid + "\": going back to \"" + _wifiPrevious.ssid + "\"").c_str());
+            _wifi.Connect(_wifiPrevious);
+            std::lock_guard<std::mutex> lock(_wifiMutex);
+            _wifiLastChange = "reverted";
+        }
+    }
+
     bool Firmware::PrepareForUpdate()
     {
         _lockoutDone = false;
@@ -324,6 +403,7 @@ namespace CE::App
             }
 
             _loopBeatMs = millis();
+            StepWifi();
 
             if (_lockoutRequested.exchange(false))
             {

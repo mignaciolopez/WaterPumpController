@@ -4,6 +4,9 @@
 #include <freertos/queue.h>
 
 #include <atomic>
+#include <mutex>
+#include <optional>
+#include <string>
 #include <cstdint>
 #include <optional>
 
@@ -12,6 +15,7 @@
 #include "adapters/net/HttpServer.h"
 #include "adapters/net/OtaApi.h"
 #include "core/UpdateHealth.h"
+#include "core/WifiConfig.h"
 #include "adapters/net/RestApi.h"
 #include "adapters/net/WebUi.h"
 #include "adapters/net/SnapshotCache.h"
@@ -62,6 +66,11 @@ namespace CE::App
         void UpdateSnapshot();
         Core::DeviceInfo ReadDeviceInfo();
         bool PrepareForUpdate();
+
+        // WiFi changed from the web page: the HTTP task hands it over, the control task tries it.
+        Core::ErrorCode ApplyWifi(const Core::WifiCredentials& credentials);
+        Core::WifiStatus ReadWifiStatus();
+        void StepWifi();
         void HandleIncoming(const Adapters::Incoming& incoming);
 
         static constexpr const char* kTag = "Firmware";
@@ -115,6 +124,13 @@ namespace CE::App
         void HealthLoop();
         static void HealthTask(void* self);
         Core::UpdateStatus ReadUpdateStatus();
+        std::mutex _wifiMutex;                           // guards the four below
+        std::optional<Core::WifiCredentials> _wifiPending;
+        std::string _wifiLastChange = "none";
+        bool _wifiSaved = false;                         // using credentials saved from the page
+        Core::WifiTrial _wifiTrial;                      // control task only
+        Core::WifiCredentials _wifiCandidate;            // control task only
+        Core::WifiCredentials _wifiPrevious;             // control task only
         std::atomic<uint32_t> _loopBeatMs{0};          // when the control task last ran
         std::atomic<int32_t> _testSecondsLeft{-1};     // -1 = no test running
         bool _testing = false;

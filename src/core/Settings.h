@@ -34,8 +34,8 @@ namespace CE::Core
         int32_t nightStartHour           = 22;
         int32_t nightEndHour             = 8;
 
-        // Time zone: local time = UTC + offset (no daylight saving). Default -180 = UTC-3 (Argentina)
-        int32_t utcOffsetMinutes         = -180;
+        // Time zone: local time = UTC + offset in whole hours (no daylight saving). Default -3 = UTC-3 (Argentina)
+        int32_t utcOffsetHours           = -3;
 
         // Network watchdog
         int32_t watchdogDelayS           = 60;   // seconds between network checks

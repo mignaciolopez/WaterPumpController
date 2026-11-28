@@ -35,6 +35,8 @@ namespace CE::Adapters
             {OpenApi::kPath,     HTTP_GET,  &RestApi::OnOpenApi,     this},
             {"/api/v1/info",     HTTP_GET,  &RestApi::OnInfo,        this},
             {"/api/v1/log",      HTTP_GET,  &RestApi::OnLog,         this},
+            {"/api/v1/wifi",     HTTP_GET,  &RestApi::OnWifiGet,     this},
+            {"/api/v1/wifi",     HTTP_PUT,  &RestApi::OnWifiPut,     this},
         };
 
         for (const httpd_uri_t& route : routes)
@@ -108,26 +110,66 @@ namespace CE::Adapters
         return strncasecmp(type, "application/json", 16) == 0;
     }
 
+    bool RestApi::ReadBody(httpd_req_t* req, std::string& body)
+    {
+        const size_t total = req->content_len;
+        if (total == 0 || total > RestCodec::kMaxBodyBytes) return false;
+
+        body.resize(total);
+        size_t received = 0;
+        while (received < total)
+        {
+            const int n = httpd_req_recv(req, &body[received], total - received);
+            if (n == HTTPD_SOCK_ERR_TIMEOUT) continue;  // try again
+            if (n <= 0) break;
+            received += static_cast<size_t>(n);
+        }
+        return received == total;
+    }
+
+    esp_err_t RestApi::OnWifiGet(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+        self->_http.LogRequest(req, nullptr);
+        if (!self->_wifiStatus) return self->Reply(req, Core::ErrorCode::Internal);
+        return self->_http.Respond(req, 200, RestCodec::EncodeWifi(self->_wifiStatus()));
+    }
+
+    esp_err_t RestApi::OnWifiPut(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+
+        std::string body;
+        const bool bodyRead = ReadBody(req, body);
+
+        // The body holds the password: it is never written to the log.
+        self->_http.LogRequest(req, "(hidden: it contains the password)");
+
+        if (!self->HasJsonContentType(req))
+            return self->_http.Respond(req, 415, RestCodec::EncodeError(Core::ErrorCode::BadRequest));
+
+        if (!bodyRead)
+        {
+            httpd_resp_set_hdr(req, "Connection", "close");
+            return self->Reply(req, Core::ErrorCode::BadRequest);
+        }
+
+        Core::WifiCredentials credentials;
+        const Core::ErrorCode error = RestCodec::DecodeWifiBody(body.c_str(), body.size(), credentials);
+        if (error != Core::ErrorCode::None) return self->Reply(req, error);
+
+        if (!self->_wifiApply) return self->Reply(req, Core::ErrorCode::Internal);
+        const Core::ErrorCode applied = self->_wifiApply(credentials);
+        if (applied != Core::ErrorCode::None) return self->Reply(req, applied);
+
+        return self->_http.Respond(req, 200, RestCodec::EncodeOk());
+    }
+
     template <typename Decoder>
     esp_err_t RestApi::HandleWrite(httpd_req_t* req, Decoder decode)
     {
-        const size_t total = req->content_len;
         std::string body;
-        bool bodyRead = false;
-
-        if (total > 0 && total <= RestCodec::kMaxBodyBytes)
-        {
-            body.resize(total);
-            size_t received = 0;
-            while (received < total)
-            {
-                const int n = httpd_req_recv(req, &body[received], total - received);
-                if (n == HTTPD_SOCK_ERR_TIMEOUT) continue;  // try again
-                if (n <= 0) break;
-                received += static_cast<size_t>(n);
-            }
-            bodyRead = received == total;
-        }
+        const bool bodyRead = ReadBody(req, body);
 
         _http.LogRequest(req, bodyRead ? body.c_str() : nullptr);
 

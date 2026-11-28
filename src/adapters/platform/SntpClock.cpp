@@ -32,7 +32,7 @@ namespace CE::Adapters
 
     int SntpClock::LocalHour() const
     {
-        const time_t local = time(nullptr) + static_cast<time_t>(_utcOffsetMinutes.load()) * 60;
+        const time_t local = time(nullptr) + static_cast<time_t>(_utcOffsetHours.load()) * 3600;
         tm parts = {};
         gmtime_r(&local, &parts);
         return parts.tm_hour;

@@ -7,6 +7,7 @@
 
 #include "core/DeviceInfo.h"
 #include "core/LogBuffer.h"
+#include "core/WifiConfig.h"
 #include "core/Messages.h"
 #include "core/ports/IWeatherSensor.h"
 
@@ -18,6 +19,9 @@ namespace CE::Adapters::RestCodec
     constexpr size_t kMaxBodyBytes = 512;
 
     /// Body of POST /api/v1/pump: {"on":true}
+    /// {"ssid":"...","password":"..."}; password may be left out for an open network.
+    Core::ErrorCode DecodeWifiBody(const char* body, size_t length, Core::WifiCredentials& credentials);
+
     Core::ErrorCode DecodePumpBody(const char* body, size_t length, Core::Command& command);
 
     /// Body of PUT /api/v1/settings: {"minLevelCm":90,...}
@@ -30,6 +34,9 @@ namespace CE::Adapters::RestCodec
 
     /// The firmware and the device: version, slot, update state, uptime, memory.
     std::string EncodeInfo(const Core::DeviceInfo& info);
+
+    /// The WiFi connection (never includes the password).
+    std::string EncodeWifi(const Core::WifiStatus& status);
 
     /// Log lines; `next` is the number to ask for as `after` to get only newer lines.
     std::string EncodeLog(const std::vector<Core::LogLine>& lines, uint32_t next);

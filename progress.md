@@ -262,6 +262,14 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 - Not tested on the board yet: all of the above. First over-the-air update needs this firmware flashed over USB.
 - Known limits: the HTTP server has one task, so an upload blocks every other request; the browser shows the progress.
 
+## Time zone in hours, WiFi from the Admin page
+- `utcOffsetMinutes` is now `utcOffsetHours` (-12..14, default -3). The old saved key is ignored: a custom offset must be set again.
+- `IStore` gained `GetString`/`SetString` (the store file holds text values too).
+- `GET/PUT /api/v1/wifi`: credentials are validated (`CheckWifi`), handed to the control task, tried for 30 s (`WifiTrial`,
+  ignores the old connection for the first 3 s) and saved only if the device connects; otherwise it reconnects to the previous
+  network. Saved credentials replace the ones in `secrets.h` at boot. The PUT body is never logged (it holds the password).
+- Not tested on the board.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

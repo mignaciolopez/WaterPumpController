@@ -23,7 +23,7 @@ namespace CE::Core
             {"pumpCooldownTimeM",         &Settings::pumpCooldownTimeM,        1,   1440, "Minutes the pump is locked out after a maximum-run stop."},
             {"nightStartHour",            &Settings::nightStartHour,           0,   23,   "Currently unused (night mode is off). Local hour."},
             {"nightEndHour",              &Settings::nightEndHour,             0,   23,   "Currently unused (night mode is off). Local hour."},
-            {"utcOffsetMinutes",          &Settings::utcOffsetMinutes,         -720, 840, "Local time = UTC + this offset, in minutes. No daylight saving."},
+            {"utcOffsetHours",            &Settings::utcOffsetHours,           -12, 14,   "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."},
             {"watchdogDelayS",            &Settings::watchdogDelayS,           10,  3600, "Seconds between network checks (a ping to the router)."},
             {"maxReconnects",             &Settings::maxReconnects,            1,   100,  "Failed reconnect rounds in a row before the board restarts."},
         };

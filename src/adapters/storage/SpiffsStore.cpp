@@ -37,6 +37,8 @@ namespace CE::Adapters
         Lock lock(_mutex);
         _values.clear();
         _committed.clear();
+        _texts.clear();
+        _committedTexts.clear();
 
         File file = SPIFFS.open(kFile, "r");
         if (!file) return true;  // first boot
@@ -49,8 +51,10 @@ namespace CE::Adapters
         for (JsonPair pair : doc.as<JsonObject>())
         {
             if (pair.value().is<long long>()) _values[pair.key().c_str()] = pair.value().as<long long>();
+            else if (pair.value().is<const char*>()) _texts[pair.key().c_str()] = pair.value().as<const char*>();
         }
         _committed = _values;
+        _committedTexts = _texts;
         return true;
     }
 
@@ -73,19 +77,40 @@ namespace CE::Adapters
         return true;
     }
 
+    bool SpiffsStore::GetString(const char* key, std::string& value) const
+    {
+        Lock lock(_mutex);
+
+        const auto it = _texts.find(key);
+        if (it == _texts.end()) return false;
+
+        value = it->second;
+        return true;
+    }
+
+    bool SpiffsStore::SetString(const char* key, const std::string& value)
+    {
+        Lock lock(_mutex);
+
+        _texts[key] = value;  // staged; Commit() writes it
+        return true;
+    }
+
     bool SpiffsStore::Commit()
     {
         Lock lock(_mutex);
 
-        if (_values == _committed) return true;  // nothing changed: no flash write
+        if (_values == _committed && _texts == _committedTexts) return true;  // nothing changed: no flash write
 
         if (Flush())
         {
             _committed = _values;
+            _committedTexts = _texts;
             return true;
         }
 
         _values = _committed;  // could not be saved: drop the staged values
+        _texts = _committedTexts;
         return false;
     }
 
@@ -93,6 +118,7 @@ namespace CE::Adapters
     {
         JsonDocument doc;
         for (const auto& [key, value] : _values) doc[key.c_str()] = value;
+        for (const auto& [key, value] : _texts) doc[key.c_str()] = value;
 
         // Write a temp file first so a power loss cannot leave a half-written store.
         File file = SPIFFS.open(kTempFile, "w");

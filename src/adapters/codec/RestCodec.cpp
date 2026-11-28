@@ -87,6 +87,52 @@ namespace CE::Adapters::RestCodec
         return Serialize(doc);
     }
 
+    std::string EncodeWifi(const WifiStatus& status)
+    {
+        JsonDocument doc;
+        doc["ssid"] = status.ssid;
+        doc["connected"] = status.connected;
+        if (status.connected)
+        {
+            doc["ip"] = status.ip;
+            doc["rssiDbm"] = status.rssiDbm;
+        }
+        else
+        {
+            doc["ip"] = nullptr;
+            doc["rssiDbm"] = nullptr;
+        }
+        doc["saved"] = status.saved;
+        doc["trying"] = status.trying;
+        doc["lastChange"] = status.lastChange;
+        return Serialize(doc);
+    }
+
+    ErrorCode DecodeWifiBody(const char* body, const size_t length, WifiCredentials& credentials)
+    {
+        JsonDocument doc;
+        if (deserializeJson(doc, body, length) || !doc.is<JsonObject>()) return ErrorCode::BadRequest;
+
+        const JsonObject object = doc.as<JsonObject>();
+        for (const JsonPair pair : object)
+        {
+            const std::string key = pair.key().c_str();
+            if (key != "ssid" && key != "password") return ErrorCode::UnknownField;
+        }
+
+        if (!object["ssid"].is<const char*>()) return ErrorCode::BadRequest;
+        if (!object["password"].isNull() && !object["password"].is<const char*>()) return ErrorCode::BadRequest;
+
+        WifiCredentials parsed;
+        parsed.ssid = object["ssid"].as<const char*>();
+        if (object["password"].is<const char*>()) parsed.password = object["password"].as<const char*>();
+
+        if (CheckWifi(parsed) != WifiCheck::Ok) return ErrorCode::InvalidValue;
+
+        credentials = parsed;
+        return ErrorCode::None;
+    }
+
     std::string EncodeLog(const std::vector<LogLine>& lines, const uint32_t next)
     {
         JsonDocument doc;

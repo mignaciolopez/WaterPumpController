@@ -11,7 +11,7 @@
 namespace CE::Adapters
 {
     /// IStore on SPIFFS: all values live in memory and in one small JSON file (/store.json).
-    /// SetI64 only stages a value in memory; Commit() writes the file once, and only if something changed.
+    /// SetI64 and SetString only stage a value in memory; Commit() writes the file once, and only if something changed.
     /// (Writing the file takes a while on SPIFFS, so it must not happen once per key.)
     /// Safe to call from several tasks.
     class SpiffsStore final : public Core::IStore
@@ -29,6 +29,8 @@ namespace CE::Adapters
 
         bool GetI64(const char* key, int64_t& value) const override;
         bool SetI64(const char* key, int64_t value) override;
+        bool GetString(const char* key, std::string& value) const override;
+        bool SetString(const char* key, const std::string& value) override;
         bool Commit() override;
 
     private:
@@ -40,5 +42,7 @@ namespace CE::Adapters
         mutable SemaphoreHandle_t _mutex;
         std::map<std::string, int64_t> _values;     // what readers see (includes staged values)
         std::map<std::string, int64_t> _committed;  // what is in the file
+        std::map<std::string, std::string> _texts;
+        std::map<std::string, std::string> _committedTexts;
     };
 }
