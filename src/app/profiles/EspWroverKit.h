@@ -22,7 +22,7 @@ namespace CE::App
         /* distanceSerial */ 2,   // used by A02YYUW_UART only
 
         /* weatherSensor  */ WeatherSensorType::Dht11,
-        /* weatherPin     */ 12,  // DHT11 data
+        /* weatherPin     */ 21,  // DHT11 data (not 12: GPIO 12 is a strapping pin and stopped the board booting)
 
         /* ledRedPin      */ 32,
         /* ledGreenPin    */ 33,
