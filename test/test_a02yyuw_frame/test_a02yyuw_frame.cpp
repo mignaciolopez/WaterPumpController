@@ -86,4 +86,20 @@ TEST(A02YYUW_FrameParserTest, ResetDropsAPartialFrame)
     EXPECT_EQ(results[0], 300);
 }
 
+namespace
+{
+    TEST(A02YYUWFrameCountTest, CountsFramesWithAWrongChecksum)
+    {
+        A02YYUW_FrameParser parser;
+        uint16_t mm = 0;
+        for (const uint8_t b : {0xFF, 0x04, 0xD2, 0x00})   // the checksum of this frame would be 0xD5
+            EXPECT_FALSE(parser.Feed(b, mm));
+        EXPECT_EQ(parser.BadFrames(), 1u);
+
+        for (const uint8_t b : {0xFF, 0x04, 0xD2, 0xD5}) parser.Feed(b, mm);
+        EXPECT_EQ(mm, 1234);
+        EXPECT_EQ(parser.BadFrames(), 1u);   // a good frame does not count
+    }
+}
+
 #include "../support/Main.h"

@@ -294,6 +294,12 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 - Service workers need HTTPS, so they are not an option on a plain-HTTP device address.
 - Not tested on the board.
 
+## Distance sensor in UART mode (test)
+- Profile switched to `A02YYUW_UART` to see whether the sealed module talks UART; `A02YYUW_PWM` stays available (one line in the profile).
+- The driver parses bytes in the serial callback (`onReceive`) instead of when `Read()` runs: with a long `radarDelayS` the 256-byte serial buffer used to fill with old frames and drop new ones. `Read()` returns the newest frame since its last call.
+- Every 10 s it logs bytes, frames, bad checksums and frames under 30 mm. With no byte at all for 3 s it starts sending 0x01 (controlled mode).
+- Unknown until tested on the board: the module's mode, how often it sends, and what it sends in the blind zone and out of range (frames with a small value, or no frames).
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

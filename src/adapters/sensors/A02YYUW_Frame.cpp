@@ -17,6 +17,8 @@ namespace CE::Adapters
             return true;
         }
 
+        ++_bad;
+
         // Bad frame: keep whatever follows the next header byte, it may be the start of a real frame.
         uint8_t next = 1;
         while (next < kFrameSize && _buffer[next] != kHeader) ++next;

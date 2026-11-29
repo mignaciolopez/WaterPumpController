@@ -121,6 +121,10 @@ Pins come from `src/app/profiles/EspWroverKit.h`.
                                            all grounds joined)
 ```
 
+### Distance sensor mode (PWM or UART)
+
+The A02YYUW is wired the same way in both modes (its TX to GPIO 19, its RX to GPIO 18). The mode is fixed inside the module (a resistor on its board), so a sealed unit has to be tried: the profile (`distanceSensor` in `src/app/profiles/EspWroverKit.h`) is set to `A02YYUW_UART`. In UART mode the sensor sends a frame (`0xFF`, high, low, checksum; millimetres) about ten times a second, read at 9600 baud 8N1. Every 10 seconds the log shows how many bytes and frames arrived: `[A02YYUW] UART 10s: 40 bytes, 10 frames, 0 bad checksums ...`. If the log says bytes arrive but no frame is valid, or nothing arrives, set `A02YYUW_PWM` back. If nothing arrives for 3 seconds the firmware also sends the byte `0x01` once per reading (some modules answer only when asked).
+
 ### Status LED
 
 | Pattern | Meaning |

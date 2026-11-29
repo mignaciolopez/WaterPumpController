@@ -48,7 +48,7 @@ namespace CE::App
           _xkcHigh(profile.xkcHighPin),
           _distanceType(profile.distanceSensor),
           _distancePwm(profile.distanceRxPin, profile.distanceTxPin),
-          _distanceUart(profile.distanceRxPin, profile.distanceTxPin, SerialFor(profile.distanceSerial)),
+          _distanceUart(profile.distanceRxPin, profile.distanceTxPin, SerialFor(profile.distanceSerial), _log),
           _distanceSensor(profile.distanceSensor == DistanceSensorType::A02YYUW_UART
                               ? static_cast<Core::IDistanceSensor&>(_distanceUart)
                               : static_cast<Core::IDistanceSensor&>(_distancePwm)),
