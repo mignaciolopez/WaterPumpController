@@ -285,6 +285,9 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 - Waiting for the clock (pump fault `noTime`) is blue, not red. Runtime distance-reading failures are not red (silence in the blind zone is normal).
 - Not tested on the board.
 
+## Sensor periods apply at once
+- The sensor task wakes every 100 ms and reads when `PeriodElapsed(now, last read, current period)`. A changed `radarDelayS` or `weatherDelayS` now applies within 100 ms (it used to wait for the reading already planned, up to the old period). Weather is no longer tied to the distance period. Not tested on the board.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

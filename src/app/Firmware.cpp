@@ -1,5 +1,7 @@
 #include "app/Firmware.h"
 
+#include "core/Schedule.h"
+
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 
@@ -31,6 +33,7 @@ namespace CE::App
         constexpr size_t kSampleQueueLength = 8;
         constexpr size_t kWeatherQueueLength = 2;
         constexpr uint32_t kFirstWeatherReadDelayMs = 2000;  // a DHT needs a moment after power-up
+        constexpr uint32_t kSensorPollMs = 100;              // how often the sensor task checks whether a reading is due
 
         // Serial 0 is the console, so anything but 1 selects UART2.
         HardwareSerial& SerialFor(const uint8_t number)
@@ -464,24 +467,46 @@ namespace CE::App
 
     void Firmware::SensorLoop()
     {
-        uint32_t nextWeatherAt = millis() + kFirstWeatherReadDelayMs;
+        // Each reading is due `period` after the previous one, and the period is looked at on every pass, so a new
+        // value from the settings applies within kSensorPollMs instead of after the reading that was already planned.
+        const uint32_t startedAt = millis();
+        uint32_t lastDistanceAt = 0;
+        bool distanceRead = false;
+        uint32_t lastWeatherAt = 0;
+        bool weatherRead = false;
 
         for (;;)
         {
-            const DistanceSample sample = ToSample(_distanceSensor.Read(), _distanceSensor.MinDistanceCm());
+            const uint32_t now = millis();
 
-            // A full queue means the control task is behind: dropping the sample is fine.
-            (void)xQueueSend(_samples, &sample, 0);
-
-            // Temperature and humidity change slowly: read them every weatherDelayS (signed difference: millis() wraps).
-            if (_weatherSensor != nullptr && static_cast<int32_t>(millis() - nextWeatherAt) >= 0)
+            if (!distanceRead || Core::PeriodElapsed(now, lastDistanceAt, _sensorDelayMs.load()))
             {
-                const Core::WeatherSample weather = _weatherSensor->Read();
-                (void)xQueueSend(_weatherSamples, &weather, 0);
-                nextWeatherAt = millis() + _weatherDelayMs.load();
+                const DistanceSample sample = ToSample(_distanceSensor.Read(), _distanceSensor.MinDistanceCm());
+
+                // A full queue means the control task is behind: dropping the sample is fine.
+                (void)xQueueSend(_samples, &sample, 0);
+
+                distanceRead = true;
+                lastDistanceAt = millis();
             }
 
-            vTaskDelay(pdMS_TO_TICKS(_sensorDelayMs.load()));
+            // Temperature and humidity change slowly: read them every weatherDelayS (the first one a moment after
+            // power-up, a DHT needs that).
+            if (_weatherSensor != nullptr)
+            {
+                const uint32_t afterStart = millis() - startedAt;
+                const bool due = weatherRead ? Core::PeriodElapsed(millis(), lastWeatherAt, _weatherDelayMs.load())
+                                             : afterStart >= kFirstWeatherReadDelayMs;
+                if (due)
+                {
+                    const Core::WeatherSample weather = _weatherSensor->Read();
+                    (void)xQueueSend(_weatherSamples, &weather, 0);
+                    weatherRead = true;
+                    lastWeatherAt = millis();
+                }
+            }
+
+            vTaskDelay(pdMS_TO_TICKS(kSensorPollMs));
         }
     }
 
