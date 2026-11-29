@@ -310,6 +310,14 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 - `A02YYUW_PWM` no longer uses `pulseIn`: an interrupt on the echo pin (IRAM, both edges, `esp_timer_get_time`) measures the pulse; `Read()` sleeps on a task notification for at most 30 ms. Echoes under 100 us are ignored as noise. The 10 us trigger is sent with interrupts off so nothing can stretch it. The echo pin has an internal pull-down. Same pins and wiring.
 - Not tested on the board.
 
+## Devices name themselves; nothing is assumed (not committed yet)
+- Every device port (`ISwitch`, `IFloatSwitch`, `IDistanceSensor`, `IWeatherSensor`) has `Name()`, implemented by the driver: `Relay`, `XKC_Y23 Low`, `XKC_Y23 High`, `A02YYUW`, `DHTDevice`. The controller's XKC change log uses `Name()` as its tag.
+- `XKC_Y23::Begin()` logs the raw `digitalRead(pin) == LOW` at setup. The polling and `WaterSwitchReporter` were removed (the change log is the controller's again).
+- No assumed values: the controller's `_lastXkcLow/_lastXkcHigh` are `std::optional` (empty until read), and `RelaySwitch::IsOn()` reads the pin instead of a remembered flag. The log buffer for the web page is attached at the start of `Firmware::Begin()`.
+
+## Heartbeat requests are not logged by default (not committed yet)
+- New setting `logRoutineRequests` (0 or 1, default 0). With 0, `GET /api/v1/info`, `/state`, `/settings`, `/wifi` and `/log` write neither the `[REST] GET ... from <ip>` line nor the `-> 200` line (an error answer is still logged). The web page repeats them every 1 to 5 seconds. Writes (PUT/POST) and other requests are always logged.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

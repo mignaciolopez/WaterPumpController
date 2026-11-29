@@ -117,6 +117,7 @@ Same data object as the `settings.get` response.
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset (whole hours, no daylight saving). -3 = UTC-3 |
 | `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks (ping to the router) |
 | `maxReconnects` | 10 | 1..100 | Failed reconnect rounds before the device restarts |
+| `logRoutineRequests` | 0 | 0..1 | 1 = log the web page's routine reads (`GET` info, state, settings, wifi, log) |
 
 Rule between settings: `criticalLevelCm < minLevelCm < maxLevelCm <= heightCm`.
 The table in `src/core/Settings.cpp` is the source of truth; this table must match it.

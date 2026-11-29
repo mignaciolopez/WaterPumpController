@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <cstdint>
 
 #include "core/CommandHandler.h"
@@ -168,8 +170,8 @@ namespace CE::App
 
         bool _blindZoneAssumed = false;  // logged once per episode
 
-        bool _xkcKnown = false;
-        bool _lastXkcLow = false;
-        bool _lastXkcHigh = false;
+        // What the XKC sensors read the last time. Empty until they have been read: no value is assumed.
+        std::optional<bool> _lastXkcLow;
+        std::optional<bool> _lastXkcHigh;
     };
 }

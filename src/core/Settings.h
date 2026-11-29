@@ -40,6 +40,9 @@ namespace CE::Core
         // Network watchdog
         int32_t watchdogDelayS           = 60;   // seconds between network checks
         int32_t maxReconnects            = 10;   // failed reconnect rounds before the device restarts
+
+        // Logging
+        int32_t logRoutineRequests       = 0;    // 1 = log the web page's routine GETs (info, state, settings, wifi)
     };
 
     struct SettingField

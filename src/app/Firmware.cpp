@@ -45,8 +45,8 @@ namespace CE::App
 
     Firmware::Firmware(const Profile& profile)
         : _relay(profile.pumpRelayPin),
-          _xkcLow(profile.xkcLowPin),
-          _xkcHigh(profile.xkcHighPin),
+          _xkcLow(profile.xkcLowPin, "Low", _log),
+          _xkcHigh(profile.xkcHighPin, "High", _log),
           _distanceType(profile.distanceSensor),
           _distancePwm(profile.distanceRxPin, profile.distanceTxPin),
           _distanceUart(profile.distanceRxPin, profile.distanceTxPin, SerialFor(profile.distanceSerial), _log),
@@ -74,6 +74,7 @@ namespace CE::App
     bool Firmware::Begin()
     {
         Serial.begin(115200);
+        _log.SetBuffer(&_logBuffer);   // from the start, so the web page's log has the setup lines too
 
         // Pins first: the relay must be off before anything else can go wrong.
         _relay.Begin();
@@ -117,7 +118,6 @@ namespace CE::App
             return false;
         }
 
-        _log.SetBuffer(&_logBuffer);
         _rest.SetWifi([this] { return ReadWifiStatus(); },
                       [this](const Core::WifiCredentials& credentials) { return ApplyWifi(credentials); });
         _ota.SetPrepare([this] { return PrepareForUpdate(); });
@@ -179,6 +179,7 @@ namespace CE::App
         const Core::Settings& settings = _controller.GetSettings();
 
         _clock.SetUtcOffsetHours(settings.utcOffsetHours);
+        _http.SetLogRoutineRequests(settings.logRoutineRequests != 0);
         _sensorDelayMs = static_cast<uint32_t>(settings.radarDelayS) * 1000;
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;

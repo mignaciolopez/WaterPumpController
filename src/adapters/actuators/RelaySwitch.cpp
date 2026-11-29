@@ -15,6 +15,10 @@ namespace CE::Adapters
     void RelaySwitch::Set(const bool on)
     {
         digitalWrite(_pin, on ? HIGH : LOW);
-        _on = on;
+    }
+
+    bool RelaySwitch::IsOn() const
+    {
+        return digitalRead(_pin) == HIGH;   // OUTPUT pins can be read back on the ESP32
     }
 }

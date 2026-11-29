@@ -3,6 +3,7 @@
 #include <esp_http_server.h>
 
 #include <cstdint>
+#include <atomic>
 #include <functional>
 #include <string>
 
@@ -43,6 +44,10 @@ namespace CE::Adapters
         /// `allowAnyOrigin` adds Access-Control-Allow-Origin: * (only for public, read-only documents).
         esp_err_t Respond(httpd_req_t* req, int status, const std::string& body, bool allowAnyOrigin = false);
 
+        /// Whether the web page's routine reads (GET info, state, settings, wifi: repeated every few seconds) are written
+        /// to the log. Off by default; errors are always logged.
+        void SetLogRoutineRequests(const bool on) { _logRoutineRequests = on; }
+
         /// Text form of a socket's remote address ("192.168.100.3"), "?" when unknown.
         static void PeerAddress(int socketFd, char* out, size_t size);
 
@@ -55,5 +60,8 @@ namespace CE::Adapters
         Core::ILog& _log;
         httpd_handle_t _handle = nullptr;
         std::function<void(int)> _onClose;
+        std::atomic<bool> _logRoutineRequests{false};
+
+        bool Quiet(const httpd_req_t* req) const;   // a request that is not logged unless asked for
     };
 }

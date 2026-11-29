@@ -253,12 +253,12 @@ namespace CE::App
         const bool low = _xkcLow.IsDetectingWater();
         const bool high = _xkcHigh.IsDetectingWater();
 
-        if (!_xkcKnown || low != _lastXkcLow)
-            _log.Log(LogLevel::Info, "XKC_Y23", low ? "Low: water detected" : "Low: no water");
-        if (!_xkcKnown || high != _lastXkcHigh)
-            _log.Log(LogLevel::Info, "XKC_Y23", high ? "High: water detected" : "High: no water");
+        // The first reading is logged; after that only changes. The tag is the name each sensor gives itself.
+        if (!_lastXkcLow || *_lastXkcLow != low)
+            _log.Log(LogLevel::Info, _xkcLow.Name(), low ? "water detected" : "no water");
+        if (!_lastXkcHigh || *_lastXkcHigh != high)
+            _log.Log(LogLevel::Info, _xkcHigh.Name(), high ? "water detected" : "no water");
 
-        _xkcKnown = true;
         _lastXkcLow = low;
         _lastXkcHigh = high;
     }

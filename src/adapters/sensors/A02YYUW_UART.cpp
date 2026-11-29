@@ -47,7 +47,7 @@ namespace CE::Adapters
         if (!_triggering && _bytes.load() == 0 && Core::PeriodElapsed(now, _startedMs, kSilentBeforeTriggerMs))
         {
             _triggering = true;
-            _log.Log(Core::LogLevel::Warn, kTag, "UART: no data from the sensor yet; sending the request byte 0x01 (controlled mode)");
+            _log.Log(Core::LogLevel::Warn, Name(), "no data from the sensor yet; sending the request byte 0x01 (controlled mode)");
         }
         if (_triggering) _serial.write(static_cast<uint8_t>(0x01));
 
@@ -71,10 +71,10 @@ namespace CE::Adapters
                  static_cast<unsigned>(kReportEveryMs / 1000), static_cast<unsigned>(bytes - _reportBytes),
                  static_cast<unsigned>(frames - _reportFrames), static_cast<unsigned>(bad - _reportBad),
                  static_cast<unsigned>(small - _reportSmall), static_cast<unsigned>(kBlindZoneMm), static_cast<unsigned>(_latestMm.load()));
-        _log.Log(Core::LogLevel::Info, kTag, line);
+        _log.Log(Core::LogLevel::Info, Name(), line);
 
         if (frames == 0 && bytes > 0)
-            _log.Log(Core::LogLevel::Warn, kTag, "UART: bytes arrive but none forms a valid frame: the sensor is probably in PWM mode. Set the profile back to A02YYUW_PWM");
+            _log.Log(Core::LogLevel::Warn, Name(), "bytes arrive but none forms a valid frame: the sensor is probably in PWM mode. Set the profile back to A02YYUW_PWM");
 
         _lastReportMs = millis();
         _reportBytes = bytes;

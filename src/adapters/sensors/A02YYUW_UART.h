@@ -31,6 +31,7 @@ namespace CE::Adapters
         [[nodiscard]] bool Begin();
 
         /// NoEcho when no complete valid frame arrived since the last call.
+        const char* Name() const override { return "A02YYUW_UART"; }
         Core::DistanceReading Read() override;
         float MinDistanceCm() const override { return kMinDistanceCm; }
         float MaxDistanceCm() const override { return kMaxDistanceCm; }
@@ -39,7 +40,6 @@ namespace CE::Adapters
         static constexpr float kMaxDistanceCm = 450.0f;
 
     private:
-        static constexpr const char* kTag = "A02YYUW";
         static constexpr uint32_t kBaudRate = 9600;
         static constexpr uint32_t kSilentBeforeTriggerMs = 3000;
         static constexpr uint32_t kReportEveryMs = 10000;

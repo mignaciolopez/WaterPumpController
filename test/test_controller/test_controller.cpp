@@ -33,6 +33,8 @@ namespace
 
         void SetUp() override
         {
+            low.name = "XKC_Y23 Low";     // the sensors name themselves; the controller logs under those names
+            high.name = "XKC_Y23 High";
             low.wet = true;
             controller.Begin();
         }
@@ -589,10 +591,12 @@ namespace
     {
         controller.Update();
 
-        const auto logs = LogsFor(log, "XKC_Y23");
-        ASSERT_EQ(logs.size(), 2u);
-        EXPECT_EQ(logs[0], "Low: water detected");
-        EXPECT_EQ(logs[1], "High: no water");
+        const auto lowLogs = LogsFor(log, "XKC_Y23 Low");
+        const auto highLogs = LogsFor(log, "XKC_Y23 High");
+        ASSERT_EQ(lowLogs.size(), 1u);
+        ASSERT_EQ(highLogs.size(), 1u);
+        EXPECT_EQ(lowLogs[0], "water detected");
+        EXPECT_EQ(highLogs[0], "no water");
     }
 
     TEST_F(ControllerTest, XkcChangesAreLoggedOnceEach)
@@ -601,23 +605,27 @@ namespace
         log.entries.clear();
 
         controller.Update();                   // nothing changed
-        EXPECT_TRUE(LogsFor(log, "XKC_Y23").empty());
+        EXPECT_TRUE(LogsFor(log, "XKC_Y23 Low").empty());
+        EXPECT_TRUE(LogsFor(log, "XKC_Y23 High").empty());
 
         low.wet = false;
         controller.Update();
         controller.Update();                   // still the same state
-        auto logs = LogsFor(log, "XKC_Y23");
-        ASSERT_EQ(logs.size(), 1u);
-        EXPECT_EQ(logs[0], "Low: no water");
+        auto lowLogs = LogsFor(log, "XKC_Y23 Low");
+        ASSERT_EQ(lowLogs.size(), 1u);
+        EXPECT_EQ(lowLogs[0], "no water");
+        EXPECT_TRUE(LogsFor(log, "XKC_Y23 High").empty());
 
         log.entries.clear();
         low.wet = true;
         high.wet = true;
         controller.Update();
-        logs = LogsFor(log, "XKC_Y23");
-        ASSERT_EQ(logs.size(), 2u);
-        EXPECT_EQ(logs[0], "Low: water detected");
-        EXPECT_EQ(logs[1], "High: water detected");
+        lowLogs = LogsFor(log, "XKC_Y23 Low");
+        const auto highLogs = LogsFor(log, "XKC_Y23 High");
+        ASSERT_EQ(lowLogs.size(), 1u);
+        ASSERT_EQ(highLogs.size(), 1u);
+        EXPECT_EQ(lowLogs[0], "water detected");
+        EXPECT_EQ(highLogs[0], "water detected");
     }
 
     TEST_F(ControllerTest, NoMedianLogUntilTheWindowIsFull)

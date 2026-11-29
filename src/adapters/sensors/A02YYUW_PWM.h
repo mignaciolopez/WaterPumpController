@@ -23,6 +23,8 @@ namespace CE::Adapters
 
         [[nodiscard]] bool Begin();
 
+        const char* Name() const override { return "A02YYUW_PWM"; }
+
         /// Sends the trigger and waits for the echo. Returns NoEcho (or what the interpreter infers from the readings
         /// before) when none comes within kEchoTimeoutUs.
         Core::DistanceReading Read() override;

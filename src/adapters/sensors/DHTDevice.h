@@ -18,6 +18,7 @@ namespace CE::Adapters
 
         void Begin();
 
+        const char* Name() const override { return "DHTDevice"; }
         Core::WeatherSample Read() override;
 
     private:

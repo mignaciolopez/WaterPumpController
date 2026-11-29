@@ -8,6 +8,9 @@ namespace CE::Core
     public:
         virtual ~IFloatSwitch() = default;
 
+        /// The device's own name, used in its log lines.
+        virtual const char* Name() const = 0;
+
         /// True when the sensor is submerged / detects water.
         virtual bool IsDetectingWater() const = 0;
     };

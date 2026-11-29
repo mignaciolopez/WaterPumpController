@@ -35,6 +35,7 @@ namespace CE::Fakes
         bool on = false;
         int setCount = 0;
 
+        const char* Name() const override { return "FakeSwitch"; }
         void Set(const bool value) override { on = value; ++setCount; }
         bool IsOn() const override { return on; }
     };
@@ -44,6 +45,9 @@ namespace CE::Fakes
     public:
         bool wet = false;
 
+        std::string name = "FakeFloat";
+
+        const char* Name() const override { return name.c_str(); }
         bool IsDetectingWater() const override { return wet; }
     };
 

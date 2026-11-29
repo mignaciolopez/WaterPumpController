@@ -26,6 +26,7 @@ namespace CE::Core
             {"utcOffsetHours",            &Settings::utcOffsetHours,           -12, 14,   "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."},
             {"watchdogDelayS",            &Settings::watchdogDelayS,           10,  3600, "Seconds between network checks (a ping to the router)."},
             {"maxReconnects",             &Settings::maxReconnects,            1,   100,  "Failed reconnect rounds in a row before the board restarts."},
+            {"logRoutineRequests",        &Settings::logRoutineRequests,       0,   1,    "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."},
         };
 
         constexpr size_t kFieldCount = sizeof(kSettingFields) / sizeof(kSettingFields[0]);

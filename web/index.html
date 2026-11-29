@@ -58,6 +58,7 @@
   .setting .name { font-weight: 600; } .setting .help { grid-column: 1; font-size: .85rem; color: var(--muted); }
   .setting .field { grid-row: 1 / span 2; grid-column: 2; text-align: right; } .setting .range { display: block; font-size: .75rem; color: var(--muted); }
   #logBox { height: max(340px, calc(100vh - 300px)); overflow: auto; background: #0e1318; color: #d7dde3; border-radius: 6px; padding: 8px 10px; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  #logBox.no-rest .rest { display: none; }
   #logBox .warn { color: #e0a84a; } #logBox .error { color: #ff7b6e; } #logBox .debug { color: #8a96a3; } #logBox .t { color: #6f7c89; }
   progress { width: 100%; height: 14px; margin-top: 10px; }
   .steps { margin: 10px 0 0; padding-left: 1.2em; } .steps li { color: var(--muted); } .steps li.done { color: var(--ok); } .steps li.now { color: var(--text); font-weight: 700; } .steps li.bad { color: var(--bad); font-weight: 700; }
@@ -278,7 +279,7 @@
 
   <div class="card">
     <h2>Log page</h2>
-    <p>The device's latest messages, updated every 2 seconds, for finding out what happened. <i>Follow new lines</i> keeps the view at the bottom; <i>Show debug lines</i> adds the very detailed ones; <i>Clear view</i> only empties this screen.</p>
+    <p>The device's latest messages, updated every 2 seconds, for finding out what happened. <i>Follow new lines</i> keeps the view at the bottom; <i>Show debug lines</i> adds the very detailed ones; <i>Show REST calls</i> (off by default) adds a line for every request to the device's REST API, including the ones this page makes; <i>Clear view</i> only empties this screen.</p>
   </div>
 
   <div class="card">
@@ -343,7 +344,7 @@
 
   <div class="card">
     <h2>Página de registro</h2>
-    <p>Los últimos mensajes del dispositivo, actualizados cada 2 segundos, para saber qué ocurrió. <i>Seguir las líneas nuevas</i> mantiene la vista al final; <i>Mostrar líneas de depuración</i> agrega las muy detalladas; <i>Limpiar la vista</i> solo vacía esta pantalla.</p>
+    <p>Los últimos mensajes del dispositivo, actualizados cada 2 segundos, para saber qué ocurrió. <i>Seguir las líneas nuevas</i> mantiene la vista al final; <i>Mostrar líneas de depuración</i> agrega las muy detalladas; <i>Mostrar llamadas REST</i> (desactivado por defecto) agrega una línea por cada solicitud a la API REST del dispositivo, incluidas las que hace esta página; <i>Limpiar la vista</i> solo vacía esta pantalla.</p>
   </div>
 
   <div class="card">
@@ -362,10 +363,11 @@
   <section id="view-log" class="hidden">
     <div class="card">
       <h2>Log</h2>
-      <div id="logBox"></div>
+      <div id="logBox" class="no-rest"></div>
       <div class="actions">
         <label><input type="checkbox" id="logFollow" checked> Follow new lines</label>
         <label><input type="checkbox" id="logDebug"> Show debug lines</label>
+        <label><input type="checkbox" id="logRest"> Show REST calls</label>
         <button id="logClear" class="secondary">Clear view</button>
       </div>
     </div>
@@ -428,6 +430,7 @@ const ES = {
     'Se carga desde la descripción de la API del propio dispositivo. Los valores se comprueban contra los rangos que exige el firmware.',
   'Loading…': 'Cargando…', 'Save changes': 'Guardar cambios', 'Undo changes': 'Deshacer cambios',
   'Log': 'Registro', 'Follow new lines': 'Seguir las líneas nuevas', 'Show debug lines': 'Mostrar líneas de depuración', 'Clear view': 'Limpiar la vista',
+  'Show REST calls': 'Mostrar llamadas REST',
   'Language': 'Idioma', 'Language of this page. It is remembered in this browser.': 'Idioma de esta página. Se recuerda en este navegador.',
 
   // messages and values built by the script
@@ -504,7 +507,8 @@ const ES_SETTINGS = {
   nightEndHour: 'Actualmente sin uso (el modo nocturno está desactivado). Hora local.',
   utcOffsetHours: 'Hora local = UTC + este desfase, en horas enteras (-3 = Argentina). Sin horario de verano.',
   watchdogDelayS: 'Segundos entre comprobaciones de red (un ping al router).',
-  maxReconnects: 'Rondas fallidas de reconexión seguidas antes de reiniciar la placa.'
+  maxReconnects: 'Rondas fallidas de reconexión seguidas antes de reiniciar la placa.',
+  logRoutineRequests: '1 = escribe una línea de registro por las lecturas de rutina de la página web (GET info, state, settings, wifi y log, repetidas cada pocos segundos), por eso viene desactivado.'
 };
 
 function storedLanguage() {
@@ -1010,7 +1014,7 @@ async function pollLog() {
       for (const line of data.lines) {
         if (line.level === 'debug' && !showDebug) continue;
         const row = document.createElement('div');
-        row.className = line.level;
+        row.className = line.level + (line.tag === 'REST' ? ' rest' : '');   // REST lines can be hidden (the page itself makes many calls)
         const t = document.createElement('span'); t.className = 't'; t.textContent = logTime(line.ms) + ' ';
         row.append(t, document.createTextNode('[' + line.tag + '] ' + line.message));
         box.append(row);
@@ -1022,6 +1026,7 @@ async function pollLog() {
   logBusy = false;
 }
 $('logClear').onclick = () => { $('logBox').textContent = ''; };
+$('logRest').onchange = () => { $('logBox').classList.toggle('no-rest', !$('logRest').checked); if ($('logFollow').checked) $('logBox').scrollTop = $('logBox').scrollHeight; };
 setInterval(pollLog, 2000);
 
 // ---------------------------------------------------------------- is the device still there?
