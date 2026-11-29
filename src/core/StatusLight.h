@@ -4,7 +4,8 @@
 
 namespace CE::Core
 {
-    enum class LedColor : uint8_t { Off, Blue, Green, Yellow, Red };
+    /// GreenBlue is not one colour: with the Breathe effect the LED fades from green to blue and back.
+    enum class LedColor : uint8_t { Off, Green, Yellow, Red, GreenBlue };
 
     enum class LedEffect : uint8_t
     {
@@ -40,24 +41,24 @@ namespace CE::Core
     };
 
     /// In priority order:
-    ///   Red, steady          a fault: the level sensors disagree, or storage / memory failed
-    ///   Blue, fast blinking  a firmware file is arriving
-    ///   Blue, blinking       the firmware is installed and the device is restarting into it
-    ///   Blue, breathing      the new firmware is being tested
-    ///   Blue, steady         not ready: starting, no WiFi, the clock is not set yet
-    ///   Red, blinking        a sensor has no data (distance or weather), after the startup grace period
-    ///   Yellow, steady       all fine and the pump is running
-    ///   Green, steady        all fine
-    /// Waiting for the clock is "not ready" (blue), not a fault.
+    ///   Red, steady               a fault: the level sensors disagree, or storage / memory failed
+    ///   Yellow, fast blinking     a firmware file is arriving
+    ///   Yellow, blinking          the firmware is installed and the device is restarting into it
+    ///   Yellow, breathing         the new firmware is being tested
+    ///   Yellow, steady            not ready: starting, no WiFi, the clock is not set yet
+    ///   Red, blinking             a sensor has no data (distance or weather), after the startup grace period
+    ///   Green <-> blue, breathing all fine and the pump is running
+    ///   Green, steady             all fine
+    /// Waiting for the clock is "not ready" (yellow), not a fault.
     inline LedPattern DecideLed(const StatusInputs& in)
     {
         if (in.systemFault || in.pumpFault == PumpFault::SensorInconsistent) return {LedColor::Red, LedEffect::Steady};
-        if (in.uploading) return {LedColor::Blue, LedEffect::FastBlink};
-        if (in.restarting) return {LedColor::Blue, LedEffect::Blink};
-        if (in.testingFirmware) return {LedColor::Blue, LedEffect::Breathe};
-        if (!in.wifiUp || !in.clockSynced) return {LedColor::Blue, LedEffect::Steady};
+        if (in.uploading) return {LedColor::Yellow, LedEffect::FastBlink};
+        if (in.restarting) return {LedColor::Yellow, LedEffect::Blink};
+        if (in.testingFirmware) return {LedColor::Yellow, LedEffect::Breathe};
+        if (!in.wifiUp || !in.clockSynced) return {LedColor::Yellow, LedEffect::Steady};
         if (!in.startupGrace && (in.distanceMissing || in.weatherMissing)) return {LedColor::Red, LedEffect::Blink};
-        if (in.pumpOn) return {LedColor::Yellow, LedEffect::Steady};
+        if (in.pumpOn) return {LedColor::GreenBlue, LedEffect::Breathe};
         return {LedColor::Green, LedEffect::Steady};
     }
 }

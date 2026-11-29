@@ -7,11 +7,11 @@ using namespace CE::Core;
 namespace
 {
     const LedPattern kSteadyGreen{LedColor::Green, LedEffect::Steady};
+    const LedPattern kPumpBreathing{LedColor::GreenBlue, LedEffect::Breathe};
     const LedPattern kSteadyYellow{LedColor::Yellow, LedEffect::Steady};
-    const LedPattern kSteadyBlue{LedColor::Blue, LedEffect::Steady};
-    const LedPattern kFastBlueBlink{LedColor::Blue, LedEffect::FastBlink};
-    const LedPattern kBlinkBlue{LedColor::Blue, LedEffect::Blink};
-    const LedPattern kBreatheBlue{LedColor::Blue, LedEffect::Breathe};
+    const LedPattern kFastYellowBlink{LedColor::Yellow, LedEffect::FastBlink};
+    const LedPattern kYellowBlink{LedColor::Yellow, LedEffect::Blink};
+    const LedPattern kYellowBreathing{LedColor::Yellow, LedEffect::Breathe};
     const LedPattern kSteadyRed{LedColor::Red, LedEffect::Steady};
     const LedPattern kBlinkRed{LedColor::Red, LedEffect::Blink};
 
@@ -28,49 +28,49 @@ namespace
         EXPECT_EQ(DecideLed(AllFine()), kSteadyGreen);
     }
 
-    TEST(StatusLightTest, SteadyYellowWhileThePumpRuns)
+    TEST(StatusLightTest, GreenAndBlueBreathingWhileThePumpRuns)
     {
         StatusInputs in = AllFine();
         in.pumpOn = true;
-        EXPECT_EQ(DecideLed(in), kSteadyYellow);
+        EXPECT_EQ(DecideLed(in), kPumpBreathing);
     }
 
-    TEST(StatusLightTest, SteadyBlueWhileStartingWithNoWifi)
+    TEST(StatusLightTest, SteadyYellowWhileStartingWithNoWifi)
     {
-        EXPECT_EQ(DecideLed(StatusInputs{}), kSteadyBlue);
+        EXPECT_EQ(DecideLed(StatusInputs{}), kSteadyYellow);
     }
 
-    TEST(StatusLightTest, SteadyBlueWithoutWifiOrUntilTheClockIsSet)
+    TEST(StatusLightTest, SteadyYellowWithoutWifiOrUntilTheClockIsSet)
     {
         StatusInputs in = AllFine();
         in.wifiUp = false;
-        EXPECT_EQ(DecideLed(in), kSteadyBlue);
+        EXPECT_EQ(DecideLed(in), kSteadyYellow);
 
         in = AllFine();
         in.clockSynced = false;
         in.pumpFault = PumpFault::NoTime;   // waiting for the clock is not a red fault
-        EXPECT_EQ(DecideLed(in), kSteadyBlue);
+        EXPECT_EQ(DecideLed(in), kSteadyYellow);
     }
 
-    TEST(StatusLightTest, FastBlueBlinkWhileTheFileIsArriving)
+    TEST(StatusLightTest, FastYellowBlinkWhileTheFileIsArriving)
     {
         StatusInputs in = AllFine();
         in.uploading = true;
-        EXPECT_EQ(DecideLed(in), kFastBlueBlink);
+        EXPECT_EQ(DecideLed(in), kFastYellowBlink);
     }
 
-    TEST(StatusLightTest, NormalBlueBlinkWhileRestartingIntoTheNewFirmware)
+    TEST(StatusLightTest, NormalYellowBlinkWhileRestartingIntoTheNewFirmware)
     {
         StatusInputs in = AllFine();
         in.restarting = true;
-        EXPECT_EQ(DecideLed(in), kBlinkBlue);
+        EXPECT_EQ(DecideLed(in), kYellowBlink);
     }
 
-    TEST(StatusLightTest, BlueBreathingWhileTheNewFirmwareIsTested)
+    TEST(StatusLightTest, YellowBreathingWhileTheNewFirmwareIsTested)
     {
         StatusInputs in = AllFine();
         in.testingFirmware = true;
-        EXPECT_EQ(DecideLed(in), kBreatheBlue);
+        EXPECT_EQ(DecideLed(in), kYellowBreathing);
     }
 
     TEST(StatusLightTest, FirmwareWorkWinsOverThePumpAndSilentSensors)
@@ -79,7 +79,7 @@ namespace
         in.testingFirmware = true;
         in.pumpOn = true;
         in.distanceMissing = true;
-        EXPECT_EQ(DecideLed(in), kBreatheBlue);
+        EXPECT_EQ(DecideLed(in), kYellowBreathing);
     }
 
     TEST(StatusLightTest, TheLaterStepOfAnUpdateWinsOverTheEarlierOne)
@@ -88,10 +88,10 @@ namespace
         in.uploading = true;
         in.restarting = true;
         in.testingFirmware = true;
-        EXPECT_EQ(DecideLed(in), kFastBlueBlink);
+        EXPECT_EQ(DecideLed(in), kFastYellowBlink);
 
         in.uploading = false;
-        EXPECT_EQ(DecideLed(in), kBlinkBlue);
+        EXPECT_EQ(DecideLed(in), kYellowBlink);
     }
 
     TEST(StatusLightTest, SteadyRedForAPumpFaultOrASystemFault)
@@ -145,14 +145,14 @@ namespace
         EXPECT_EQ(DecideLed(in), kSteadyGreen);
 
         in.pumpOn = true;
-        EXPECT_EQ(DecideLed(in), kSteadyYellow);
+        EXPECT_EQ(DecideLed(in), kPumpBreathing);
     }
 
-    TEST(StatusLightTest, NoWifiStaysBlueEvenWhenASensorIsSilent)
+    TEST(StatusLightTest, NoWifiStaysYellowEvenWhenASensorIsSilent)
     {
         StatusInputs in;
         in.distanceMissing = true;
-        EXPECT_EQ(DecideLed(in), kSteadyBlue);
+        EXPECT_EQ(DecideLed(in), kSteadyYellow);
     }
 }
 

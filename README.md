@@ -126,15 +126,15 @@ Pins come from `src/app/profiles/EspWroverKit.h`.
 | Pattern | Meaning |
 |---|---|
 | **Red, steady** | A fault: the level sensors disagree (`sensorInconsistent`), or storage / memory failed |
-| **Blue, blinking fast** (4 per second) | A firmware file is being uploaded |
-| **Blue, blinking** (1 per second) | The firmware is installed and the device is restarting into it |
-| **Blue, breathing** (slow fade in and out) | The new firmware is being tested |
-| **Blue, steady** | Not ready: starting, no WiFi, or the clock is not set yet |
+| **Yellow, blinking fast** (4 per second) | A firmware file is being uploaded |
+| **Yellow, blinking** (1 per second) | The firmware is installed and the device is restarting into it |
+| **Yellow, breathing** (slow fade in and out) | The new firmware is being tested |
+| **Yellow, steady** | Not ready: starting, no WiFi, or the clock is not set yet |
 | **Red, blinking** | A sensor has no data: the distance sensor gives no valid level, or the weather sensor gives no valid reading |
-| **Yellow, steady** | All fine and the **pump is running** |
+| **Green and blue, breathing** | All fine and the **pump is running**: the light fades slowly from green to blue and back |
 | **Green, steady** | All fine |
 
-The three colours are dimmed with PWM so they can be mixed and faded (a small task of its own keeps the blinking and the breathing smooth): yellow is full red plus some green (`ledYellowGreen` in the profile, 0 to 255; lower it if the yellow looks green). Use the same GPIO pins as before. The resistors differ per colour because the LED chips differ: red drops about 2 V, green and blue about 3 V, so at 3.3 V the red one needs a larger resistor (150 Ohm, about 8 mA) than green and blue (100 Ohm). Keep every channel under about 10 mA. The web page's **Manual** tab (English and Spanish) shows this table.
+The three colours are dimmed with PWM so they can be mixed and faded (a small task of its own keeps the blinking and the breathing smooth): yellow is full red plus some green, and the pump's breathing is a cross-fade from green to blue (`ledYellowGreen` in the profile, 0 to 255; lower it if the yellow looks green). Use the same GPIO pins as before. The resistors differ per colour because the LED chips differ: red drops about 2 V, green and blue about 3 V, so at 3.3 V the red one needs a larger resistor (150 Ohm, about 8 mA) than green and blue (100 Ohm). Keep every channel under about 10 mA. The web page's **Manual** tab (English and Spanish) shows this table.
 
 Higher rows win. Missing sensor data is not reported during the startup grace period (30 s plus the time the first readings take: a full median window of distance readings, or one weather period), and not while the LED is blue because there is no WiFi. A device without a weather sensor never shows the weather fault. For a common-anode LED (long leg to 3.3 V) set `ledCommonAnode` to `true` in the profile; to leave the LED out set the three pins to `kNoPin`.
 

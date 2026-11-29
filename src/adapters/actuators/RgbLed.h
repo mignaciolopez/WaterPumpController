@@ -23,7 +23,7 @@ namespace CE::Adapters
         /// than red ones, so a full-strength green would look green: lower it until the yellow looks yellow.
         RgbLed(uint8_t redPin, uint8_t greenPin, uint8_t bluePin, bool commonAnode, uint8_t yellowGreen);
 
-        /// Configures the pins, shows blue (the device is starting) and starts the LED task.
+        /// Configures the pins, shows yellow (the device is starting) and starts the LED task.
         void Begin();
 
         void Show(Core::LedPattern pattern) override;
@@ -46,6 +46,9 @@ namespace CE::Adapters
 
         /// How bright (0..255) the pattern is at time `nowMs`.
         static uint8_t BrightnessAt(Core::LedEffect effect, uint32_t nowMs);
+
+        /// 0..255..0 over `kBreathePeriodMs`: where the slow fade is at time `nowMs`.
+        static uint8_t Triangle(uint32_t nowMs);
         Mix MixOf(Core::LedColor color, uint8_t brightness) const;
         void Write(uint8_t pin, uint8_t channel, uint8_t level) const;
 

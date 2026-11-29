@@ -69,9 +69,11 @@
   .dot.blink { animation: ledblink 1s steps(1) infinite; }
   .dot.fast { animation: ledblink .25s steps(1) infinite; }
   .dot.breathe { animation: ledbreathe 3s ease-in-out infinite; }
+  .dot.greenblue { animation: ledgreenblue 3s ease-in-out infinite; }
+  @keyframes ledgreenblue { 0%, 100% { background: #2fb457; } 50% { background: #2f7de1; } }
   @keyframes ledbreathe { 0%, 100% { opacity: .12; } 50% { opacity: 1; } }
   @keyframes ledblink { 50% { opacity: .12; } }
-  @media (prefers-reduced-motion: reduce) { .dot.blink, .dot.fast, .dot.breathe { animation: none; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 .35em var(--card); } }
+  @media (prefers-reduced-motion: reduce) { .dot.blink, .dot.fast, .dot.breathe, .dot.greenblue { animation: none; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 .35em var(--card); } }
   #view-manual .card { margin-top: 16px; } #view-manual .card:first-child { margin-top: 0; }
   #view-manual ul { padding-left: 1.2em; } #view-manual li { margin: 4px 0; }
   code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: var(--bg); padding: 0 .3em; border-radius: 4px; }
@@ -216,12 +218,12 @@
     <p>The LED on the device shows its state at a glance. When two rows apply, the one higher in the list wins.</p>
 <table class="led-table">
 <tr><td class="led-cell"><span class="dot red"></span></td><th>Red, steady</th><td>A fault: the two level sensors disagree, or storage or memory failed. The pump stays off.</td></tr>
-<tr><td class="led-cell"><span class="dot blue fast"></span></td><th>Blue, blinking fast</th><td>A firmware file is being uploaded. Do not switch the device off.</td></tr>
-<tr><td class="led-cell"><span class="dot blue blink"></span></td><th>Blue, blinking</th><td>The firmware is installed and the device is restarting into it.</td></tr>
-<tr><td class="led-cell"><span class="dot blue breathe"></span></td><th>Blue, breathing</th><td>The new firmware is being tested (about 2 minutes). If the test fails, the device goes back to the previous version.</td></tr>
-<tr><td class="led-cell"><span class="dot blue"></span></td><th>Blue, steady</th><td>Not ready: starting up, no WiFi, or the clock is not set yet.</td></tr>
+<tr><td class="led-cell"><span class="dot yellow fast"></span></td><th>Yellow, blinking fast</th><td>A firmware file is being uploaded. Do not switch the device off.</td></tr>
+<tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Yellow, blinking</th><td>The firmware is installed and the device is restarting into it.</td></tr>
+<tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Yellow, breathing</th><td>The new firmware is being tested (about 2 minutes). If the test fails, the device goes back to the previous version.</td></tr>
+<tr><td class="led-cell"><span class="dot yellow"></span></td><th>Yellow, steady</th><td>Not ready: starting up, no WiFi, or the clock is not set yet.</td></tr>
 <tr><td class="led-cell"><span class="dot red blink"></span></td><th>Red, blinking</th><td>A sensor has no data: the distance sensor gives no valid level, or the weather sensor gives no valid reading. Not reported right after power-up.</td></tr>
-<tr><td class="led-cell"><span class="dot yellow"></span></td><th>Yellow, steady</th><td>All fine, and the pump is running.</td></tr>
+<tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Green and blue, breathing</th><td>All fine, and the pump is running: the light fades slowly from green to blue and back.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Green, steady</th><td>All fine. The pump is stopped.</td></tr>
 </table>
     <p class="muted">Wiring: red on GPIO 32 through 150 &Omega;, green on GPIO 33 through 100 &Omega;, blue on GPIO 22 through 100 &Omega;; the LED's long leg (common cathode) to GND. Green and blue LEDs drop about 3 V (red about 2 V), so on 3.3 V they get a smaller resistor, and they look brighter than the red one: if the yellow looks green, lower <code>ledYellowGreen</code> in the profile.</p>
@@ -248,7 +250,7 @@
     <ul>
       <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply.</li>
       <li><b>WiFi:</b> join another network. It is tried for 30 seconds; if it does not connect, the device goes back to the previous one. The device may get a new address: look for it in your router.</li>
-      <li><b>Firmware:</b> choose the <i>firmware.bin</i> and press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. The device restarts into the new firmware and tests it for about 2 minutes (blue, breathing); if the test fails, it goes back to the previous version by itself. Open this page again to check the version.</li>
+      <li><b>Firmware:</b> choose the <i>firmware.bin</i> and press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. The device restarts into the new firmware and tests it for about 2 minutes (yellow, breathing); if the test fails, it goes back to the previous version by itself. Open this page again to check the version.</li>
       <li><b>Settings:</b> every adjustable value, with its allowed range. Change what you need and press <i>Save changes</i>.</li>
       <li><b>Language:</b> English or Spanish, at the bottom of Settings. It is remembered in this browser.</li>
       <li><b>Log:</b> the device's latest messages, for finding out what happened.</li>
@@ -260,7 +262,7 @@
     <ul>
       <li><b>Red, steady:</b> check that the low sensor is at or below the high one, and their wiring. See the Log.</li>
       <li><b>Red, blinking:</b> the Log says which sensor has no data. Check its wiring and power.</li>
-      <li><b>Blue, steady for a long time:</b> no WiFi. Check the network and the signal.</li>
+      <li><b>Yellow, steady for a long time:</b> no WiFi. Check the network and the signal.</li>
       <li><b>The page does not open:</b> use the device's current address (see your router). Update the page after a WiFi change.</li>
     </ul>
   </div>
@@ -272,12 +274,12 @@
     <p>El LED del dispositivo muestra su estado de un vistazo. Cuando se cumplen dos filas, gana la que está más arriba en la lista.</p>
 <table class="led-table">
 <tr><td class="led-cell"><span class="dot red"></span></td><th>Rojo, fijo</th><td>Una falla: los dos sensores de nivel no coinciden, o fallaron el almacenamiento o la memoria. La bomba permanece apagada.</td></tr>
-<tr><td class="led-cell"><span class="dot blue fast"></span></td><th>Azul, parpadeo rápido</th><td>Se está subiendo un archivo de firmware. No apague el dispositivo.</td></tr>
-<tr><td class="led-cell"><span class="dot blue blink"></span></td><th>Azul, parpadeando</th><td>El firmware está instalado y el dispositivo se está reiniciando con él.</td></tr>
-<tr><td class="led-cell"><span class="dot blue breathe"></span></td><th>Azul, respirando</th><td>Se está probando el nuevo firmware (unos 2 minutos). Si la prueba falla, el dispositivo vuelve a la versión anterior.</td></tr>
-<tr><td class="led-cell"><span class="dot blue"></span></td><th>Azul, fijo</th><td>No está listo: iniciando, sin WiFi, o el reloj todavía no está en hora.</td></tr>
+<tr><td class="led-cell"><span class="dot yellow fast"></span></td><th>Amarillo, parpadeo rápido</th><td>Se está subiendo un archivo de firmware. No apague el dispositivo.</td></tr>
+<tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Amarillo, parpadeando</th><td>El firmware está instalado y el dispositivo se está reiniciando con él.</td></tr>
+<tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Amarillo, respirando</th><td>Se está probando el nuevo firmware (unos 2 minutos). Si la prueba falla, el dispositivo vuelve a la versión anterior.</td></tr>
+<tr><td class="led-cell"><span class="dot yellow"></span></td><th>Amarillo, fijo</th><td>No está listo: iniciando, sin WiFi, o el reloj todavía no está en hora.</td></tr>
 <tr><td class="led-cell"><span class="dot red blink"></span></td><th>Rojo, parpadeando</th><td>Un sensor no tiene datos: el sensor de distancia no da un nivel válido, o el sensor de clima no da una lectura válida. No se avisa justo después de encender.</td></tr>
-<tr><td class="led-cell"><span class="dot yellow"></span></td><th>Amarillo, fijo</th><td>Todo bien, y la bomba está funcionando.</td></tr>
+<tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Verde y azul, respirando</th><td>Todo bien, y la bomba está funcionando: la luz pasa lentamente de verde a azul y vuelve.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Verde, fijo</th><td>Todo bien. La bomba está detenida.</td></tr>
 </table>
     <p class="muted">Conexión: rojo en GPIO 32 con 150 &Omega;, verde en GPIO 33 con 100 &Omega;, azul en GPIO 22 con 100 &Omega;; la pata larga del LED (cátodo común) a GND. Los LED verde y azul caen unos 3 V (el rojo unos 2 V), por eso con 3,3 V llevan una resistencia menor y se ven más brillantes que el rojo: si el amarillo se ve verdoso, baje <code>ledYellowGreen</code> en el perfil.</p>
@@ -304,7 +306,7 @@
     <ul>
       <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes.</li>
       <li><b>WiFi:</b> unirse a otra red. Se prueba durante 30 segundos; si no se conecta, el dispositivo vuelve a la anterior. Puede recibir otra dirección: búsquela en su router.</li>
-      <li><b>Firmware:</b> elija el <i>firmware.bin</i> y pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. El dispositivo se reinicia con el nuevo firmware y lo prueba unos 2 minutos (azul, respirando); si la prueba falla, vuelve solo a la versión anterior. Abra esta página otra vez para ver la versión.</li>
+      <li><b>Firmware:</b> elija el <i>firmware.bin</i> y pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. El dispositivo se reinicia con el nuevo firmware y lo prueba unos 2 minutos (amarillo, respirando); si la prueba falla, vuelve solo a la versión anterior. Abra esta página otra vez para ver la versión.</li>
       <li><b>Ajustes:</b> todos los valores configurables, con su rango permitido. Cambie lo que necesite y pulse <i>Guardar cambios</i>.</li>
       <li><b>Idioma:</b> inglés o español, al final de Ajustes. Se recuerda en este navegador.</li>
       <li><b>Registro:</b> los últimos mensajes del dispositivo, para saber qué ocurrió.</li>
@@ -316,7 +318,7 @@
     <ul>
       <li><b>Rojo, fijo:</b> compruebe que el sensor bajo esté a la misma altura o más abajo que el alto, y su cableado. Vea el Registro.</li>
       <li><b>Rojo, parpadeando:</b> el Registro indica qué sensor no tiene datos. Revise su cableado y alimentación.</li>
-      <li><b>Azul, fijo durante mucho tiempo:</b> no hay WiFi. Revise la red y la señal.</li>
+      <li><b>Amarillo, fijo durante mucho tiempo:</b> no hay WiFi. Revise la red y la señal.</li>
       <li><b>La página no abre:</b> use la dirección actual del dispositivo (véala en su router). Actualice la página después de cambiar el WiFi.</li>
     </ul>
   </div>
