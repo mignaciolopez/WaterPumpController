@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-build" content="__BUILD__">
 <title>Water Tank</title>
 <style>
   :root {
@@ -80,6 +81,11 @@
   #view-manual ul { padding-left: 1.2em; } #view-manual li { margin: 4px 0; }
   code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: var(--bg); padding: 0 .3em; border-radius: 4px; }
   html[lang="es"] .m-en, html:not([lang="es"]) .m-es { display: none; }
+  #offline { position: sticky; top: 0; z-index: 20; background: var(--bad); color: #fff; padding: 14px 16px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  #offline .big { font-size: 1.7rem; font-weight: 800; line-height: 1.2; }
+  #newVersion { background: var(--accent); color: #fff; padding: 8px 16px; text-align: center; }
+  #newVersion button { margin-left: 12px; background: #fff; color: var(--accent); }
+  main.stale { opacity: .45; filter: grayscale(.8); pointer-events: none; }
   .hidden { display: none; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
@@ -95,7 +101,14 @@
   <span id="conn">offline</span>
 </header>
 
-<main>
+<div id="offline" class="hidden" role="alert">
+  <div class="big">Not connected to the device</div>
+  <div id="offlineText"></div>
+  <div id="offlineNote"></div>
+</div>
+<div id="newVersion" class="hidden"><span>A new version of this page is available.</span><button id="reloadBtn">Reload</button></div>
+
+<main id="mainArea">
   <!-- ============================== STATUS ============================== -->
   <section id="view-status">
     <div class="grid">
@@ -248,6 +261,11 @@
   </div>
 
   <div class="card">
+    <h2>When the device is not reachable</h2>
+    <p>The page asks the device for its state every second. If it does not answer (power cut, WiFi down), a large red <b>Not connected to the device</b> bar appears, the values are greyed out as the last ones received, and the page reconnects by itself as soon as the device answers. The page is also kept by your browser, so it still opens while the device is off. After a firmware update it offers to reload.</p>
+  </div>
+
+  <div class="card">
     <h2>Admin page</h2>
     <ul>
       <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply.</li>
@@ -304,6 +322,11 @@
   </div>
 
   <div class="card">
+    <h2>Cuando el dispositivo no responde</h2>
+    <p>La página le pregunta su estado al dispositivo cada segundo. Si no responde (corte de energía, sin WiFi), aparece una barra roja grande <b>Sin conexión con el dispositivo</b>, los valores se ven en gris como los últimos recibidos, y la página se reconecta sola apenas el dispositivo responde. El navegador también guarda la página, así que abre aunque el dispositivo esté apagado. Después de una actualización de firmware ofrece recargarse.</p>
+  </div>
+
+  <div class="card">
     <h2>Página de administración</h2>
     <ul>
       <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes.</li>
@@ -333,7 +356,7 @@
 
 // ---------------------------------------------------------------- helpers
 const $ = id => document.getElementById(id);
-const S = { wifi: null, pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
+const S = { online: true, lastOkAt: 0, wifi: null, pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
             clockOffset: 0, mode: 'offline', ws: null, editing: {} };
 
 const ERRORS = {
@@ -348,6 +371,13 @@ const ERRORS = {
 // ---------------------------------------------------------------- language
 // English text -> Spanish. {0}, {1}... are filled in by tr(). Anything missing shows in English.
 const ES = {
+  'Not connected to the device': 'Sin conexión con el dispositivo',
+  'Waiting for the device…': 'Esperando al dispositivo…',
+  'Last contact {0} ago. Trying again every second…': 'Último contacto hace {0}. Reintentando cada segundo…',
+  'The device is restarting. This page reconnects by itself.': 'El dispositivo se está reiniciando. Esta página se reconecta sola.',
+  'The values below are the last ones received.': 'Los valores de abajo son los últimos recibidos.',
+  'A new version of this page is available.': 'Hay una versión nueva de esta página.',
+  'Reload': 'Recargar',
   'Water Tank': 'Tanque de agua', 'Status': 'Estado', 'Admin': 'Administración', 'offline': 'sin conexión', 'live': 'en vivo',
   'updating every 5 s': 'actualizando cada 5 s',
   'Water level': 'Nivel de agua', 'Pump': 'Bomba', 'Switched on': 'Encendida', 'Switched off': 'Apagada',
@@ -565,6 +595,7 @@ function handleEvent(message) {
 }
 
 function setMode(mode) {
+  if (!S.online) mode = 'offline';          // the heartbeat decides: a WebSocket can look open long after the device is gone
   S.mode = mode;
   const c = $('conn');
   c.className = mode;
@@ -963,6 +994,84 @@ async function pollLog() {
 $('logClear').onclick = () => { $('logBox').textContent = ''; };
 setInterval(pollLog, 2000);
 
+// ---------------------------------------------------------------- is the device still there?
+// Every second the page asks the device for its info. A device that is switched off or off the network leaves a
+// WebSocket looking open for a long time, so only an answer to this request counts as "connected".
+let beatBusy = false, beatFails = 0;
+
+async function beat() {
+  if (beatBusy) return;
+  beatBusy = true;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const r = await fetch('/api/v1/info', { cache: 'no-store', signal: controller.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    gotBeat(await r.json());
+  } catch (e) {
+    lostBeat();
+  } finally {
+    clearTimeout(timer);
+    beatBusy = false;
+  }
+}
+
+function gotBeat(info) {
+  beatFails = 0;
+  S.lastOkAt = Date.now();
+  const wasOffline = !S.online;
+  S.online = true;
+  applyInfo(info);
+  if (wasOffline) {
+    setMode(S.ws && S.ws.readyState === 1 ? 'live' : 'polling');
+    loadAll(); loadWifi();
+    if (!S.spec) loadSpec();
+  }
+  checkBuild(info);
+  renderOffline();
+}
+
+function lostBeat() {
+  beatFails++;
+  if (beatFails >= 2 && S.online) {                       // two misses in a row: not a hiccup
+    S.online = false;
+    setMode('offline');
+    if (S.ws) { try { S.ws.close(); } catch (e) { /* already closed */ } }
+  }
+  renderOffline();
+}
+
+function renderOffline() {
+  const bar = $('offline');
+  bar.classList.toggle('hidden', S.online);
+  $('mainArea').classList.toggle('stale', !S.online);
+  if (S.online) return;
+  $('offlineText').textContent = updating
+    ? tr('The device is restarting. This page reconnects by itself.')
+    : S.lastOkAt ? tr('Last contact {0} ago. Trying again every second…', duration((Date.now() - S.lastOkAt) / 1000))
+                 : tr('Waiting for the device…');
+  $('offlineNote').textContent = S.lastOkAt ? tr('The values below are the last ones received.') : '';
+}
+
+// The page can come from the browser's cache: if the firmware changed since, offer (and once try) a reload.
+function checkBuild(info) {
+  const meta = document.querySelector('meta[name="page-build"]');
+  const mine = meta ? meta.content : '';
+  if (!mine || mine.startsWith('__')) return;             // opened from a file: no build to compare
+  const device = info.firmware.version + '|' + info.firmware.buildTime;
+  const stale = mine !== device;
+  $('newVersion').classList.toggle('hidden', !stale);
+  if (stale && !updating) {
+    let tried = null;
+    try { tried = sessionStorage.getItem('reloaded'); } catch (e) { /* storage blocked */ }
+    if (tried !== device) {
+      try { sessionStorage.setItem('reloaded', device); } catch (e) { /* storage blocked */ }
+      location.reload();
+    }
+  }
+}
+$('reloadBtn').onclick = () => location.reload();
+
 // ---------------------------------------------------------------- language selector
 function applyLanguage() {
   document.documentElement.lang = LANG;
@@ -997,7 +1106,9 @@ loadSpec();
 connectSocket();
 setInterval(() => { if (S.mode !== 'live') loadAll(); }, 5000);                 // fallback while the live connection is down
 setInterval(async () => { try { const r = await api('GET', '/info'); if (r.status === 200) applyInfo(r.data); } catch (e) { /* keep the last info */ } }, 30000);
-setInterval(render, 1000);                                                       // countdowns and "x ago"
+setInterval(render, 1000);
+setInterval(beat, 1000);                                                         // is the device still there?
+beat();
 </script>
 </body>
 </html>

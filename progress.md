@@ -288,6 +288,12 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 ## Sensor periods apply at once
 - The sensor task wakes every 100 ms and reads when `PeriodElapsed(now, last read, current period)`. A changed `radarDelayS` or `weatherDelayS` now applies within 100 ms (it used to wait for the reading already planned, up to the old period). Weather is no longer tied to the distance period. Not tested on the board.
 
+## Offline detection and a cacheable page
+- The page calls `/api/v1/info` every second (2.5 s timeout); two misses in a row = not connected: red banner, values greyed, WebSocket closed; the first answer reconnects and reloads the data. A WebSocket alone is not trusted (it can look open long after the board is gone).
+- `/` is served with `Cache-Control: max-age=86400` and an ETag of `version|buildTime`; the build is injected into `<meta name="page-build">` (placeholder `__BUILD__`). If the device reports another build, the page offers a reload and tries it once.
+- Service workers need HTTPS, so they are not an option on a plain-HTTP device address.
+- Not tested on the board.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

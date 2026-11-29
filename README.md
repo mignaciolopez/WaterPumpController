@@ -316,6 +316,10 @@ Open `http://<device-ip>/` in any browser (no login: keep the device on a truste
 - **Status**: water level, pump state, temperature and humidity, firmware version and uptime. It updates live.
 - **Admin**: pump on/off, every setting (the form is built from `/api/v1/openapi.json`), the firmware update, and the log viewer.
 
+### When the device is not reachable
+
+The page checks the device every second. Without an answer it shows a large red **Not connected** bar and greys out the last values; it reconnects by itself. The page is served with a one-day cache header, so a browser that has opened it before shows it even while the device is off (a service worker would need HTTPS). After a firmware update the page notices that its build differs from the device's and reloads.
+
 ### Language
 
 The page is available in English and Spanish. It starts in the browser's language; change it at the bottom of **Admin > Settings**. The choice is kept in the browser (local storage and a `lang` cookie). Log lines and the OpenAPI text stay in English. To add a language, add its texts to the `ES` table at the top of the script in `web/index.html` and a choice to the selector.
