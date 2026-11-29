@@ -323,6 +323,17 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 - It applies in both directions, so the high sensor also needs the time before the pump stops: a full tank is noticed `xkcConfirmS` seconds late (set 0 for the old behaviour).
 - The controller's XKC change log shows confirmed states (same tags/messages as before).
 
+## The Log tab's REST checkbox drives the device (not committed yet)
+- Checking "Show REST calls" sends `PUT /settings {logRoutineRequests: 1}`; unchecking sends 0 (so the device itself stops writing those lines). The checkbox starts from the device's value and follows changes made elsewhere; if the device refuses, it goes back and says so. Each toggle saves the setting to flash.
+
+## An invalid weather reading counts at once (not committed yet)
+- Before, the weather became unknown only after 3 invalid readings in a row (the last good value stayed), so one `Weather read invalid` changed nothing. Now the first invalid reading makes it unknown (like the level when the distance sensor fails): clients get null values, the status LED shows the green/red fast breathing after the startup grace, and the next good reading makes it known again. A flaky DHT11 will therefore flicker between the two until a good read.
+- The Status page keeps the last known temperature, humidity and heat index dimmed with a spinner and a note while waiting (like the level).
+
+## Faster weather retries while it fails (not committed yet)
+- While the last weather reading was invalid, the sensor task reads it every 1 s (DHT11) or 2 s (DHT22) instead of every `weatherDelayS`; after a good reading the configured period applies again. The stored setting is not changed. (`NextReadingPeriodMs` in core, tested.)
+- The controller logs the first invalid reading, then one line per 30 failed readings (`Weather still invalid after 30 readings`), and `Weather read ok again after N invalid readings` on recovery, so a dead sensor does not fill the log at one line per second.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

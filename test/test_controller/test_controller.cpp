@@ -317,7 +317,7 @@ namespace
         EXPECT_NEAR(doc["data"]["weather"]["temperatureC"].as<float>(), 23.4f, 0.001f);
     }
 
-    TEST_F(ControllerTest, OneOrTwoBadReadingsKeepTheLastGoodValue)
+    TEST_F(ControllerTest, ABadReadingMakesTheWeatherUnknownAtOnce)
     {
         controller.SetWeatherSensorPresent(true);
         controller.OnWeather(Good());
@@ -325,21 +325,6 @@ namespace
         sink.broadcasts.clear();
 
         controller.OnWeather(WeatherSample{});
-        controller.OnWeather(WeatherSample{});
-        controller.Update();
-
-        EXPECT_TRUE(controller.GetWeather().valid);
-        EXPECT_TRUE(WeatherEvents(sink).empty());
-    }
-
-    TEST_F(ControllerTest, ThreeBadReadingsInARowMakeTheWeatherUnknown)
-    {
-        controller.SetWeatherSensorPresent(true);
-        controller.OnWeather(Good());
-        controller.Update();
-        sink.broadcasts.clear();
-
-        for (int i = 0; i < 3; ++i) controller.OnWeather(WeatherSample{});
         controller.Update();
 
         EXPECT_FALSE(controller.GetWeather().valid);
@@ -348,17 +333,50 @@ namespace
         EXPECT_TRUE(Parse(events[0])["data"]["humidity"].isNull());
     }
 
-    TEST_F(ControllerTest, AGoodReadingBetweenBadOnesResetsTheCount)
+    TEST_F(ControllerTest, AGoodReadingMakesTheWeatherKnownAgain)
     {
         controller.SetWeatherSensorPresent(true);
         controller.OnWeather(Good());
         controller.OnWeather(WeatherSample{});
-        controller.OnWeather(WeatherSample{});
+        ASSERT_FALSE(controller.GetWeather().valid);
+
         controller.OnWeather(Good());
-        controller.OnWeather(WeatherSample{});
-        controller.OnWeather(WeatherSample{});
 
         EXPECT_TRUE(controller.GetWeather().valid);
+    }
+
+    static std::vector<std::string> DhtLines(const Fakes::FakeLog& log)
+    {
+        std::vector<std::string> out;
+        for (const auto& e : log.entries)
+            if (e.tag == "DHTDevice") out.push_back(e.message);
+        return out;
+    }
+
+    TEST_F(ControllerTest, ARunOfBadReadingsIsLoggedOnceAndThenNowAndThen)
+    {
+        log.entries.clear();
+
+        for (int i = 0; i < 29; ++i) controller.OnWeather(WeatherSample{});
+        EXPECT_EQ(DhtLines(log).size(), 1u);                      // only the first
+
+        controller.OnWeather(WeatherSample{});                     // the 30th
+        const auto lines = DhtLines(log);
+        ASSERT_EQ(lines.size(), 2u);
+        EXPECT_EQ(lines[1], "Weather still invalid after 30 readings");
+    }
+
+    TEST_F(ControllerTest, ARecoveryAfterBadReadingsIsLogged)
+    {
+        controller.OnWeather(WeatherSample{});
+        controller.OnWeather(WeatherSample{});
+        log.entries.clear();
+
+        controller.OnWeather(Good());
+
+        const auto lines = DhtLines(log);
+        ASSERT_EQ(lines.size(), 2u);
+        EXPECT_EQ(lines[0], "Weather read ok again after 2 invalid readings");
     }
 
     TEST_F(ControllerTest, ABadReadingIsLoggedAsAWarning)

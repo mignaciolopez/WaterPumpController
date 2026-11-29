@@ -90,6 +90,7 @@
   .big.pct { font-size: 3.2rem; font-weight: 800; }
   .big.pct .unit { font-size: 1.6rem; font-weight: 700; margin-left: .1em; }
   .big.pct.old { opacity: .6; }
+  #weatherBody.old { opacity: .6; }
   .cm { font-size: 1.15rem; }
   .spinner { display: inline-block; width: .5em; height: .5em; margin-left: .35em; vertical-align: middle; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -142,9 +143,11 @@
 
       <div class="card">
         <h2>Weather at the tank</h2>
-        <div class="big"><span id="temp">–</span> <span class="unit">°C</span></div>
-        <div class="row"><span>Humidity</span><span id="humidity">–</span></div>
-        <div class="row"><span>Feels like</span><span id="heatIndex">–</span></div>
+        <div id="weatherBody">
+          <div class="big"><span id="temp">–</span> <span class="unit">°C</span><span class="spinner hidden" id="weatherSpin" role="status"></span></div>
+          <div class="row"><span>Humidity</span><span id="humidity">–</span></div>
+          <div class="row"><span>Feels like</span><span id="heatIndex">–</span></div>
+        </div>
         <div class="muted" id="weatherNote"></div>
       </div>
 
@@ -247,7 +250,7 @@
 
   <div class="card">
     <h2>Status page</h2>
-    <p><b>Water level</b> is shown as a percentage of the tank (large) and in cm, measured from the bottom of the tank up. When the sensor has no valid reading, the last known level stays on screen, dimmed, with a spinning circle until a new reading arrives. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Weather</b> is the temperature and humidity at the tank. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
+    <p><b>Water level</b> is shown as a percentage of the tank (large) and in cm, measured from the bottom of the tank up. When the sensor has no valid reading, the last known level stays on screen, dimmed, with a spinning circle until a new reading arrives. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Weather</b> is the temperature and humidity at the tank; like the level, when the sensor has no valid reading the last values stay dimmed with a spinning circle. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
   </div>
 
   <div class="card">
@@ -280,7 +283,7 @@
 
   <div class="card">
     <h2>Log page</h2>
-    <p>The device's latest messages, updated every 2 seconds, for finding out what happened. <i>Follow new lines</i> keeps the view at the bottom; <i>Show debug lines</i> adds the very detailed ones; <i>Show REST calls</i> (off by default) adds a line for every request to the device's REST API, including the ones this page makes; <i>Clear view</i> only empties this screen.</p>
+    <p>The device's latest messages, updated every 2 seconds, for finding out what happened. <i>Follow new lines</i> keeps the view at the bottom; <i>Show debug lines</i> adds the very detailed ones; <i>Show REST calls</i> (off by default) adds a line for every routine request this page makes to the device (it switches the device's <i>logRoutineRequests</i> setting, so the device writes those lines only while it is checked); <i>Clear view</i> only empties this screen.</p>
   </div>
 
   <div class="card">
@@ -313,7 +316,7 @@
 
   <div class="card">
     <h2>Página de estado</h2>
-    <p><b>Nivel de agua</b> se muestra como porcentaje del tanque (grande) y en cm, medido desde el fondo del tanque hacia arriba. Cuando el sensor no tiene una lectura válida, el último nivel conocido queda en pantalla, atenuado, con un círculo girando hasta que llegue una lectura nueva. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Clima</b> es la temperatura y la humedad en el tanque. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
+    <p><b>Nivel de agua</b> se muestra como porcentaje del tanque (grande) y en cm, medido desde el fondo del tanque hacia arriba. Cuando el sensor no tiene una lectura válida, el último nivel conocido queda en pantalla, atenuado, con un círculo girando hasta que llegue una lectura nueva. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Clima</b> es la temperatura y la humedad en el tanque; igual que el nivel, cuando el sensor no tiene una lectura válida los últimos valores quedan atenuados con un círculo girando. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
   </div>
 
   <div class="card">
@@ -346,7 +349,7 @@
 
   <div class="card">
     <h2>Página de registro</h2>
-    <p>Los últimos mensajes del dispositivo, actualizados cada 2 segundos, para saber qué ocurrió. <i>Seguir las líneas nuevas</i> mantiene la vista al final; <i>Mostrar líneas de depuración</i> agrega las muy detalladas; <i>Mostrar llamadas REST</i> (desactivado por defecto) agrega una línea por cada solicitud a la API REST del dispositivo, incluidas las que hace esta página; <i>Limpiar la vista</i> solo vacía esta pantalla.</p>
+    <p>Los últimos mensajes del dispositivo, actualizados cada 2 segundos, para saber qué ocurrió. <i>Seguir las líneas nuevas</i> mantiene la vista al final; <i>Mostrar líneas de depuración</i> agrega las muy detalladas; <i>Mostrar llamadas REST</i> (desactivado por defecto) agrega una línea por cada solicitud de rutina que hace esta página al dispositivo (cambia el ajuste <i>logRoutineRequests</i> del dispositivo, así que este escribe esas líneas solo mientras está marcada); <i>Limpiar la vista</i> solo vacía esta pantalla.</p>
   </div>
 
   <div class="card">
@@ -370,6 +373,7 @@
         <label><input type="checkbox" id="logFollow" checked> Follow new lines</label>
         <label><input type="checkbox" id="logDebug"> Show debug lines</label>
         <label><input type="checkbox" id="logRest"> Show REST calls</label>
+        <span class="muted" id="logRestNote"></span>
         <button id="logClear" class="secondary">Clear view</button>
       </div>
     </div>
@@ -381,7 +385,7 @@
 
 // ---------------------------------------------------------------- helpers
 const $ = id => document.getElementById(id);
-const S = { lastCm: null, online: true, lastOkAt: 0, wifi: null, pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
+const S = { lastWeather: null, lastCm: null, online: true, lastOkAt: 0, wifi: null, pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
             clockOffset: 0, mode: 'offline', ws: null, editing: {} };
 
 const ERRORS = {
@@ -396,6 +400,7 @@ const ERRORS = {
 // ---------------------------------------------------------------- language
 // English text -> Spanish. {0}, {1}... are filled in by tr(). Anything missing shows in English.
 const ES = {
+  'Reading… showing the last known values': 'Leyendo… se muestran los últimos valores conocidos',
   'Reading… showing the last known level': 'Leyendo… se muestra el último nivel conocido',
   'Waiting for the first reading…': 'Esperando la primera lectura…',
   'Not connected to the device': 'Sin conexión con el dispositivo',
@@ -433,6 +438,7 @@ const ES = {
   'Loading…': 'Cargando…', 'Save changes': 'Guardar cambios', 'Undo changes': 'Deshacer cambios',
   'Log': 'Registro', 'Follow new lines': 'Seguir las líneas nuevas', 'Show debug lines': 'Mostrar líneas de depuración', 'Clear view': 'Limpiar la vista',
   'Show REST calls': 'Mostrar llamadas REST',
+  'Could not change it on the device.': 'No se pudo cambiar en el dispositivo.',
   'Language': 'Idioma', 'Language of this page. It is remembered in this browser.': 'Idioma de esta página. Se recuerda en este navegador.',
 
   // messages and values built by the script
@@ -703,11 +709,18 @@ function renderStatus() {
 
   const w = S.weather;
   if (w) {
-    $('temp').textContent = num(w.temperatureC);
-    $('humidity').textContent = w.humidity === null ? '–' : num(w.humidity, 0) + ' %';
-    $('heatIndex').textContent = w.heatIndexC === null ? '–' : num(w.heatIndexC) + ' °C';
-    $('weatherNote').textContent = w.temperatureC === null ? tr('No valid reading yet.') : '';
+    // Like the level: while the sensor has no valid reading, the last values stay (dimmed) with a spinner.
+    const waitingWeather = w.temperatureC === null || w.temperatureC === undefined;
+    if (!waitingWeather) S.lastWeather = w;
+    const shown = waitingWeather ? S.lastWeather : w;
+    $('weatherSpin').classList.toggle('hidden', !waitingWeather);
+    $('weatherBody').classList.toggle('old', waitingWeather && shown !== null);
+    $('temp').textContent = shown ? num(shown.temperatureC) : '–';
+    $('humidity').textContent = !shown || shown.humidity === null ? '–' : num(shown.humidity, 0) + ' %';
+    $('heatIndex').textContent = !shown || shown.heatIndexC === null ? '–' : num(shown.heatIndexC) + ' °C';
+    $('weatherNote').textContent = !waitingWeather ? '' : shown ? tr('Reading… showing the last known values') : tr('Waiting for the first reading…');
   } else {
+    $('weatherSpin').classList.add('hidden');
     $('weatherNote').textContent = tr('This device has no temperature sensor.');
   }
 
@@ -787,6 +800,7 @@ function fillSettingsForm(force) {
     if (force || !dirty) f.input.value = S.settings[name];
     f.original = S.settings[name];
   }
+  syncLogRest();
   updateSettingsButtons();
 }
 
@@ -1029,7 +1043,33 @@ async function pollLog() {
   logBusy = false;
 }
 $('logClear').onclick = () => { $('logBox').textContent = ''; };
-$('logRest').onchange = () => { $('logBox').classList.toggle('no-rest', !$('logRest').checked); if ($('logFollow').checked) $('logBox').scrollTop = $('logBox').scrollHeight; };
+// "Show REST calls" is also the device's logRoutineRequests setting: with it off the device does not even write those lines.
+let logRestBusy = false;
+
+function syncLogRest() {                                   // the checkbox follows the device's setting (also when another page changes it)
+  if (!S.settings || logRestBusy) return;
+  const on = S.settings.logRoutineRequests === 1;
+  $('logRest').checked = on;
+  $('logBox').classList.toggle('no-rest', !on);
+}
+
+$('logRest').onchange = async () => {
+  const on = $('logRest').checked;
+  logRestBusy = true;
+  $('logBox').classList.toggle('no-rest', !on);
+  if ($('logFollow').checked) $('logBox').scrollTop = $('logBox').scrollHeight;
+  $('logRestNote').textContent = '';
+  try {
+    const r = await api('PUT', '/settings', { logRoutineRequests: on ? 1 : 0 });
+    if (r.status !== 200) throw new Error('refused');
+    if (S.settings) S.settings.logRoutineRequests = on ? 1 : 0;
+  } catch (e) {
+    $('logRest').checked = !on;                            // the device did not change: show what it really does
+    $('logBox').classList.toggle('no-rest', on);
+    $('logRestNote').textContent = tr('Could not change it on the device.');
+  }
+  logRestBusy = false;
+};
 setInterval(pollLog, 2000);
 
 // ---------------------------------------------------------------- is the device still there?

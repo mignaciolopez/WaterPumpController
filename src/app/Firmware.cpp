@@ -34,6 +34,8 @@ namespace CE::App
         constexpr size_t kSampleQueueLength = 8;
         constexpr size_t kWeatherQueueLength = 2;
         constexpr uint32_t kFirstWeatherReadDelayMs = 2000;  // a DHT needs a moment after power-up
+        constexpr uint32_t kWeatherRetryDht11Ms = 1000;      // while the weather sensor fails: try again this often (DHT11: 1 s)
+        constexpr uint32_t kWeatherRetryDht22Ms = 2000;      // (DHT22 cannot be read more often than every 2 s)
         constexpr uint32_t kSensorPollMs = 100;              // how often the sensor task checks whether a reading is due
 
         // Serial 0 is the console, so anything but 1 selects UART2.
@@ -70,6 +72,7 @@ namespace CE::App
         {
             _dht.emplace(profile.weatherPin, profile.weatherSensor == WeatherSensorType::Dht22 ? DHT22 : DHT11);
             _weatherSensor = &*_dht;
+            _weatherRetryMs = profile.weatherSensor == WeatherSensorType::Dht22 ? kWeatherRetryDht22Ms : kWeatherRetryDht11Ms;
         }
     }
 
@@ -484,6 +487,7 @@ namespace CE::App
         bool distanceRead = false;
         uint32_t lastWeatherAt = 0;
         bool weatherRead = false;
+        bool weatherOk = true;     // whether the last weather reading was valid
 
         for (;;)
         {
@@ -505,13 +509,17 @@ namespace CE::App
             if (_weatherSensor != nullptr)
             {
                 const uint32_t afterStart = millis() - startedAt;
-                const bool due = weatherRead ? Core::PeriodElapsed(millis(), lastWeatherAt, _weatherDelayMs.load())
+                // While the sensor fails it is read again every second or two, so the fault clears as soon as it works;
+                // then the configured period applies again (the setting itself is not touched).
+                const uint32_t periodMs = Core::NextReadingPeriodMs(weatherOk, _weatherDelayMs.load(), _weatherRetryMs);
+                const bool due = weatherRead ? Core::PeriodElapsed(millis(), lastWeatherAt, periodMs)
                                              : afterStart >= kFirstWeatherReadDelayMs;
                 if (due)
                 {
                     const Core::WeatherSample weather = _weatherSensor->Read();
                     (void)xQueueSend(_weatherSamples, &weather, 0);
                     weatherRead = true;
+                    weatherOk = weather.valid;
                     lastWeatherAt = millis();
                 }
             }

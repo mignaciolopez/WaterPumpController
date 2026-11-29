@@ -2,6 +2,7 @@
 
 #include "core/Schedule.h"
 
+using CE::Core::NextReadingPeriodMs;
 using CE::Core::PeriodElapsed;
 
 namespace
@@ -35,6 +36,24 @@ namespace
         const uint32_t last = 0xFFFFFF00u;   // 256 ms before the wrap
         EXPECT_FALSE(PeriodElapsed(1000, last, 2000));    // 1256 ms later
         EXPECT_TRUE(PeriodElapsed(1800, last, 2000));     // 2056 ms later
+    }
+}
+
+namespace
+{
+    TEST(NextReadingPeriodTest, UsesTheNormalPeriodWhileTheSensorWorks)
+    {
+        EXPECT_EQ(NextReadingPeriodMs(true, 30000, 1000), 30000u);
+    }
+
+    TEST(NextReadingPeriodTest, UsesTheShortRetryPeriodAfterAFailure)
+    {
+        EXPECT_EQ(NextReadingPeriodMs(false, 30000, 1000), 1000u);
+    }
+
+    TEST(NextReadingPeriodTest, NeverWaitsLongerThanTheNormalPeriod)
+    {
+        EXPECT_EQ(NextReadingPeriodMs(false, 2000, 5000), 2000u);
     }
 }
 

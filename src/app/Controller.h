@@ -139,11 +139,11 @@ namespace CE::App
 
         Core::SensorRange _sensorRange;
 
-        // Weather: the last good reading, unknown after kWeatherFailuresBeforeUnknown failed readings in a row.
-        static constexpr uint8_t kWeatherFailuresBeforeUnknown = 3;
+        // Weather: the last reading, unknown (valid = false) when it was invalid.
+        static constexpr uint32_t kWeatherInvalidLogEvery = 30;   // while it keeps failing: one log line per this many readings
+        uint32_t _weatherInvalidInARow = 0;
         bool _hasWeatherSensor = false;
         Core::WeatherSample _weather;
-        uint8_t _weatherFailures = 0;
         bool _weatherPublished = false;
         Core::WeatherSample _lastPublishedWeather;
 

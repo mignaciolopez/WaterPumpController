@@ -96,6 +96,7 @@ namespace CE::App
         // Optional: only built when the profile has a weather sensor.
         std::optional<Adapters::DHTDevice> _dht;
         Core::IWeatherSensor* _weatherSensor = nullptr;
+        uint32_t _weatherRetryMs = 1000;   // how often to read the weather sensor while it fails (set from the sensor type)
         Adapters::SntpClock _clock;
         Adapters::WifiNetwork _wifi;
         Adapters::EspRestarter _restarter;

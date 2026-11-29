@@ -145,7 +145,14 @@ namespace CE::App
     {
         if (sample.valid)
         {
-            _weatherFailures = 0;
+            if (_weatherInvalidInARow > 0)
+            {
+                char recovered[64];
+                std::snprintf(recovered, sizeof(recovered), "Weather read ok again after %u invalid readings",
+                              static_cast<unsigned>(_weatherInvalidInARow));
+                _log.Log(LogLevel::Info, "DHTDevice", recovered);
+                _weatherInvalidInARow = 0;
+            }
             _weather = sample;
 
             char message[96];
@@ -155,11 +162,21 @@ namespace CE::App
             return;
         }
 
-        if (_weatherFailures < kWeatherFailuresBeforeUnknown) ++_weatherFailures;
-        _log.Log(LogLevel::Warn, "DHTDevice", "Weather read invalid");
-
-        // One or two bad readings are normal for a DHT sensor: keep the last good value until it is clearly stale.
-        if (_weatherFailures >= kWeatherFailuresBeforeUnknown) _weather = WeatherSample{};
+        // Like the level when the distance sensor fails: an invalid reading makes the weather unknown right away (clients
+        // are told, the status LED reacts), and the next good reading makes it known again.
+        // The sensor is read every second or two while it fails: say it once, and then only now and then.
+        ++_weatherInvalidInARow;
+        if (_weatherInvalidInARow == 1)
+        {
+            _log.Log(LogLevel::Warn, "DHTDevice", "Weather read invalid");
+        }
+        else if (_weatherInvalidInARow % kWeatherInvalidLogEvery == 0)
+        {
+            char still[64];
+            std::snprintf(still, sizeof(still), "Weather still invalid after %u readings", static_cast<unsigned>(_weatherInvalidInARow));
+            _log.Log(LogLevel::Warn, "DHTDevice", still);
+        }
+        _weather = WeatherSample{};
     }
 
     void Controller::OnCommand(const uint32_t clientId, const Command& command)
