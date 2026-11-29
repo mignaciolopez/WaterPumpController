@@ -86,6 +86,13 @@
   #newVersion { background: var(--accent); color: #fff; padding: 8px 16px; text-align: center; }
   #newVersion button { margin-left: 12px; background: #fff; color: var(--accent); }
   main.stale { opacity: .45; filter: grayscale(.8); pointer-events: none; }
+  .big.pct { font-size: 3.2rem; font-weight: 800; }
+  .big.pct .unit { font-size: 1.6rem; font-weight: 700; margin-left: .1em; }
+  .big.pct.old { opacity: .6; }
+  .cm { font-size: 1.15rem; }
+  .spinner { display: inline-block; width: .5em; height: .5em; margin-left: .35em; vertical-align: middle; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
   .hidden { display: none; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
@@ -116,9 +123,10 @@
         <div class="tank" id="tank" title="Water level"><div class="water" id="water"></div></div>
         <div>
           <h2>Water level</h2>
-          <div class="big"><span id="level">–</span> <span class="unit">cm</span></div>
-          <div class="muted" id="levelPercent">&nbsp;</div>
+          <div class="big pct" id="levelBig"><span id="levelPct">–</span><span class="unit">%</span><span class="spinner hidden" id="levelSpin" role="status"></span></div>
+          <div class="muted cm"><span id="level">–</span> cm</div>
           <div class="muted" id="levelDistance">&nbsp;</div>
+          <div class="muted" id="levelNote">&nbsp;</div>
         </div>
       </div>
 
@@ -246,7 +254,7 @@
 
   <div class="card">
     <h2>Status page</h2>
-    <p><b>Water level</b> is measured from the bottom of the tank up. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Weather</b> is the temperature and humidity at the tank. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
+    <p><b>Water level</b> is shown as a percentage of the tank (large) and in cm, measured from the bottom of the tank up. When the sensor has no valid reading, the last known level stays on screen, dimmed, with a spinning circle until a new reading arrives. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Weather</b> is the temperature and humidity at the tank. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
   </div>
 
   <div class="card">
@@ -307,7 +315,7 @@
 
   <div class="card">
     <h2>Página de estado</h2>
-    <p><b>Nivel de agua</b> se mide desde el fondo del tanque hacia arriba. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Clima</b> es la temperatura y la humedad en el tanque. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
+    <p><b>Nivel de agua</b> se muestra como porcentaje del tanque (grande) y en cm, medido desde el fondo del tanque hacia arriba. Cuando el sensor no tiene una lectura válida, el último nivel conocido queda en pantalla, atenuado, con un círculo girando hasta que llegue una lectura nueva. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Clima</b> es la temperatura y la humedad en el tanque. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
   </div>
 
   <div class="card">
@@ -356,7 +364,7 @@
 
 // ---------------------------------------------------------------- helpers
 const $ = id => document.getElementById(id);
-const S = { online: true, lastOkAt: 0, wifi: null, pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
+const S = { lastCm: null, online: true, lastOkAt: 0, wifi: null, pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
             clockOffset: 0, mode: 'offline', ws: null, editing: {} };
 
 const ERRORS = {
@@ -371,6 +379,8 @@ const ERRORS = {
 // ---------------------------------------------------------------- language
 // English text -> Spanish. {0}, {1}... are filled in by tr(). Anything missing shows in English.
 const ES = {
+  'Reading… showing the last known level': 'Leyendo… se muestra el último nivel conocido',
+  'Waiting for the first reading…': 'Esperando la primera lectura…',
   'Not connected to the device': 'Sin conexión con el dispositivo',
   'Waiting for the device…': 'Esperando al dispositivo…',
   'Last contact {0} ago. Trying again every second…': 'Último contacto hace {0}. Reintentando cada segundo…',
@@ -630,20 +640,27 @@ const FAULTS = {
 
 function renderStatus() {
   const height = S.settings ? S.settings.heightCm : null;
-  const cm = S.level ? S.level.cm : null;
+  const reading = S.level ? S.level.cm : null;
+  if (reading !== null && reading !== undefined) S.lastCm = reading;      // remembered for while the sensor has no valid reading
+  const waiting = reading === null || reading === undefined;
+  const cm = waiting ? S.lastCm : reading;                                // when waiting: the last level known
 
-  $('level').textContent = num(cm);
   const water = $('water');
+  $('levelSpin').classList.toggle('hidden', !waiting);
+  $('levelBig').classList.toggle('old', waiting && cm !== null);
   if (cm !== null && height) {
     const pct = Math.max(0, Math.min(100, cm / height * 100));
-    water.style.height = pct + '%';
-    $('levelPercent').textContent = tr('{0} % full', Math.round(pct));
+    water.style.height = pct + '%';                                       // the tank keeps showing the last level
+    $('levelPct').textContent = Math.round(pct);
+    $('level').textContent = num(cm);
     $('levelDistance').textContent = tr('Water is {0} cm below the sensor', num(height - cm));
   } else {
     water.style.height = '0';
-    $('levelPercent').textContent = cm === null ? tr('Level unknown (no valid reading)') : '';
+    $('levelPct').textContent = '–';
+    $('level').textContent = '–';
     $('levelDistance').textContent = '';
   }
+  $('levelNote').textContent = !waiting ? '' : cm !== null ? tr('Reading… showing the last known level') : tr('Waiting for the first reading…');
 
   const p = S.pump;
   const badge = $('pumpBadge');
