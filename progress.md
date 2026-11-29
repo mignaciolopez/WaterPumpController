@@ -300,6 +300,12 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 - Every 10 s it logs bytes, frames, bad checksums and frames under 30 mm. With no byte at all for 3 s it starts sending 0x01 (controlled mode).
 - Unknown until tested on the board: the module's mode, how often it sends, and what it sends in the blind zone and out of range (frames with a small value, or no frames).
 
+## Back to PWM; the pulse timing
+- The profile is `A02YYUW_PWM` again (the UART driver stays for other modules).
+- `pulseIn` has a 30 ms timeout (the longest echo is about 26 ms) instead of the 1 s default: silence no longer keeps a core busy for a second.
+- The sensor task is pinned to core 1 (`xTaskCreatePinnedToCore`), away from the WiFi stack on core 0. The control and network tasks are not pinned.
+- Not tested on the board. Next options if readings are still noisy: interrupt capture or the RMT peripheral.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

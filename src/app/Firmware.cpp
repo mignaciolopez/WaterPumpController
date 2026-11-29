@@ -22,6 +22,7 @@ namespace CE::App
         constexpr uint32_t kNetworkStack = 6144;
         constexpr UBaseType_t kControlPriority = 3;
         constexpr UBaseType_t kSensorPriority  = 2;
+        constexpr BaseType_t  kSensorCore      = 1;   // the WiFi stack runs on core 0 and would interrupt the pulse timing there
         constexpr UBaseType_t kNetworkPriority = 1;
 
         constexpr uint32_t kControlPeriodMs = 250;
@@ -142,7 +143,7 @@ namespace CE::App
 
         const bool started =
             xTaskCreate(ControlTask, "control", kControlStack, this, kControlPriority, nullptr) == pdPASS &&
-            xTaskCreate(SensorTask, "sensor", kSensorStack, this, kSensorPriority, nullptr) == pdPASS &&
+            xTaskCreatePinnedToCore(SensorTask, "sensor", kSensorStack, this, kSensorPriority, nullptr, kSensorCore) == pdPASS &&
             xTaskCreate(NetworkTask, "network", kNetworkStack, this, kNetworkPriority, nullptr) == pdPASS;
 
         _loopBeatMs = millis();

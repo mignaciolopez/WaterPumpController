@@ -16,7 +16,7 @@ namespace CE::App
         /* xkcLowPin      */ 26,  // XKC_Y23 Low
         /* xkcHighPin     */ 27,  // XKC_Y23 High
 
-        /* distanceSensor */ DistanceSensorType::A02YYUW_UART,   // was A02YYUW_PWM: set it back if the log says the sensor is in PWM mode
+        /* distanceSensor */ DistanceSensorType::A02YYUW_PWM,    // the sealed module answers the trigger pulse (PWM mode); UART was tried and is available
         /* distanceRxPin  */ 19,  // ESP RX <- A02YYUW TX
         /* distanceTxPin  */ 18,  // ESP TX -> A02YYUW RX
         /* distanceSerial */ 2,   // used by A02YYUW_UART only
