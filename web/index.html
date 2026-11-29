@@ -57,7 +57,7 @@
   .setting:last-child { border-bottom: 0; }
   .setting .name { font-weight: 600; } .setting .help { grid-column: 1; font-size: .85rem; color: var(--muted); }
   .setting .field { grid-row: 1 / span 2; grid-column: 2; text-align: right; } .setting .range { display: block; font-size: .75rem; color: var(--muted); }
-  #logBox { height: 340px; overflow: auto; background: #0e1318; color: #d7dde3; border-radius: 6px; padding: 8px 10px; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  #logBox { height: max(340px, calc(100vh - 300px)); overflow: auto; background: #0e1318; color: #d7dde3; border-radius: 6px; padding: 8px 10px; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
   #logBox .warn { color: #e0a84a; } #logBox .error { color: #ff7b6e; } #logBox .debug { color: #8a96a3; } #logBox .t { color: #6f7c89; }
   progress { width: 100%; height: 14px; margin-top: 10px; }
   .steps { margin: 10px 0 0; padding-left: 1.2em; } .steps li { color: var(--muted); } .steps li.done { color: var(--ok); } .steps li.now { color: var(--text); font-weight: 700; } .steps li.bad { color: var(--bad); font-weight: 700; }
@@ -104,6 +104,7 @@
     <a href="#status" data-view="status">Status</a>
     <a href="#admin" data-view="admin">Admin</a>
     <a href="#manual" data-view="manual">Manual</a>
+    <a href="#log" data-view="log">Log</a>
   </nav>
   <span id="conn">offline</span>
 </header>
@@ -222,15 +223,6 @@
       </div>
     </div>
 
-    <div class="card" style="margin-top:16px">
-      <h2>Log</h2>
-      <div id="logBox"></div>
-      <div class="actions">
-        <label><input type="checkbox" id="logFollow" checked> Follow new lines</label>
-        <label><input type="checkbox" id="logDebug"> Show debug lines</label>
-        <button id="logClear" class="secondary">Clear view</button>
-      </div>
-    </div>
   </section>
 
   <!-- ============================== MANUAL ============================== -->
@@ -281,14 +273,18 @@
       <li><b>Firmware:</b> choose the <i>firmware.bin</i> and press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. The device restarts into the new firmware and tests it for about 2 minutes (yellow, breathing); if the test fails, it goes back to the previous version by itself. Open this page again to check the version.</li>
       <li><b>Settings:</b> every adjustable value, with its allowed range. Change what you need and press <i>Save changes</i>.</li>
       <li><b>Language:</b> English or Spanish, at the bottom of Settings. It is remembered in this browser.</li>
-      <li><b>Log:</b> the device's latest messages, for finding out what happened.</li>
     </ul>
+  </div>
+
+  <div class="card">
+    <h2>Log page</h2>
+    <p>The device's latest messages, updated every 2 seconds, for finding out what happened. <i>Follow new lines</i> keeps the view at the bottom; <i>Show debug lines</i> adds the very detailed ones; <i>Clear view</i> only empties this screen.</p>
   </div>
 
   <div class="card">
     <h2>If something looks wrong</h2>
     <ul>
-      <li><b>Red, steady:</b> check that the low sensor is at or below the high one, and their wiring. See the Log.</li>
+      <li><b>Red, steady:</b> check that the low sensor is at or below the high one, and their wiring. See the Log page.</li>
       <li><b>Green and red, breathing fast:</b> the Log says which sensor has no data. Check its wiring and power.</li>
       <li><b>Yellow, steady for a long time:</b> no WiFi. Check the network and the signal.</li>
       <li><b>The page does not open:</b> use the device's current address (see your router). Update the page after a WiFi change.</li>
@@ -342,20 +338,37 @@
       <li><b>Firmware:</b> elija el <i>firmware.bin</i> y pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. El dispositivo se reinicia con el nuevo firmware y lo prueba unos 2 minutos (amarillo, respirando); si la prueba falla, vuelve solo a la versión anterior. Abra esta página otra vez para ver la versión.</li>
       <li><b>Ajustes:</b> todos los valores configurables, con su rango permitido. Cambie lo que necesite y pulse <i>Guardar cambios</i>.</li>
       <li><b>Idioma:</b> inglés o español, al final de Ajustes. Se recuerda en este navegador.</li>
-      <li><b>Registro:</b> los últimos mensajes del dispositivo, para saber qué ocurrió.</li>
     </ul>
+  </div>
+
+  <div class="card">
+    <h2>Página de registro</h2>
+    <p>Los últimos mensajes del dispositivo, actualizados cada 2 segundos, para saber qué ocurrió. <i>Seguir las líneas nuevas</i> mantiene la vista al final; <i>Mostrar líneas de depuración</i> agrega las muy detalladas; <i>Limpiar la vista</i> solo vacía esta pantalla.</p>
   </div>
 
   <div class="card">
     <h2>Si algo parece estar mal</h2>
     <ul>
-      <li><b>Rojo, fijo:</b> compruebe que el sensor bajo esté a la misma altura o más abajo que el alto, y su cableado. Vea el Registro.</li>
+      <li><b>Rojo, fijo:</b> compruebe que el sensor bajo esté a la misma altura o más abajo que el alto, y su cableado. Vea la página Registro.</li>
       <li><b>Verde y rojo, respirando rápido:</b> el Registro indica qué sensor no tiene datos. Revise su cableado y alimentación.</li>
       <li><b>Amarillo, fijo durante mucho tiempo:</b> no hay WiFi. Revise la red y la señal.</li>
       <li><b>La página no abre:</b> use la dirección actual del dispositivo (véala en su router). Actualice la página después de cambiar el WiFi.</li>
     </ul>
   </div>
 </div>
+  </section>
+
+  <!-- ============================== LOG ============================== -->
+  <section id="view-log" class="hidden">
+    <div class="card">
+      <h2>Log</h2>
+      <div id="logBox"></div>
+      <div class="actions">
+        <label><input type="checkbox" id="logFollow" checked> Follow new lines</label>
+        <label><input type="checkbox" id="logDebug"> Show debug lines</label>
+        <button id="logClear" class="secondary">Clear view</button>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -461,9 +474,9 @@ const ES = {
   '{0} ({1} KB of {2} KB)': '{0} ({1} KB de {2} KB)',
   'Install {0} ({1} KB)?\n\nThe pump will be switched off for 5 minutes.': '¿Instalar {0} ({1} KB)?\n\nLa bomba se apagará durante 5 minutos.',
   'Sending {0}…': 'Enviando {0}…', 'Sending… {0} %': 'Enviando… {0} %',
-  'The connection broke while sending. Nothing was installed. See the log below.': 'Se cortó la conexión durante el envío. No se instaló nada. Vea el registro más abajo.',
-  'The device refused the file (HTTP {0}): it must be the firmware.bin of this project and fit the slot. See the log below.':
-    'El dispositivo rechazó el archivo (HTTP {0}): debe ser el firmware.bin de este proyecto y caber en la partición. Vea el registro más abajo.',
+  'The connection broke while sending. Nothing was installed. See the Log tab.': 'Se cortó la conexión durante el envío. No se instaló nada. Vea la pestaña Registro.',
+  'The device refused the file (HTTP {0}): it must be the firmware.bin of this project and fit the slot. See the Log tab.':
+    'El dispositivo rechazó el archivo (HTTP {0}): debe ser el firmware.bin de este proyecto y caber en la partición. Vea la pestaña Registro.',
   'Installed. The device is restarting…': 'Instalado. El dispositivo se está reiniciando…',
   'The device did not come back within 4 minutes. Check it, then reload this page.': 'El dispositivo no volvió en 4 minutos. Revíselo y luego recargue esta página.',
   'Running {0}. Testing it: {1} s left…': 'Ejecutando {0}. Probándolo: faltan {1} s…',
@@ -925,8 +938,8 @@ $('fwUpload').onclick = async () => {
   if (sent.status !== 200) {
     setStep(1, true);
     show(msg, sent.status === 0
-      ? tr('The connection broke while sending. Nothing was installed. See the log below.')
-      : tr('The device refused the file (HTTP {0}): it must be the firmware.bin of this project and fit the slot. See the log below.', sent.status), 'bad');
+      ? tr('The connection broke while sending. Nothing was installed. See the Log tab.')
+      : tr('The device refused the file (HTTP {0}): it must be the firmware.bin of this project and fit the slot. See the Log tab.', sent.status), 'bad');
     updating = false; $('fwFile').disabled = false; $('fwUpload').disabled = false;
     return;
   }
@@ -984,7 +997,7 @@ function logTime(ms) {
 }
 
 async function pollLog() {
-  if (logBusy || (location.hash || '#status') !== '#admin') return;
+  if (logBusy || (location.hash || '#status') !== '#log') return;
   logBusy = true;
   try {
     const r = await fetch('/api/v1/log?after=' + logNext);
@@ -1109,7 +1122,7 @@ $('langSelect').onchange = () => { LANG = $('langSelect').value === 'es' ? 'es' 
 // ---------------------------------------------------------------- navigation
 function route() {
   const view = (location.hash || '#status').slice(1);
-  for (const section of ['status', 'admin', 'manual']) $('view-' + section).classList.toggle('hidden', section !== view);
+  for (const section of ['status', 'admin', 'manual', 'log']) $('view-' + section).classList.toggle('hidden', section !== view);
   for (const a of document.querySelectorAll('nav a')) a.classList.toggle('active', a.dataset.view === view);
 }
 window.addEventListener('hashchange', () => { route(); pollLog(); });

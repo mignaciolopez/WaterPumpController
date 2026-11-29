@@ -314,7 +314,9 @@ reduce the noise.
 Open `http://<device-ip>/` in any browser (no login: keep the device on a trusted network).
 
 - **Status**: water level, pump state, temperature and humidity, firmware version and uptime. It updates live.
-- **Admin**: pump on/off, every setting (the form is built from `/api/v1/openapi.json`), the firmware update, and the log viewer.
+- **Admin**: pump on/off, WiFi, the firmware update and every setting (the form is built from `/api/v1/openapi.json`).
+- **Manual**: the LED colour reference and how to use the page, in English and Spanish.
+- **Log**: the device's latest messages (`GET /api/v1/log`), updated every 2 seconds.
 
 ### When the device is not reachable
 
