@@ -250,6 +250,8 @@ namespace CE::App
 
     void Controller::LogXkcChanges()
     {
+        if (!_xkcLow.IsKnown() || !_xkcHigh.IsKnown()) return;   // the first confirmed states are logged when they arrive
+
         const bool low = _xkcLow.IsDetectingWater();
         const bool high = _xkcHigh.IsDetectingWater();
 

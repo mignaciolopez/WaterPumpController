@@ -68,6 +68,9 @@ namespace CE::Core
             return;
         }
 
+        // A sensor whose state is not confirmed yet (just started): nothing happens until it is. The relay is already off.
+        if (!_low.IsKnown() || !_high.IsKnown()) return;
+
         const bool lowWet = _low.IsDetectingWater();
         const bool highWet = _high.IsDetectingWater();
 
@@ -127,6 +130,7 @@ namespace CE::Core
         }
 
         if (_state.fault != PumpFault::None || !_clock.IsSynced()) return PumpResult::Fault;
+        if (!_low.IsKnown() || !_high.IsKnown()) return PumpResult::Fault;   // sensors not confirmed yet
         if (_state.isOnCooldown) return PumpResult::Cooldown;
         if (_high.IsDetectingWater()) return PumpResult::HighLevel;
         if (_state.isOn) return PumpResult::Ok;

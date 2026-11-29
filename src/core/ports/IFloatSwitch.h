@@ -11,6 +11,10 @@ namespace CE::Core
         /// The device's own name, used in its log lines.
         virtual const char* Name() const = 0;
 
+        /// False while the state is not yet confirmed (see ConfirmedFloatSwitch): nothing may act on it then.
+        /// No default on purpose: every sensor says for itself whether what it reports can be acted on.
+        virtual bool IsKnown() const = 0;
+
         /// True when the sensor is submerged / detects water.
         virtual bool IsDetectingWater() const = 0;
     };

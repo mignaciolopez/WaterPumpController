@@ -322,6 +322,22 @@ namespace
         EXPECT_TRUE(logged);
     }
 
+    TEST_F(PumpControllerTest, DoesNothingWhileASensorIsNotConfirmedYet)
+    {
+        NeedWater();
+        low.known = false;
+
+        pump.Update();
+        EXPECT_FALSE(relay.on);
+
+        EXPECT_EQ(pump.Request(true), PumpResult::Fault);   // not even by hand
+        EXPECT_FALSE(relay.on);
+
+        low.known = true;
+        pump.Update();
+        EXPECT_TRUE(relay.on);
+    }
+
     TEST_F(PumpControllerTest, LockoutStopsARunningPumpAtOnceAndKeepsItOffForTheGivenTime)
     {
         NeedWater();

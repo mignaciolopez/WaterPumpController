@@ -117,6 +117,7 @@ Same data object as the `settings.get` response.
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset (whole hours, no daylight saving). -3 = UTC-3 |
 | `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks (ping to the router) |
 | `maxReconnects` | 10 | 1..100 | Failed reconnect rounds before the device restarts |
+| `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor must read the same before the pump reacts (0 = at once) |
 | `logRoutineRequests` | 0 | 0..1 | 1 = log the web page's routine reads (`GET` info, state, settings, wifi, log) |
 
 Rule between settings: `criticalLevelCm < minLevelCm < maxLevelCm <= heightCm`.

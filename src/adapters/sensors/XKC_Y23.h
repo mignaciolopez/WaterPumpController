@@ -23,6 +23,8 @@ namespace CE::Adapters
         void Begin();
 
         const char* Name() const override { return _name.c_str(); }
+        /// Always true: every call reads the pin, so what it reports is a real reading, never a remembered one.
+        bool IsKnown() const override { return true; }
         bool IsDetectingWater() const override;
 
     private:

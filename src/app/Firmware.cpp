@@ -47,6 +47,8 @@ namespace CE::App
         : _relay(profile.pumpRelayPin),
           _xkcLow(profile.xkcLowPin, "Low", _log),
           _xkcHigh(profile.xkcHighPin, "High", _log),
+          _lowConfirmed(_xkcLow, _log),
+          _highConfirmed(_xkcHigh, _log),
           _distanceType(profile.distanceSensor),
           _distancePwm(profile.distanceRxPin, profile.distanceTxPin),
           _distanceUart(profile.distanceRxPin, profile.distanceTxPin, SerialFor(profile.distanceSerial), _log),
@@ -61,7 +63,7 @@ namespace CE::App
           _web(_http),
           _led(profile.ledRedPin, profile.ledGreenPin, profile.ledBluePin, profile.ledCommonAnode, profile.ledYellowGreen),
           _ota(_http),
-          _controller(_relay, _xkcLow, _xkcHigh, _clock, _store, _log, _server),
+          _controller(_relay, _lowConfirmed, _highConfirmed, _clock, _store, _log, _server),
           _watchdog(_wifi, _restarter, _log)
     {
         if (profile.weatherSensor != WeatherSensorType::None)
@@ -101,6 +103,8 @@ namespace CE::App
         _controller.SetWeatherSensorPresent(_weatherSensor != nullptr);
         _controller.SetSensorRange({_distanceSensor.MinDistanceCm(), _distanceSensor.MaxDistanceCm()});
         ShareSettings();
+        _lowConfirmed.Update(millis());     // the confirmation time starts now, at boot
+        _highConfirmed.Update(millis());
 
         // Network and time do not block: the pump stays in a "no time" fault until the clock syncs.
         _clock.Begin();
@@ -183,6 +187,8 @@ namespace CE::App
         _sensorDelayMs = static_cast<uint32_t>(settings.radarDelayS) * 1000;
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;
+        _lowConfirmed.SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
+        _highConfirmed.SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
         _maxReconnects = static_cast<uint16_t>(settings.maxReconnects);
     }
 
@@ -447,6 +453,8 @@ namespace CE::App
             if (restartAt != 0 && static_cast<int32_t>(millis() - restartAt) >= 0) _restarter.Restart();
 
             ShareSettings();
+            _lowConfirmed.Update(millis());     // reads each XKC sensor and decides whether its state counts yet
+            _highConfirmed.Update(millis());
             _controller.Update();
             UpdateSnapshot();
 

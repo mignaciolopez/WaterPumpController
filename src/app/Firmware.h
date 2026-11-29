@@ -15,6 +15,7 @@
 #include "adapters/net/HttpServer.h"
 #include "adapters/actuators/RgbLed.h"
 #include "adapters/net/OtaApi.h"
+#include "core/ConfirmedFloatSwitch.h"
 #include "core/UpdateHealth.h"
 #include "core/WifiConfig.h"
 #include "adapters/net/RestApi.h"
@@ -83,6 +84,8 @@ namespace CE::App
         Adapters::RelaySwitch _relay;
         Adapters::XKC_Y23 _xkcLow;
         Adapters::XKC_Y23 _xkcHigh;
+        Core::ConfirmedFloatSwitch _lowConfirmed;     // what the controller sees: a reading counts after xkcConfirmS
+        Core::ConfirmedFloatSwitch _highConfirmed;
 
         // Both sensor drivers exist; the profile picks which one is started and used.
         DistanceSensorType _distanceType;

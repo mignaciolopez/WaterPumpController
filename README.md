@@ -291,6 +291,7 @@ Rule: `criticalLevelCm < minLevelCm < maxLevelCm <= heightCm`.
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this (whole hours, no daylight saving) |
 | `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks |
 | `maxReconnects` | 10 | 1..100 | Failed reconnect rounds before the board restarts |
+| `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor (XKC_Y23) must read the same before the pump reacts to it; a shorter glitch is ignored. 0 = react at once |
 | `logRoutineRequests` | 0 | 0..1 | 1 = log the web page's routine reads (`GET` info, state, settings, wifi, log), which repeat every few seconds; off by default |
 
 ### What the serial console shows

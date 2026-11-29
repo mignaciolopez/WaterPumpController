@@ -318,6 +318,11 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 ## Heartbeat requests are not logged by default (not committed yet)
 - New setting `logRoutineRequests` (0 or 1, default 0). With 0, `GET /api/v1/info`, `/state`, `/settings`, `/wifi` and `/log` write neither the `[REST] GET ... from <ip>` line nor the `-> 200` line (an error answer is still logged). The web page repeats them every 1 to 5 seconds. Writes (PUT/POST) and other requests are always logged.
 
+## XKC readings must be confirmed (not committed yet)
+- New setting `xkcConfirmS` (0..60, default 5). `ConfirmedFloatSwitch` (core) wraps each XKC driver: a reading counts only after it has been the same for that long; shorter glitches are ignored and logged (`reads no water; waiting 5 s ...`, `reading went back to ... after 1200 ms: ignored`). It never invents a state: until the first reading is confirmed `IsKnown()` is false and `PumpController` does nothing (not even a manual start) while the relay stays off.
+- It applies in both directions, so the high sensor also needs the time before the pump stops: a full tank is noticed `xkcConfirmS` seconds late (set 0 for the old behaviour).
+- The controller's XKC change log shows confirmed states (same tags/messages as before).
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

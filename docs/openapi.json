@@ -657,6 +657,7 @@
           "nightStartHour",
           "nightEndHour",
           "utcOffsetHours",
+          "xkcConfirmS",
           "watchdogDelayS",
           "maxReconnects",
           "logRoutineRequests"
@@ -766,6 +767,13 @@
             "maximum": 14,
             "default": -3,
             "description": "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."
+          },
+          "xkcConfirmS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "default": 5,
+            "description": "Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once."
           },
           "watchdogDelayS": {
             "type": "integer",
@@ -900,6 +908,13 @@
             "maximum": 14,
             "default": -3,
             "description": "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."
+          },
+          "xkcConfirmS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "default": 5,
+            "description": "Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once."
           },
           "watchdogDelayS": {
             "type": "integer",

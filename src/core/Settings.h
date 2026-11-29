@@ -41,6 +41,9 @@ namespace CE::Core
         int32_t watchdogDelayS           = 60;   // seconds between network checks
         int32_t maxReconnects            = 10;   // failed reconnect rounds before the device restarts
 
+        // Level sensors (XKC_Y23): a reading must last this long before the pump reacts to it
+        int32_t xkcConfirmS              = 5;
+
         // Logging
         int32_t logRoutineRequests       = 0;    // 1 = log the web page's routine GETs (info, state, settings, wifi)
     };

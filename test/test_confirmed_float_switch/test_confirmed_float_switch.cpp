@@ -1,0 +1,147 @@
+#include "../support/Fakes.h"
+#include <gtest/gtest.h>
+
+#include "core/ConfirmedFloatSwitch.h"
+
+using namespace CE;
+using namespace CE::Core;
+
+namespace
+{
+    class ConfirmedFloatSwitchTest : public ::testing::Test
+    {
+    protected:
+        Fakes::FakeFloat raw;
+        Fakes::FakeLog log;
+        ConfirmedFloatSwitch sensor{raw, log};
+
+        void SetUp() override
+        {
+            raw.name = "XKC_Y23 Low";
+            sensor.SetConfirmMs(5000);
+        }
+
+        // Runs Update once a second for `seconds`, from `startMs`; returns the time reached.
+        uint32_t Run(uint32_t startMs, uint32_t seconds)
+        {
+            uint32_t now = startMs;
+            for (uint32_t i = 0; i < seconds; ++i)
+            {
+                sensor.Update(now);
+                now += 1000;
+            }
+            return now;
+        }
+    };
+
+    TEST_F(ConfirmedFloatSwitchTest, IsUnknownUntilTheFirstReadingHasLastedLongEnough)
+    {
+        raw.wet = true;
+        sensor.Update(0);
+        EXPECT_FALSE(sensor.IsKnown());
+
+        sensor.Update(4999);
+        EXPECT_FALSE(sensor.IsKnown());
+
+        sensor.Update(5000);
+        EXPECT_TRUE(sensor.IsKnown());
+        EXPECT_TRUE(sensor.IsDetectingWater());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, WhileUnknownItPassesTheRawReadingThroughAndNeverInventsOne)
+    {
+        raw.wet = false;
+        sensor.Update(0);
+        EXPECT_FALSE(sensor.IsDetectingWater());
+        raw.wet = true;
+        EXPECT_TRUE(sensor.IsDetectingWater());   // still the sensor's own answer
+        EXPECT_FALSE(sensor.IsKnown());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, AChangeCountsOnlyAfterItHasLastedTheConfirmTime)
+    {
+        raw.wet = true;
+        Run(0, 6);                       // confirmed: water
+        ASSERT_TRUE(sensor.IsKnown());
+
+        raw.wet = false;
+        sensor.Update(10000);
+        EXPECT_TRUE(sensor.IsDetectingWater());    // not yet
+        sensor.Update(14999);
+        EXPECT_TRUE(sensor.IsDetectingWater());
+        sensor.Update(15000);
+        EXPECT_FALSE(sensor.IsDetectingWater());   // 5 s of "no water": now it counts
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, AGlitchShorterThanTheConfirmTimeChangesNothing)
+    {
+        raw.wet = true;
+        Run(0, 6);
+
+        raw.wet = false;
+        sensor.Update(10000);
+        sensor.Update(11000);
+        raw.wet = true;                  // back after 2 s
+        sensor.Update(12000);
+        sensor.Update(30000);
+
+        EXPECT_TRUE(sensor.IsDetectingWater());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, TheGlitchIsLoggedAsIgnored)
+    {
+        raw.wet = true;
+        Run(0, 6);
+        log.entries.clear();
+
+        raw.wet = false;
+        sensor.Update(10000);
+        raw.wet = true;
+        sensor.Update(12000);
+
+        ASSERT_EQ(log.entries.size(), 2u);
+        EXPECT_EQ(log.entries[0].tag, "XKC_Y23 Low");
+        EXPECT_EQ(log.entries[0].message, "reads no water; waiting 5 s before acting on it");
+        EXPECT_EQ(log.entries[1].message, "reading went back to water detected after 2000 ms: ignored");
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, ZeroSecondsMeansEveryReadingCountsAtOnce)
+    {
+        sensor.SetConfirmMs(0);
+        raw.wet = true;
+        sensor.Update(0);
+        EXPECT_TRUE(sensor.IsKnown());
+        EXPECT_TRUE(sensor.IsDetectingWater());
+
+        raw.wet = false;
+        sensor.Update(1);
+        EXPECT_FALSE(sensor.IsDetectingWater());
+        EXPECT_TRUE(log.entries.empty());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, TheNewTimeAppliesToAReadingAlreadyWaiting)
+    {
+        raw.wet = true;
+        Run(0, 6);
+        raw.wet = false;
+        sensor.Update(10000);
+        sensor.SetConfirmMs(2000);       // shortened while waiting
+        sensor.Update(12000);
+        EXPECT_FALSE(sensor.IsDetectingWater());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, KeepsTheNameOfTheSensor)
+    {
+        EXPECT_STREQ(sensor.Name(), "XKC_Y23 Low");
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, WorksAcrossTheCounterWrappingAround)
+    {
+        raw.wet = true;
+        sensor.Update(0xFFFFFC00u);                // 1024 ms before the wrap
+        sensor.Update(0xFFFFFC00u + 6000u);        // wrapped
+        EXPECT_TRUE(sensor.IsKnown());
+    }
+}
+
+#include "../support/Main.h"

@@ -24,6 +24,7 @@ namespace CE::Core
             {"nightStartHour",            &Settings::nightStartHour,           0,   23,   "Currently unused (night mode is off). Local hour."},
             {"nightEndHour",              &Settings::nightEndHour,             0,   23,   "Currently unused (night mode is off). Local hour."},
             {"utcOffsetHours",            &Settings::utcOffsetHours,           -12, 14,   "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."},
+            {"xkcConfirmS",               &Settings::xkcConfirmS,              0,   60,   "Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once."},
             {"watchdogDelayS",            &Settings::watchdogDelayS,           10,  3600, "Seconds between network checks (a ping to the router)."},
             {"maxReconnects",             &Settings::maxReconnects,            1,   100,  "Failed reconnect rounds in a row before the board restarts."},
             {"logRoutineRequests",        &Settings::logRoutineRequests,       0,   1,    "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."},
