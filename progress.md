@@ -306,6 +306,10 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 - The sensor task is pinned to core 1 (`xTaskCreatePinnedToCore`), away from the WiFi stack on core 0. The control and network tasks are not pinned.
 - Not tested on the board. Next options if readings are still noisy: interrupt capture or the RMT peripheral.
 
+## Echo measured by interrupt (not committed yet)
+- `A02YYUW_PWM` no longer uses `pulseIn`: an interrupt on the echo pin (IRAM, both edges, `esp_timer_get_time`) measures the pulse; `Read()` sleeps on a task notification for at most 30 ms. Echoes under 100 us are ignored as noise. The 10 us trigger is sent with interrupts off so nothing can stretch it. The echo pin has an internal pull-down. Same pins and wiring.
+- Not tested on the board.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.
