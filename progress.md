@@ -277,6 +277,7 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 
 ## Status LED
 - RGB LED on GPIO 32 (red), 33 (green), 22 (blue); profile fields `ledRedPin/GreenPin/BluePin/CommonAnode`. `DecideLed` (core, tested): red for a fault, blue when not ready, green otherwise. The control loop shows it every cycle; `RgbLed` only writes pins when the colour changes.
+- Sensor with no data (distance or weather) is now a fast (1.5 s) green <-> red cross-fade instead of red blinking.
 - Colours changed: yellow now means "not ready" and every firmware step (upload fast blink, restart blink, test breathing); blue is used only in the pump's green <-> blue breathing (a straight cross-fade, 3 s). Pump on is no longer yellow.
 - Effects: steady, blink (1/s), fast blink (4/s), breathe (3 s fade). Upload = blue fast blink, installed and restarting = blue blink, new firmware in test = blue breathing. `RgbLed` has its own task (20 ms tick) so the fade is smooth; `Show()` only stores the pattern.
 - PWM (LEDC channels 0-2, 5 kHz, 8 bit) so colours can be mixed: yellow = red 255 + green `ledYellowGreen` (profile, 110). Pump on = yellow steady (replaces green blinking). Resistors: 150 Ohm red, 100 Ohm green and blue. Manual tab added to the web page (English and Spanish blocks, toggled by the language).

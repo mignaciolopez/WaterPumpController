@@ -51,21 +51,22 @@ namespace CE::Adapters
             case Core::LedEffect::FastBlink:
                 return (nowMs / kFastBlinkHalfPeriodMs) % 2 == 0 ? 255 : 0;
             case Core::LedEffect::Breathe:
+            case Core::LedEffect::BreatheFast:
             {
                 // The triangle wave squared: the eye sees brightness roughly as the square root of the light,
                 // so a squared ramp looks like an even fade.
-                const uint32_t level = Triangle(nowMs);
+                const uint32_t level = Triangle(nowMs, effect == Core::LedEffect::Breathe ? kBreathePeriodMs : kBreatheFastPeriodMs);
                 return static_cast<uint8_t>(level * level / 255);
             }
         }
         return 255;
     }
 
-    uint8_t RgbLed::Triangle(const uint32_t nowMs)
+    uint8_t RgbLed::Triangle(const uint32_t nowMs, const uint32_t periodMs)
     {
-        const uint32_t phase = nowMs % kBreathePeriodMs;                       // 0..period
-        const uint32_t half = kBreathePeriodMs / 2;
-        const uint32_t ramp = phase < half ? phase : kBreathePeriodMs - phase;  // 0..half..0
+        const uint32_t phase = nowMs % periodMs;                       // 0..period
+        const uint32_t half = periodMs / 2;
+        const uint32_t ramp = phase < half ? phase : periodMs - phase;  // 0..half..0
         return static_cast<uint8_t>(ramp * 255 / half);                         // 0..255..0
     }
 
@@ -77,7 +78,8 @@ namespace CE::Adapters
         {
             case Core::LedColor::Red:    return {scale(255), 0, 0};
             case Core::LedColor::Green:  return {0, scale(255), 0};
-            case Core::LedColor::GreenBlue: return {0, scale(255), 0};   // the fade between green and blue is done in Run()
+            case Core::LedColor::GreenBlue:
+            case Core::LedColor::GreenRed:  return {0, scale(255), 0};   // the cross-fades are done in Run()
             case Core::LedColor::Yellow: return {scale(255), scale(_yellowGreen), 0};
             case Core::LedColor::Off:    break;
         }
@@ -103,10 +105,12 @@ namespace CE::Adapters
 
             const uint32_t now = millis();
             Mix mix = MixOf(color, BrightnessAt(effect, now));
-            if (color == Core::LedColor::GreenBlue)
+            if (color == Core::LedColor::GreenBlue || color == Core::LedColor::GreenRed)
             {
-                const uint8_t towardsBlue = Triangle(now);   // green at 0, blue at 255, a straight cross-fade
-                mix = {0, static_cast<uint8_t>(255 - towardsBlue), towardsBlue};
+                // A straight cross-fade: all green at 0, all of the other colour at 255.
+                const uint8_t other = Triangle(now, effect == Core::LedEffect::BreatheFast ? kBreatheFastPeriodMs : kBreathePeriodMs);
+                const uint8_t green = 255 - other;
+                mix = color == Core::LedColor::GreenBlue ? Mix{0, green, other} : Mix{other, green, 0};
             }
             if (first || mix.red != shown.red) Write(_red, kRedChannel, mix.red);          // only touch the pins that changed
             if (first || mix.green != shown.green) Write(_green, kGreenChannel, mix.green);

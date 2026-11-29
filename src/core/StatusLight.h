@@ -4,15 +4,16 @@
 
 namespace CE::Core
 {
-    /// GreenBlue is not one colour: with the Breathe effect the LED fades from green to blue and back.
-    enum class LedColor : uint8_t { Off, Green, Yellow, Red, GreenBlue };
+    /// GreenBlue and GreenRed are not single colours: with a Breathe effect the LED fades from green to the other colour and back.
+    enum class LedColor : uint8_t { Off, Green, Yellow, Red, GreenBlue, GreenRed };
 
     enum class LedEffect : uint8_t
     {
         Steady,
         Blink,        // 1 per second
         FastBlink,    // 4 per second
-        Breathe       // fades in and out slowly
+        Breathe,      // fades in and out slowly (3 s)
+        BreatheFast   // fades in and out quickly (1.5 s)
     };
 
     /// A colour and how it is shown.
@@ -46,7 +47,7 @@ namespace CE::Core
     ///   Yellow, blinking          the firmware is installed and the device is restarting into it
     ///   Yellow, breathing         the new firmware is being tested
     ///   Yellow, steady            not ready: starting, no WiFi, the clock is not set yet
-    ///   Red, blinking             a sensor has no data (distance or weather), after the startup grace period
+    ///   Green <-> red, breathing fast  a sensor has no data (distance or weather), after the startup grace period
     ///   Green <-> blue, breathing all fine and the pump is running
     ///   Green, steady             all fine
     /// Waiting for the clock is "not ready" (yellow), not a fault.
@@ -57,7 +58,7 @@ namespace CE::Core
         if (in.restarting) return {LedColor::Yellow, LedEffect::Blink};
         if (in.testingFirmware) return {LedColor::Yellow, LedEffect::Breathe};
         if (!in.wifiUp || !in.clockSynced) return {LedColor::Yellow, LedEffect::Steady};
-        if (!in.startupGrace && (in.distanceMissing || in.weatherMissing)) return {LedColor::Red, LedEffect::Blink};
+        if (!in.startupGrace && (in.distanceMissing || in.weatherMissing)) return {LedColor::GreenRed, LedEffect::BreatheFast};
         if (in.pumpOn) return {LedColor::GreenBlue, LedEffect::Breathe};
         return {LedColor::Green, LedEffect::Steady};
     }

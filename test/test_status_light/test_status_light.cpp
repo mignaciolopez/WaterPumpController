@@ -13,7 +13,7 @@ namespace
     const LedPattern kYellowBlink{LedColor::Yellow, LedEffect::Blink};
     const LedPattern kYellowBreathing{LedColor::Yellow, LedEffect::Breathe};
     const LedPattern kSteadyRed{LedColor::Red, LedEffect::Steady};
-    const LedPattern kBlinkRed{LedColor::Red, LedEffect::Blink};
+    const LedPattern kSensorFault{LedColor::GreenRed, LedEffect::BreatheFast};
 
     StatusInputs AllFine()
     {
@@ -114,26 +114,26 @@ namespace
         EXPECT_EQ(DecideLed(in), kSteadyRed);
     }
 
-    TEST(StatusLightTest, BlinkingRedWhenTheDistanceHasNoData)
+    TEST(StatusLightTest, FastGreenRedBreathingWhenTheDistanceHasNoData)
     {
         StatusInputs in = AllFine();
         in.distanceMissing = true;
-        EXPECT_EQ(DecideLed(in), kBlinkRed);
+        EXPECT_EQ(DecideLed(in), kSensorFault);
     }
 
-    TEST(StatusLightTest, BlinkingRedWhenTheWeatherHasNoData)
+    TEST(StatusLightTest, FastGreenRedBreathingWhenTheWeatherHasNoData)
     {
         StatusInputs in = AllFine();
         in.weatherMissing = true;
-        EXPECT_EQ(DecideLed(in), kBlinkRed);
+        EXPECT_EQ(DecideLed(in), kSensorFault);
     }
 
-    TEST(StatusLightTest, BlinkingRedWinsOverTheRunningPump)
+    TEST(StatusLightTest, MissingSensorDataWinsOverTheRunningPump)
     {
         StatusInputs in = AllFine();
         in.pumpOn = true;
         in.weatherMissing = true;
-        EXPECT_EQ(DecideLed(in), kBlinkRed);
+        EXPECT_EQ(DecideLed(in), kSensorFault);
     }
 
     TEST(StatusLightTest, MissingSensorDataIsNotAFaultDuringTheStartupGrace)

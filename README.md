@@ -130,7 +130,7 @@ Pins come from `src/app/profiles/EspWroverKit.h`.
 | **Yellow, blinking** (1 per second) | The firmware is installed and the device is restarting into it |
 | **Yellow, breathing** (slow fade in and out) | The new firmware is being tested |
 | **Yellow, steady** | Not ready: starting, no WiFi, or the clock is not set yet |
-| **Red, blinking** | A sensor has no data: the distance sensor gives no valid level, or the weather sensor gives no valid reading |
+| **Green and red, breathing fast** | A sensor has no data: the distance sensor gives no valid level, or the weather sensor gives no valid reading |
 | **Green and blue, breathing** | All fine and the **pump is running**: the light fades slowly from green to blue and back |
 | **Green, steady** | All fine |
 

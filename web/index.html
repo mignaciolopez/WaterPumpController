@@ -70,10 +70,12 @@
   .dot.fast { animation: ledblink .25s steps(1) infinite; }
   .dot.breathe { animation: ledbreathe 3s ease-in-out infinite; }
   .dot.greenblue { animation: ledgreenblue 3s ease-in-out infinite; }
+  .dot.greenred { animation: ledgreenred 1.5s ease-in-out infinite; }
+  @keyframes ledgreenred { 0%, 100% { background: #2fb457; } 50% { background: #e53935; } }
   @keyframes ledgreenblue { 0%, 100% { background: #2fb457; } 50% { background: #2f7de1; } }
   @keyframes ledbreathe { 0%, 100% { opacity: .12; } 50% { opacity: 1; } }
   @keyframes ledblink { 50% { opacity: .12; } }
-  @media (prefers-reduced-motion: reduce) { .dot.blink, .dot.fast, .dot.breathe, .dot.greenblue { animation: none; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 .35em var(--card); } }
+  @media (prefers-reduced-motion: reduce) { .dot.blink, .dot.fast, .dot.breathe, .dot.greenblue, .dot.greenred { animation: none; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 .35em var(--card); } }
   #view-manual .card { margin-top: 16px; } #view-manual .card:first-child { margin-top: 0; }
   #view-manual ul { padding-left: 1.2em; } #view-manual li { margin: 4px 0; }
   code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: var(--bg); padding: 0 .3em; border-radius: 4px; }
@@ -222,7 +224,7 @@
 <tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Yellow, blinking</th><td>The firmware is installed and the device is restarting into it.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Yellow, breathing</th><td>The new firmware is being tested (about 2 minutes). If the test fails, the device goes back to the previous version.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow"></span></td><th>Yellow, steady</th><td>Not ready: starting up, no WiFi, or the clock is not set yet.</td></tr>
-<tr><td class="led-cell"><span class="dot red blink"></span></td><th>Red, blinking</th><td>A sensor has no data: the distance sensor gives no valid level, or the weather sensor gives no valid reading. Not reported right after power-up.</td></tr>
+<tr><td class="led-cell"><span class="dot greenred breathe-fast"></span></td><th>Green and red, breathing fast</th><td>A sensor has no data: the distance sensor gives no valid level, or the weather sensor gives no valid reading. Not reported right after power-up.</td></tr>
 <tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Green and blue, breathing</th><td>All fine, and the pump is running: the light fades slowly from green to blue and back.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Green, steady</th><td>All fine. The pump is stopped.</td></tr>
 </table>
@@ -261,7 +263,7 @@
     <h2>If something looks wrong</h2>
     <ul>
       <li><b>Red, steady:</b> check that the low sensor is at or below the high one, and their wiring. See the Log.</li>
-      <li><b>Red, blinking:</b> the Log says which sensor has no data. Check its wiring and power.</li>
+      <li><b>Green and red, breathing fast:</b> the Log says which sensor has no data. Check its wiring and power.</li>
       <li><b>Yellow, steady for a long time:</b> no WiFi. Check the network and the signal.</li>
       <li><b>The page does not open:</b> use the device's current address (see your router). Update the page after a WiFi change.</li>
     </ul>
@@ -278,7 +280,7 @@
 <tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Amarillo, parpadeando</th><td>El firmware está instalado y el dispositivo se está reiniciando con él.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Amarillo, respirando</th><td>Se está probando el nuevo firmware (unos 2 minutos). Si la prueba falla, el dispositivo vuelve a la versión anterior.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow"></span></td><th>Amarillo, fijo</th><td>No está listo: iniciando, sin WiFi, o el reloj todavía no está en hora.</td></tr>
-<tr><td class="led-cell"><span class="dot red blink"></span></td><th>Rojo, parpadeando</th><td>Un sensor no tiene datos: el sensor de distancia no da un nivel válido, o el sensor de clima no da una lectura válida. No se avisa justo después de encender.</td></tr>
+<tr><td class="led-cell"><span class="dot greenred breathe-fast"></span></td><th>Verde y rojo, respirando rápido</th><td>Un sensor no tiene datos: el sensor de distancia no da un nivel válido, o el sensor de clima no da una lectura válida. No se avisa justo después de encender.</td></tr>
 <tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Verde y azul, respirando</th><td>Todo bien, y la bomba está funcionando: la luz pasa lentamente de verde a azul y vuelve.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Verde, fijo</th><td>Todo bien. La bomba está detenida.</td></tr>
 </table>
@@ -317,7 +319,7 @@
     <h2>Si algo parece estar mal</h2>
     <ul>
       <li><b>Rojo, fijo:</b> compruebe que el sensor bajo esté a la misma altura o más abajo que el alto, y su cableado. Vea el Registro.</li>
-      <li><b>Rojo, parpadeando:</b> el Registro indica qué sensor no tiene datos. Revise su cableado y alimentación.</li>
+      <li><b>Verde y rojo, respirando rápido:</b> el Registro indica qué sensor no tiene datos. Revise su cableado y alimentación.</li>
       <li><b>Amarillo, fijo durante mucho tiempo:</b> no hay WiFi. Revise la red y la señal.</li>
       <li><b>La página no abre:</b> use la dirección actual del dispositivo (véala en su router). Actualice la página después de cambiar el WiFi.</li>
     </ul>

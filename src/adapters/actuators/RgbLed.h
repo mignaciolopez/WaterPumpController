@@ -38,7 +38,8 @@ namespace CE::Adapters
         static constexpr uint8_t kPwmBits = 8;
         static constexpr uint32_t kBlinkHalfPeriodMs = 500;       // 1 blink per second
         static constexpr uint32_t kFastBlinkHalfPeriodMs = 125;   // 4 blinks per second
-        static constexpr uint32_t kBreathePeriodMs = 3000;        // one fade in and out
+        static constexpr uint32_t kBreathePeriodMs = 3000;        // one slow fade in and out
+        static constexpr uint32_t kBreatheFastPeriodMs = 1500;    // one fast fade in and out
         static constexpr uint32_t kTickMs = 20;                   // how often the LED task updates the pins
 
         static void Task(void* self);
@@ -47,8 +48,8 @@ namespace CE::Adapters
         /// How bright (0..255) the pattern is at time `nowMs`.
         static uint8_t BrightnessAt(Core::LedEffect effect, uint32_t nowMs);
 
-        /// 0..255..0 over `kBreathePeriodMs`: where the slow fade is at time `nowMs`.
-        static uint8_t Triangle(uint32_t nowMs);
+        /// 0..255..0 over `periodMs`: where a fade is at time `nowMs`.
+        static uint8_t Triangle(uint32_t nowMs, uint32_t periodMs);
         Mix MixOf(Core::LedColor color, uint8_t brightness) const;
         void Write(uint8_t pin, uint8_t channel, uint8_t level) const;
 
