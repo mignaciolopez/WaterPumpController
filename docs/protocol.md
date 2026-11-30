@@ -124,7 +124,11 @@ Same data object as the `settings.get` response.
 | `pumpMinRestartS` | 10 | 0..600 | Minimum seconds OFF before the next start |
 | `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run (minutes), then forced stop + cooldown |
 | `pumpCooldownTimeM` | 60 | 1..1440 | Lockout after a max-on-time stop (minutes) |
-| `pumpAutomatic` | 1 | 0..1 | 1 = the XKC sensors start and stop the pump; 0 = only by hand |
+| `pumpMode` | 1 | 0..3 | 0 by hand, 1 XKC, 2 level (XKC ignored), 3 XKC with the level as backup |
+| `pumpAtNight` | 1 | 0..1 | 1 = may start by itself at night; 0 = never |
+| `levelStopPercent` | 95 | 1..100 | Level modes: stop at this percent of the full tank |
+| `levelLostStopS` | 60 | 5..3600 | Level modes: seconds without a level before a running pump stops |
+| `levelConfirmS` | 10 | 0..600 | Level modes: seconds a start or stop condition must hold before the pump acts |
 | `nightStartHour` | 22 | 0..23 | Currently unused (night mode is off) |
 | `nightEndHour` | 8 | 0..23 | Currently unused (night mode is off) |
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset (whole hours, no daylight saving). -3 = UTC-3 |

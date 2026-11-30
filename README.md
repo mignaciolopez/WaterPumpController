@@ -286,7 +286,11 @@ Rule: `criticalLevelCm < minLevelCm < heightCm`.
 | `pumpMinRestartS` | 10 | 0..600 | Minimum seconds OFF before the next start |
 | `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run (minutes), then forced stop + cooldown |
 | `pumpCooldownTimeM` | 60 | 1..1440 | Lockout after a max-on-time stop (minutes) |
-| `pumpAutomatic` | 1 | 0..1 | 1 = the XKC sensors start and stop the pump; 0 = only by hand (they still stop it). Without both sensors the pump is manual |
+| `pumpMode` | 1 | 0..3 | 0 = by hand only (the XKC high sensor still stops it), 1 = the XKC sensors, 2 = the water level (the XKC sensors are ignored), 3 = the XKC sensors, the level taking over while they are unavailable |
+| `pumpAtNight` | 1 | 0..1 | 1 = the pump may start by itself during the night hours (`nightStartHour`..`nightEndHour`); 0 = it never does (by hand it still can) |
+| `levelStopPercent` | 95 | 1..100 | Level modes: stop at or above this percent of the full tank (`level.maxCm`) |
+| `levelLostStopS` | 60 | 5..3600 | Level modes: seconds without a level before a running pump is stopped |
+| `levelConfirmS` | 10 | 0..600 | Level modes: seconds a start or stop condition must hold, without a break, before the pump acts (0 = at once) |
 | `nightStartHour` | 22 | 0..23 | *Currently unused* (night mode is off) |
 | `nightEndHour` | 8 | 0..23 | *Currently unused* (night mode is off) |
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this (whole hours, no daylight saving) |
@@ -321,7 +325,7 @@ reduce the noise.
 Open `http://<device-ip>/` in any browser (no login: keep the device on a trusted network).
 
 - **Status**: water level, the XKC sensors, the pump (with an **on/off switch**), temperature and humidity, the device, and the **WiFi** widget: network, address, latency to the router (every 5 s) and signal strength. It updates live.
-- **Settings**: the pump buttons and the Automatic box, the sensor node, WiFi and every setting (the form is built from `/api/v1/openapi.json`); the language is at the bottom.
+- **Settings**, in four sub tabs: **Pump** (the buttons, the mode, the night box and the pump settings), **Sensors** (the sensor node and the sensors' settings), **Network** (WiFi and the watchdog) and **General** (time zone, log, language). The form is built from `/api/v1/openapi.json`; one button saves all of it.
 - **Firmware**: choose a firmware file and install it, and restart the device.
 - **Manual**: the LED colour reference and how to use the page, in English and Spanish.
 - **Log**: the device's latest messages (`GET /api/v1/log`), updated every 2 seconds.
@@ -451,7 +455,18 @@ A profile (`src/app/profiles/*.h`) lists every part of a board, and **every part
 
 `network` is all or nothing: WiFi, the clock, the web page, the WebSocket, the REST API, updates and the network watchdog. A pump needs the network (its limits use the clock). The firmware checks the profile at start (`CheckProfile`: no two parts on one pin, a pump needs the network, a sensor needs its pins) and refuses to start with an invalid one; warnings, such as a pump without sensors, are logged. The first log line says what the board has.
 
-`GET /api/v1/info` carries a `features` object, so the web page shows only what exists. With both XKC sensors wired, the setting `pumpAutomatic` (1 or 0, also a box in the Settings tab) chooses whether they start and stop the pump or it runs only by hand; the high sensor and the time limits still stop it.
+`GET /api/v1/info` carries a `features` object, so the web page shows only what exists. The setting `pumpMode` (also a selector in the Settings tab) chooses what drives the pump:
+
+| Mode | Starts | Stops |
+|---|---|---|
+| 0 Manual | only by hand | the XKC high sensor, the time limits |
+| 1 XKC | low and high dry | high sees water |
+| 2 Level | level at or below `minLevelCm` (at night `criticalLevelCm`) | level at or above `levelStopPercent` of the full tank; the XKC sensors are ignored |
+| 3 XKC and level | as XKC; while the XKC sensors are unavailable (node lost, not confirmed yet) as Level | as XKC; as Level while they are unavailable |
+
+`pumpAtNight` = 0 stops every automatic start between `nightStartHour` and `nightEndHour` (by hand it still works). In the level modes a level missing for more than `levelLostStopS` seconds (the distance sensor or the node does not answer) stops a running pump; the time limits stop it in every mode. A level can also come from the sensor node, so a pump board without a distance sensor can use the level modes.
+
+`level.distanceCm` is what the sensor measured: when it is larger than `heightCm` the page warns that `heightCm` does not fit the tank (the level is shown as 0 %).
 
 Each PlatformIO environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`): `esp32u-devkit` (the pump controller), `esp32-c3-supermini` (a sensor node) and `example-sensor-node` (an example: sensors only, no relay, not for production). Build one with `pio run -e example-sensor-node`.
 

@@ -230,6 +230,7 @@ namespace CE::App
         float _lastLevelCm = 0.0f;
         float _lastLevelHeightCm = 0.0f;
         float _lastLevelMaxCm = 0.0f;
+        float _lastLevelDistanceCm = 0.0f;
         bool _xkcPublished = false;
         Core::XkcState _lastXkc;
 

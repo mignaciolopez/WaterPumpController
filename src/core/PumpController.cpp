@@ -62,6 +62,9 @@ namespace CE::Core
 
     void PumpController::Update(const AutoStart autoStart)
     {
+        IFloatSwitch* const low = Low();
+        IFloatSwitch* const high = High();
+
         if (!_clock.IsSynced())
         {
             Fail(PumpFault::NoTime);
@@ -71,7 +74,7 @@ namespace CE::Core
         // A sensor whose state is not confirmed yet (just started): nothing happens until it is. The relay is already off.
         // The same when a sensor is lost later (the device that has it cannot be reached): a pump that is running is stopped,
         // because nothing can tell any more when the tank is full. It runs again by itself once the sensors are back.
-        if ((_low != nullptr && !_low->IsKnown()) || (_high != nullptr && !_high->IsKnown()))
+        if ((low != nullptr && !low->IsKnown()) || (high != nullptr && !high->IsKnown()))
         {
             if (_state.isOn)
             {
@@ -83,8 +86,8 @@ namespace CE::Core
 
         // What the sensors read; empty for a sensor the device does not have (no value is invented for it).
         std::optional<bool> lowWet, highWet;
-        if (_low != nullptr) lowWet = _low->IsDetectingWater();
-        if (_high != nullptr) highWet = _high->IsDetectingWater();
+        if (low != nullptr) lowWet = low->IsDetectingWater();
+        if (high != nullptr) highWet = high->IsDetectingWater();
 
         if (lowWet.has_value() && highWet.has_value() && *highWet && !*lowWet)
         {
@@ -130,6 +133,9 @@ namespace CE::Core
 
     PumpResult PumpController::Request(const bool on)
     {
+        IFloatSwitch* const low = Low();
+        IFloatSwitch* const high = High();
+
         if (!on)
         {
             if (!_state.isOn) return PumpResult::Ok;
@@ -142,9 +148,9 @@ namespace CE::Core
         }
 
         if (_state.fault != PumpFault::None || !_clock.IsSynced()) return PumpResult::Fault;
-        if ((_low != nullptr && !_low->IsKnown()) || (_high != nullptr && !_high->IsKnown())) return PumpResult::Fault;   // sensors not confirmed yet
+        if ((low != nullptr && !low->IsKnown()) || (high != nullptr && !high->IsKnown())) return PumpResult::Fault;   // sensors not confirmed yet
         if (_state.isOnCooldown) return PumpResult::Cooldown;
-        if (_high != nullptr && _high->IsDetectingWater()) return PumpResult::HighLevel;
+        if (high != nullptr && high->IsDetectingWater()) return PumpResult::HighLevel;
         if (_state.isOn) return PumpResult::Ok;
 
         const int64_t now = _clock.NowS();

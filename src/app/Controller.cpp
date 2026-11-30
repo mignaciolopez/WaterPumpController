@@ -52,6 +52,7 @@ namespace CE::App
         // Until the node has answered, it is expected to have everything: the widgets show at once, waiting for data.
         _remoteHasLevel = _remoteHasWeather = _remoteHasLow = _remoteHasHigh = _remoteActive;
         _remoteLevel = LevelState{};
+        _tank.SetExternalLevel(false, false, 0.0f, 0.0f);
         UseXkc();
         ++_revision;
     }
@@ -88,13 +89,15 @@ namespace CE::App
             if (changed) ++_revision;
         }
 
-        if (_remoteHasLevel) _remoteLevel = LevelState{fresh && snapshot.levelValid, snapshot.levelCm, snapshot.heightCm, snapshot.maxCm};
+        if (_remoteHasLevel) _remoteLevel = LevelState{fresh && snapshot.levelValid, snapshot.levelCm, snapshot.heightCm, snapshot.distanceCm, snapshot.maxCm};
+        // A device without a distance sensor drives the pump by the node's level (the level modes).
+        _tank.SetExternalLevel(!_hasLevelSensor && _remoteHasLevel, _remoteLevel.valid, _remoteLevel.cm, _remoteLevel.maxCm);
         if (_remoteHasWeather && !_hasWeatherSensor) _weather = fresh && snapshot.weather.valid ? snapshot.weather : WeatherSample{};
     }
 
     LevelState Controller::Level() const
     {
-        if (_hasLevelSensor) return LevelState{_tank.HasLevel(), _tank.LevelCm(), static_cast<float>(_settings.heightCm), _tank.MaxLevelCm()};
+        if (_hasLevelSensor) return LevelState{_tank.HasLevel(), _tank.LevelCm(), static_cast<float>(_settings.heightCm), _tank.HasLevel() ? _tank.MedianDistanceCm() : 0.0f, _tank.MaxLevelCm()};
         if (_remoteActive && _remoteHasLevel) return _remoteLevel;
         return LevelState{};
     }
@@ -390,14 +393,15 @@ namespace CE::App
         const LevelState level = Level();
         const bool levelValid = level.valid;
         const float levelCm = levelValid ? Rounded(level.cm) : 0.0f;
-        if (HasLevelSensor() && (!_published || levelValid != _lastLevelValid || levelCm != _lastLevelCm || level.heightCm != _lastLevelHeightCm || level.maxCm != _lastLevelMaxCm))
+        if (HasLevelSensor() && (!_published || levelValid != _lastLevelValid || levelCm != _lastLevelCm || level.heightCm != _lastLevelHeightCm || level.maxCm != _lastLevelMaxCm || Rounded(level.distanceCm) != _lastLevelDistanceCm))
         {
             _lastLevelValid = levelValid;
             _lastLevelCm = levelCm;
             _lastLevelHeightCm = level.heightCm;
             _lastLevelMaxCm = level.maxCm;
+            _lastLevelDistanceCm = Rounded(level.distanceCm);
             ++_revision;
-            _sink.Broadcast(Codec::EncodeTankLevelEvent(levelValid, levelCm, level.heightCm, level.maxCm));
+            _sink.Broadcast(Codec::EncodeTankLevelEvent(levelValid, levelCm, level.heightCm, level.maxCm, levelValid ? level.distanceCm : 0.0f));
         }
 
         const XkcState xkc = Xkc();

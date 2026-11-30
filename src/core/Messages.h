@@ -44,6 +44,7 @@ namespace CE::Core
         bool valid = false;
         float cm = 0.0f;
         float heightCm = 0.0f;   // the height of the tank the level belongs to (0 = not known)
+        float distanceCm = 0.0f; // what the sensor measured, from the sensor down to the water (0 = not known): shows a heightCm that does not fit it
         float maxCm = 0.0f;      // the highest level the sensor can show (0 = not known): 100 % of the tank, so a client can show a percentage
     };
 
@@ -94,7 +95,7 @@ namespace CE::Core
     {
         // Room for every setting plus some to grow (a client may send all of them back at once).
         // test_settings fails when the settings outgrow it.
-        static constexpr size_t kMaxSettingValues = 24;
+        static constexpr size_t kMaxSettingValues = 32;
         static constexpr int32_t kNoId = -1;
 
         CommandType  type = CommandType::StateGet;

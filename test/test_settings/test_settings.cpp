@@ -65,6 +65,44 @@ TEST(SettingsTest, NegativeValuesRoundTripThroughTheStore)
     EXPECT_EQ(loaded.utcOffsetHours, -4);
 }
 
+TEST(SettingsTest, ThePumpModeDefaultsToTheXkcSensorsAndTheNewSettingsHaveSensibleRanges)
+{
+    Settings s;
+    EXPECT_EQ(s.pumpMode, PumpDrive::Xkc);
+    EXPECT_EQ(s.pumpAtNight, 1);
+    EXPECT_EQ(s.levelStopPercent, 95);
+    EXPECT_EQ(s.levelLostStopS, 60);
+    EXPECT_EQ(s.levelConfirmS, 10);
+
+    EXPECT_EQ(SetSetting(s, "pumpMode", 3), SettingResult::Ok);
+    EXPECT_EQ(SetSetting(s, "pumpMode", 4), SettingResult::OutOfRange);
+    EXPECT_EQ(SetSetting(s, "pumpAtNight", 2), SettingResult::OutOfRange);
+    EXPECT_EQ(SetSetting(s, "levelStopPercent", 0), SettingResult::OutOfRange);
+    EXPECT_EQ(SetSetting(s, "levelStopPercent", 100), SettingResult::Ok);
+    EXPECT_EQ(SetSetting(s, "levelLostStopS", 4), SettingResult::OutOfRange);
+    EXPECT_EQ(SetSetting(s, "levelConfirmS", 0), SettingResult::Ok);
+    EXPECT_EQ(SetSetting(s, "levelConfirmS", 601), SettingResult::OutOfRange);
+}
+
+TEST(SettingsTest, AnOldSavedAutomaticSettingBecomesThePumpMode)
+{
+    Fakes::FakeStore store;
+    store.values["set.pumpAutomatic"] = 0;
+    Settings manual;
+    LoadSettings(store, manual);
+    EXPECT_EQ(manual.pumpMode, PumpDrive::Manual);
+
+    store.values["set.pumpAutomatic"] = 1;
+    Settings automatic;
+    LoadSettings(store, automatic);
+    EXPECT_EQ(automatic.pumpMode, PumpDrive::Xkc);
+
+    store.values["set.pumpMode"] = 2;                    // a saved mode wins over the old setting
+    Settings level;
+    LoadSettings(store, level);
+    EXPECT_EQ(level.pumpMode, PumpDrive::Level);
+}
+
 TEST(SettingsTest, UnknownFieldIsRejected)
 {
     Settings s;

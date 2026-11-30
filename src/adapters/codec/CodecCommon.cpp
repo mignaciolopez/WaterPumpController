@@ -63,12 +63,14 @@ namespace CE::Adapters::Codec
         out["cooldownAt"] = pump.timeStampCooldown;
     }
 
-    void FillLevel(const JsonObject out, const bool valid, const float cm, const float heightCm, const float maxCm)
+    void FillLevel(const JsonObject out, const bool valid, const float cm, const float heightCm, const float maxCm,
+                   const float distanceCm)
     {
         if (valid) out["cm"] = std::round(cm * 10.0f) / 10.0f;
         else out["cm"] = nullptr;
         if (heightCm > 0.0f) out["heightCm"] = std::round(heightCm * 10.0f) / 10.0f;
         if (maxCm > 0.0f) out["maxCm"] = std::round(maxCm * 10.0f) / 10.0f;
+        if (valid && distanceCm > 0.0f) out["distanceCm"] = std::round(distanceCm * 10.0f) / 10.0f;
     }
 
     void FillXkc(const JsonObject out, const XkcState& xkc)

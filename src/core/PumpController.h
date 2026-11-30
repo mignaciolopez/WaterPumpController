@@ -104,6 +104,12 @@ namespace CE::Core
             _high = highSensor;
         }
 
+        /// False = the XKC sensors are ignored altogether (the level drives the pump): they neither start nor stop it.
+        void SetSensorsEnabled(const bool enabled) { _sensorsEnabled = enabled; }
+
+        /// Both XKC sensors exist and their states are known.
+        bool SensorsReady() const { return _low != nullptr && _high != nullptr && _low->IsKnown() && _high->IsKnown(); }
+
         void SetConfig(const PumpConfig& config);
 
         const PumpState& State() const { return _state; }
@@ -121,6 +127,10 @@ namespace CE::Core
         ISwitch& _relay;
         IFloatSwitch* _low;     // may be nullptr
         IFloatSwitch* _high;    // may be nullptr
+        bool _sensorsEnabled = true;
+
+        IFloatSwitch* Low() const { return _sensorsEnabled ? _low : nullptr; }
+        IFloatSwitch* High() const { return _sensorsEnabled ? _high : nullptr; }
         IClock& _clock;
         IStore& _store;
         ILog& _log;

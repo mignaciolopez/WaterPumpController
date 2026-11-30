@@ -510,8 +510,14 @@ namespace CE::App
         const Core::XkcState xkc = _controller->Xkc();
         info.features.pump = _controller->HasPump();
         info.features.pumpSensors = _controller->PumpSensorsPresent();
-        info.features.pumpAutomatic = info.features.pump && info.features.pumpSensors && _controller->GetSettings().pumpAutomatic != 0;
         info.features.level = _controller->HasLevelSensor();
+        {
+            const int32_t drive = _controller->GetSettings().pumpMode;
+            const bool byXkc = info.features.pumpSensors, byLevel = info.features.level;
+            info.features.pumpAutomatic = info.features.pump &&
+                ((drive == Core::PumpDrive::Xkc && byXkc) || (drive == Core::PumpDrive::Level && byLevel) ||
+                 (drive == Core::PumpDrive::XkcAndLevel && (byXkc || byLevel)));
+        }
         info.features.weather = _controller->HasWeatherSensor();
         info.features.xkc = xkc.low.has_value() || xkc.high.has_value();
         info.features.xkcLocal = _controller->HasLocalXkc();

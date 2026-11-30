@@ -27,6 +27,7 @@ namespace CE::Core
         float levelCm = 0.0f;
         float heightCm = 0.0f;
         float maxCm = 0.0f;
+        float distanceCm = 0.0f;
 
         bool hasWeather = false;
         WeatherSample weather;

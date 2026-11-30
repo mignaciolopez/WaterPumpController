@@ -35,18 +35,42 @@ namespace CE::Core
         /// stops, but a rule's WantOn is ignored. Enable to let rules start the pump too.
         void SetRulesMayStart(const bool enabled) { _rulesMayStart = enabled; }
 
-        bool HasLevel() const { return _filter.Ready(); }
+        bool HasLevel() const { return _external.present ? _external.valid : _filter.Ready(); }
         float LevelCm() const;
 
         /// What the distance sensor can measure (its hardware limits); the level and its maximum depend on them.
         void SetSensorRange(const SensorRange& range) { _range = range; }
-        float MaxLevelCm() const { return CE::Core::MaxLevelCm(_settings, _range); }
+        float MaxLevelCm() const { return _external.present && _external.maxCm > 0.0f ? _external.maxCm : CE::Core::MaxLevelCm(_settings, _range); }
+
+        /// A level taken from another device (the sensor node) when this one has no distance sensor. `present` false = none.
+        /// `valid` false = the node does not answer: the level is unknown.
+        void SetExternalLevel(const bool present, const bool valid, const float cm, const float maxCm)
+        {
+            _external = {present, valid, cm, maxCm};
+        }
 
         /// Median of the distance readings (cm). Only valid when HasLevel().
         float MedianDistanceCm() const { return _filter.Median(); }
 
     private:
+        struct ExternalLevel
+        {
+            bool present = false;
+            bool valid = false;
+            float cm = 0.0f;
+            float maxCm = 0.0f;
+        };
+
+        /// The level modes: starts and stops the pump by the level, and stops it when the level has been lost for too long.
+        void DriveByLevel(bool levelDrives, bool night, int64_t now);
+
         PumpController* _pump;
+        ExternalLevel _external;
+        int64_t _levelLostSince = 0;   // when the level went missing while the pump was running; 0 = not missing
+        int64_t _startHeldSince = 0;   // since when the level has been low enough to start (0 = not holding)
+        int64_t _stopHeldSince = 0;    // since when the level has been high enough to stop (0 = not holding)
+
+        void ResetLevelTimers() { _levelLostSince = _startHeldSince = _stopHeldSince = 0; }
         IClock& _clock;
         const Settings& _settings;
         LevelFilter _filter;

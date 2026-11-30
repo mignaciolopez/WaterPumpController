@@ -45,7 +45,7 @@ namespace CE::Core
     {
         bool pump = false;            // a relay: the pump can be started and stopped
         bool pumpSensors = false;     // both XKC level sensors: the pump can also run by itself
-        bool pumpAutomatic = false;   // the sensors really start and stop it (pumpSensors and the setting pumpAutomatic)
+        bool pumpAutomatic = false;   // the sensors really start and stop it (the setting pumpMode and the sensors it needs)
         bool level = false;           // a water level exists (a distance sensor here, or on the sensor node)
         bool weather = false;         // a temperature / humidity reading exists (here or on the sensor node)
         bool xkc = false;             // at least one XKC level sensor state exists (here or on the sensor node)

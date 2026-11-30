@@ -386,6 +386,16 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 ## 100 % is where the sensor can still read (not committed yet)
 - The A02YYUW limits (3 cm / 450 cm) stay in the adapters (`MinDistanceCm`/`MaxDistanceCm`); `Tank` and `Controller` get them (`SetSensorRange`). New setting `distanceMarginCm` (default 2) replaces `maxLevelCm`: `MaxLevelCm = heightCm - (3 + margin)`, the level is clamped to it and the page shows `cm / level.maxCm` (so a 20 cm tank with water at 5 cm from the sensor is 100 %). `level.maxCm` travels in the state, the `tank.level` event and from the sensor node. The pump level rule stops at `MaxLevelCm`. Consistency is now `criticalLevelCm < minLevelCm < heightCm`.
 
+## Pump modes, night hours and the measured distance (not committed yet)
+- `pumpMode` (replaces `pumpAutomatic`; an old saved value maps 1 -> XKC, 0 -> Manual): 0 Manual, 1 XKC (as before), 2 Level (the XKC sensors are ignored completely, also the high stop), 3 XKC with the level as backup (the level drives only while `PumpController::SensorsReady()` is false: node lost, sensors not confirmed, none fitted).
+- Level start: level <= `minLevelCm` (night: `criticalLevelCm`); stop: level >= `levelStopPercent` of `MaxLevelCm`. `pumpAtNight` = 0 blocks every automatic start between `nightStartHour` and `nightEndHour` (XKC mode too). Level lost while the pump runs (Level and XKC+Level) for `levelLostStopS` (60 s) stops it; the red steady faults still stop it at once. A device without a distance sensor drives by the node's level (`Tank::SetExternalLevel`).
+- `level.distanceCm` (what the sensor measured) travels with the level; a value above `heightCm` shows a warning on the level card. The OpenAPI size bound in the test is now 36 KB.
+- The Settings form lists `minLevelCm` before `criticalLevelCm`; the pump card has the mode selector and the night box (not in the form).
+
+## Settings sub tabs and the level confirmation (not committed yet)
+- Settings has sub tabs Pump | Sensors | Network | General (`SETTING_GROUP` in the page; the last tab is remembered in the browser); one Save button for all.
+- `levelConfirmS` (default 10 s, 0 = at once): in the level modes a start (level <= start level) or a stop (level >= stop percent) must hold without a break for that long; a missing reading breaks it. The lost-level stop (`levelLostStopS`) and the red faults are unchanged.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

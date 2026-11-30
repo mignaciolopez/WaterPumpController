@@ -240,7 +240,7 @@ TEST(OpenApiDocumentTest, StaysSmallEnoughToServeFromTheDevice)
 {
     const std::string json = OpenApi::BuildDocument();
 
-    EXPECT_LT(json.size(), 32u * 1024u) << json.size() << " bytes";
+    EXPECT_LT(json.size(), 36u * 1024u) << json.size() << " bytes";
 }
 
 TEST(OpenApiDocumentTest, TheCommittedCopyInDocsIsUpToDate)

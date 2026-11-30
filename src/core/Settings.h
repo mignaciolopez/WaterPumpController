@@ -10,6 +10,15 @@
 
 namespace CE::Core
 {
+    /// What drives the pump (the setting pumpMode). The high limits and the time limits apply in every mode.
+    namespace PumpDrive
+    {
+        constexpr int32_t Manual = 0;        // only by hand; the XKC high sensor still stops it
+        constexpr int32_t Xkc = 1;           // the XKC sensors start and stop it
+        constexpr int32_t Level = 2;         // the water level starts and stops it; the XKC sensors are ignored
+        constexpr int32_t XkcAndLevel = 3;   // the XKC sensors decide; the level takes over while they are unavailable
+    }
+
     /// All user-tunable settings. Every field is described once in kSettingFields (Settings.cpp),
     /// which drives validation, persistence and (later) the network protocol.
     struct Settings
@@ -31,9 +40,13 @@ namespace CE::Core
         int32_t pumpMinRestartS          = 10;   // minimum time OFF before the next start
         int32_t pumpMaxTimeOnM           = 20;   // max continuous run, then forced stop + cooldown
         int32_t pumpCooldownTimeM        = 60;   // lockout after a max on-time stop
-        int32_t pumpAutomatic            = 1;    // 1 = the XKC sensors start and stop the pump; 0 = only by hand (they still stop it)
+        int32_t pumpMode                 = 1;    // how the pump is driven: see PumpDrive (0 by hand, 1 XKC, 2 level, 3 XKC with the level as backup)
+        int32_t pumpAtNight              = 1;    // 1 = the pump may start by itself during the night hours; 0 = it does not (by hand it still can)
+        int32_t levelStopPercent         = 95;   // level modes: stop at or above this percent of the full tank
+        int32_t levelLostStopS           = 60;   // level modes: seconds without a level before a running pump is stopped
+        int32_t levelConfirmS            = 10;   // level modes: seconds a start or stop condition must hold before the pump acts
 
-        // Night mode: outside the critical level, the pump is not started at night
+        // Night hours: with pumpAtNight = 1 the level modes start at criticalLevelCm instead of minLevelCm; with 0 nothing starts by itself
         int32_t nightStartHour           = 22;
         int32_t nightEndHour             = 8;
 

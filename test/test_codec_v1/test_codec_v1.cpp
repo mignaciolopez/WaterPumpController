@@ -419,8 +419,10 @@ namespace
         EXPECT_FALSE(without["data"].containsKey("heightCm"));
         EXPECT_FALSE(without["data"].containsKey("maxCm"));
 
-        const auto full = Parse(EncodeTankLevelEvent(true, 52.34f, 140.0f, 135.0f));
+        const auto full = Parse(EncodeTankLevelEvent(true, 52.34f, 140.0f, 135.0f, 87.66f));
         EXPECT_NEAR(full["data"]["maxCm"].as<float>(), 135.0f, 0.001f);
+        EXPECT_NEAR(full["data"]["distanceCm"].as<float>(), 87.7f, 0.001f);   // what was measured: a value above heightCm shows a misconfiguration
+        EXPECT_FALSE(Parse(EncodeTankLevelEvent(false, 0.0f, 140.0f, 135.0f, 87.66f))["data"].containsKey("distanceCm"));
     }
 }
 

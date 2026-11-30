@@ -200,7 +200,7 @@ namespace
 
     TEST_F(TankTest, WithAutomaticOffTheSensorsNeverStartThePump)
     {
-        settings.pumpAutomatic = 0;
+        settings.pumpMode = PumpDrive::Manual;
 
         StartByFloatSwitch();                         // the low sensor is dry
 
@@ -209,7 +209,7 @@ namespace
 
     TEST_F(TankTest, WithAutomaticOffAStartByHandIsStillStoppedByTheHighSensor)
     {
-        settings.pumpAutomatic = 0;
+        settings.pumpMode = PumpDrive::Manual;
         ASSERT_EQ(pump.Request(true), PumpResult::Ok);
         ASSERT_TRUE(relay.on);
 
@@ -230,6 +230,321 @@ namespace
 
         EXPECT_TRUE(noPump.HasLevel());
         EXPECT_FLOAT_EQ(noPump.LevelCm(), 50.0f);
+    }
+
+    // The pump modes (the setting pumpMode). No rules are registered: the modes are the Tank's own. Height 140, sensor range
+    // 3..450 cm, margin 2: the highest level is 135, the pump stops at 95 % = 128.25; level = 140 - distance.
+    class TankModeTest : public ::testing::Test
+    {
+    protected:
+        Fakes::FakeClock clock;
+        Fakes::FakeSwitch relay;
+        Fakes::FakeFloat low;
+        Fakes::FakeFloat high;
+        Fakes::FakeStore store;
+        Fakes::FakeLog log;
+        Settings settings;
+        PumpController pump{relay, &low, &high, clock, store, log};
+        Tank tank{&pump, clock, settings};
+
+        void SetUp() override
+        {
+            settings.medianWindow = 1;
+            settings.levelConfirmS = 0;           // the confirmation has its own tests: here the level acts at once
+            tank.SetSensorRange({3.0f, 450.0f});
+            low.wet = true;                       // the XKC sensors say there is water: only the level can ask for more
+            pump.Begin();
+        }
+
+        void Level(const float cm)
+        {
+            tank.OnDistanceSample(140.0f - cm);
+            tank.Update();
+        }
+
+        void StartByHand()
+        {
+            ASSERT_EQ(pump.Request(true), PumpResult::Ok);
+            ASSERT_TRUE(relay.on);
+        }
+    };
+
+    TEST_F(TankModeTest, TheLevelModeStartsBelowTheMinLevelAndIgnoresTheXkcSensors)
+    {
+        settings.pumpMode = PumpDrive::Level;
+
+        Level(60);
+        EXPECT_FALSE(relay.on);
+
+        Level(40);                                // at or below minLevelCm (50), although the XKC sensor sees water
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankModeTest, TheLevelModeStopsAtThePercentOfTheFullTank)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        Level(40);
+        ASSERT_TRUE(relay.on);
+
+        clock.Advance(20);
+        Level(128.0f);                            // 95 % of 135 is 128.25
+        EXPECT_TRUE(relay.on);
+        Level(129.0f);
+        EXPECT_FALSE(relay.on);
+
+        settings.levelStopPercent = 50;           // configurable
+        clock.Advance(20);
+        Level(40);
+        ASSERT_TRUE(relay.on);
+        clock.Advance(20);
+        Level(68.0f);                             // 50 % of 135 is 67.5
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankModeTest, ALevelStartsThePumpOnlyAfterItHeldForTheConfirmationTime)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        settings.levelConfirmS = 10;
+
+        Level(40);
+        EXPECT_FALSE(relay.on);                   // just seen
+        clock.Advance(9);
+        Level(40);
+        EXPECT_FALSE(relay.on);
+        clock.Advance(2);                         // 11 s at or below the start level
+        Level(40);
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankModeTest, ABreakInTheLevelStartsTheConfirmationAgain)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        settings.levelConfirmS = 10;
+
+        Level(40);
+        clock.Advance(8);
+        Level(70);                                // above the start level: the wave is over
+        clock.Advance(8);
+        Level(40);                                // low again: the count starts from here
+        clock.Advance(8);
+        Level(40);
+        EXPECT_FALSE(relay.on);
+        clock.Advance(3);
+        Level(40);
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankModeTest, ALevelStopsThePumpOnlyAfterItHeldForTheConfirmationTime)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        Level(40);
+        ASSERT_TRUE(relay.on);
+
+        settings.levelConfirmS = 10;
+        clock.Advance(20);
+        Level(130);
+        EXPECT_TRUE(relay.on);
+        clock.Advance(5);
+        Level(130);
+        EXPECT_TRUE(relay.on);
+        clock.Advance(6);
+        Level(130);
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankModeTest, AMissingReadingBreaksTheConfirmation)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        settings.levelConfirmS = 10;
+
+        Level(40);
+        clock.Advance(8);
+        tank.OnDistanceFailure();
+        tank.Update();
+        clock.Advance(8);
+        Level(40);
+        clock.Advance(8);
+        Level(40);
+
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankModeTest, TheLevelModeIgnoresTheHighSensorCompletely)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        high.wet = true;                          // the XKC sensors would refuse and stop the pump
+
+        Level(40);
+        EXPECT_TRUE(relay.on);
+        Level(41);
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankModeTest, AtNightTheLevelModeStartsOnlyBelowTheCriticalLevel)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        clock.localHour = 23;
+
+        Level(40);                                // below minLevelCm, but it is night: the critical level (20) is the limit
+        EXPECT_FALSE(relay.on);
+        Level(15);
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankModeTest, WithPumpAtNightOffNothingStartsByItselfAtNight)
+    {
+        settings.pumpAtNight = 0;
+        clock.localHour = 23;
+
+        settings.pumpMode = PumpDrive::Level;
+        Level(15);
+        EXPECT_FALSE(relay.on);
+
+        settings.pumpMode = PumpDrive::Xkc;       // the XKC mode too: the low sensor is dry
+        low.wet = false;
+        tank.Update();
+        EXPECT_FALSE(relay.on);
+
+        StartByHand();                            // by hand it always works
+    }
+
+    TEST_F(TankModeTest, ByDayPumpAtNightOffChangesNothing)
+    {
+        settings.pumpAtNight = 0;
+        settings.pumpMode = PumpDrive::Level;
+
+        Level(40);
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankModeTest, ALevelThatStaysMissingStopsARunningPumpAfterTheSetTime)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        Level(40);
+        ASSERT_TRUE(relay.on);
+
+        tank.OnDistanceFailure();                 // the level is unknown now
+        tank.Update();
+        EXPECT_TRUE(relay.on);                    // not at once
+        clock.Advance(59);
+        tank.Update();
+        EXPECT_TRUE(relay.on);
+        clock.Advance(2);                         // 61 s without a level (levelLostStopS = 60)
+        tank.Update();
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankModeTest, ALevelThatComesBackInTimeKeepsThePumpRunning)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        Level(40);
+        ASSERT_TRUE(relay.on);
+
+        tank.OnDistanceFailure();
+        tank.Update();
+        clock.Advance(50);
+        Level(41);                                // back
+        clock.Advance(50);
+        tank.OnDistanceFailure();                 // missing again: the time starts again
+        tank.Update();
+        clock.Advance(50);
+        tank.Update();
+
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankModeTest, WithoutALevelTheLevelModeDoesNotStartTheStartedPump)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        tank.Update();                            // no reading yet
+
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankModeTest, XkcAndLevelFollowsTheXkcSensorsWhileTheyAreThere)
+    {
+        settings.pumpMode = PumpDrive::XkcAndLevel;
+
+        Level(40);                                // the level is low, but the low sensor sees water: the XKC decides
+        EXPECT_FALSE(relay.on);
+
+        low.wet = false;                          // low and high dry: the XKC starts the pump
+        tank.Update();
+        EXPECT_TRUE(relay.on);
+
+        clock.Advance(20);
+        high.wet = true;                          // the high sensor stops it, whatever the level says
+        low.wet = true;
+        tank.Update();
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankModeTest, XkcAndLevelFallsBackToTheLevelWhileTheXkcSensorsAreUnavailable)
+    {
+        settings.pumpMode = PumpDrive::XkcAndLevel;
+        low.known = false;                        // the sensor node is lost
+
+        Level(40);
+        EXPECT_TRUE(relay.on);
+
+        clock.Advance(20);
+        Level(129);
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankModeTest, XkcAndLevelAlsoStopsWhenTheLevelIsLostForTooLong)
+    {
+        settings.pumpMode = PumpDrive::XkcAndLevel;
+        low.wet = false;
+        tank.OnDistanceSample(100);
+        tank.Update();
+        ASSERT_TRUE(relay.on);
+
+        tank.OnDistanceFailure();
+        tank.Update();
+        clock.Advance(61);
+        tank.Update();
+
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankModeTest, TheManualModeNeverStartsByItselfButTheHighSensorStillStops)
+    {
+        settings.pumpMode = PumpDrive::Manual;
+
+        low.wet = false;
+        Level(10);
+        EXPECT_FALSE(relay.on);
+
+        low.wet = true;
+        StartByHand();
+        high.wet = true;
+        tank.Update();
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankModeTest, ALevelFromTheSensorNodeDrivesAPumpBoardWithoutADistanceSensor)
+    {
+        settings.pumpMode = PumpDrive::Level;
+
+        tank.SetExternalLevel(true, true, 40.0f, 135.0f);
+        tank.Update();
+        EXPECT_TRUE(relay.on);
+
+        clock.Advance(20);
+        tank.SetExternalLevel(true, true, 129.0f, 135.0f);
+        tank.Update();
+        EXPECT_FALSE(relay.on);
+
+        tank.SetExternalLevel(true, true, 40.0f, 135.0f);   // started again
+        clock.Advance(20);
+        tank.Update();
+        ASSERT_TRUE(relay.on);
+        tank.SetExternalLevel(true, false, 0.0f, 135.0f);   // the node does not answer: unknown
+        tank.Update();
+        clock.Advance(61);
+        tank.Update();
+        EXPECT_FALSE(relay.on);
     }
 }
 

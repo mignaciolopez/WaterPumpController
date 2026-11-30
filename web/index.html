@@ -17,7 +17,8 @@
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  body { padding-top: var(--top-h, 110px); margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  #top { position: fixed; top: 0; left: 0; right: 0; z-index: 40; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
   header h1 { font-size: 1.15rem; margin: 0; }
   nav { display: flex; gap: 4px; }
@@ -82,7 +83,7 @@
   #view-manual ul { padding-left: 1.2em; } #view-manual li { margin: 4px 0; }
   code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: var(--bg); padding: 0 .3em; border-radius: 4px; }
   html[lang="es"] .m-en, html:not([lang="es"]) .m-es { display: none; }
-  #offline { position: sticky; top: 0; z-index: 20; background: var(--bad); color: #fff; padding: 14px 16px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  #offline { background: var(--bad); color: #fff; padding: 14px 16px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
   #offline .big { font-size: 1.7rem; font-weight: 800; line-height: 1.2; }
   #newVersion { background: var(--accent); color: #fff; padding: 8px 16px; text-align: center; }
   #newVersion button { margin-left: 12px; background: #fff; color: var(--accent); }
@@ -109,11 +110,15 @@
   .switch input:checked + .slider::before { transform: translateX(22px); }
   .switch input:disabled + .slider { opacity: .5; cursor: not-allowed; }
   .switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .subtabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  .subtabs button { background: transparent; color: var(--muted); border: 0; border-radius: 6px; padding: 6px 14px; font-weight: 600; cursor: pointer; }
+  .subtabs button.active { background: var(--accent); color: #fff; }
   .hidden { display: none; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
 </head>
 <body>
+<div id="top">
 <header>
   <h1>Water Tank</h1>
   <nav>
@@ -132,6 +137,7 @@
   <div id="offlineNote"></div>
 </div>
 <div id="newVersion" class="hidden"><span>A new version of this page is available.</span><button id="reloadBtn">Reload</button></div>
+</div>
 
 <main id="mainArea">
   <!-- ============================== STATUS ============================== -->
@@ -144,6 +150,7 @@
           <div class="big pct" id="levelBig"><span id="levelPct">–</span><span class="unit">%</span><span class="spinner hidden" id="levelSpin" role="status"></span></div>
           <div class="muted cm"><span id="level">–</span> cm</div>
           <div class="muted" id="levelDistance">&nbsp;</div>
+          <div class="msg bad hidden" id="levelWarn"></div>
           <div class="muted" id="levelNote">&nbsp;</div>
         </div>
       </div>
@@ -170,7 +177,7 @@
       </div>
 
       <div class="card hidden" id="weatherCard">
-        <h2>Weather at the tank</h2>
+        <h2>Weather</h2>
         <div id="weatherBody">
           <div class="big"><span id="temp">–</span> <span class="unit">°C</span><span class="spinner hidden" id="weatherSpin" role="status"></span></div>
           <div class="row"><span>Humidity</span><span id="humidity">–</span></div>
@@ -202,11 +209,28 @@
 
   <!-- ============================== ADMIN ============================== -->
   <section id="view-settings" class="hidden">
-    <div class="grid">
+    <div class="subtabs" id="settingsTabs" role="tablist">
+      <button type="button" data-group="pump" class="active">Pump</button>
+      <button type="button" data-group="sensors">Sensors</button>
+      <button type="button" data-group="network">Network</button>
+      <button type="button" data-group="general">General</button>
+    </div>
+
+    <div class="group" id="group-pump">
+    <div class="grid" style="margin-bottom:16px">
       <div class="card hidden" id="pumpControlCard">
         <h2>Pump control</h2>
         <p class="muted">The pump's safety rules still apply: it will not start during a cooldown, when the tank is full or during a fault.</p>
-        <label id="pumpAutoRow" class="hidden"><input type="checkbox" id="pumpAuto"> Automatic: the XKC level sensors start and stop the pump</label>
+        <div id="pumpModeRow" class="hidden">
+          <label for="pumpMode">Pump mode</label>
+          <select id="pumpMode">
+            <option value="0">Manual</option>
+            <option value="1">XKC sensors</option>
+            <option value="2">Water level</option>
+            <option value="3">XKC sensors and water level</option>
+          </select>
+        </div>
+        <label id="pumpNightRow" class="hidden"><input type="checkbox" id="pumpAtNight"> Pump during night hours</label>
         <p class="muted" id="pumpAutoNote"></p>
         <div class="actions">
           <button id="pumpOn">Switch on</button>
@@ -216,7 +240,14 @@
       </div>
     </div>
 
-    <div class="card hidden" id="remoteCard" style="margin-top:16px">
+    <div class="card">
+      <h2>Pump settings</h2>
+      <div id="settingsForm-pump"><span class="muted">Loading…</span></div>
+    </div>
+    </div>
+
+    <div class="group hidden" id="group-sensors">
+    <div class="card hidden" id="remoteCard" style="margin-bottom:16px">
       <h2>Sensor node</h2>
       <p class="muted">The device that has the sensors. This device takes the water level, the weather and the XKC states from it, once a second. If it stops answering, the pump is stopped and kept off until it does. The sensors' own settings are changed on the sensor node, not here.</p>
       <div class="row"><span>Address</span><span id="rmAddr">–</span></div>
@@ -228,7 +259,14 @@
       <div id="rmMsg" class="msg hidden"></div>
     </div>
 
-    <div class="card" style="margin-top:16px">
+    <div class="card">
+      <h2>Sensor settings</h2>
+      <div id="settingsForm-sensors"><span class="muted">Loading…</span></div>
+    </div>
+    </div>
+
+    <div class="group hidden" id="group-network">
+    <div class="card" style="margin-bottom:16px">
       <h2>WiFi</h2>
       <div class="row"><span>Network</span><span id="wfSsid">–</span></div>
       <div class="row"><span>Connection</span><span id="wfState">–</span></div>
@@ -242,23 +280,33 @@
       <div id="wfMsg" class="msg hidden"></div>
     </div>
 
-    <div class="card" style="margin-top:16px">
-      <h2>Settings</h2>
-      <p class="muted">Loaded from the device's own API description. Values are checked against the ranges the firmware enforces.</p>
-      <div id="settingsForm"><span class="muted">Loading…</span></div>
-      <div class="actions">
-        <button id="settingsSave" disabled>Save changes</button>
-        <button id="settingsRevert" class="secondary" disabled>Undo changes</button>
-      </div>
-      <div id="settingsMsg" class="msg hidden"></div>
+    <div class="card">
+      <h2>Network settings</h2>
+      <div id="settingsForm-network"><span class="muted">Loading…</span></div>
+    </div>
+    </div>
 
-      <div class="setting" style="margin-top:16px;border-top:1px solid var(--line)">
+    <div class="group hidden" id="group-general">
+    <div class="card">
+      <h2>General settings</h2>
+      <div id="settingsForm-general"><span class="muted">Loading…</span></div>
+      <div class="setting">
         <div class="name">Language</div>
         <div class="help">Language of this page. It is remembered in this browser.</div>
         <div class="field">
           <select id="langSelect"><option value="en">English</option><option value="es">Español</option></select>
         </div>
       </div>
+    </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <p class="muted">The settings of all four groups are loaded from the device's own API description and saved together. Values are checked against the ranges the firmware enforces.</p>
+      <div class="actions">
+        <button id="settingsSave" disabled>Save changes</button>
+        <button id="settingsRevert" class="secondary" disabled>Undo changes</button>
+      </div>
+      <div id="settingsMsg" class="msg hidden"></div>
     </div>
 
   </section>
@@ -307,8 +355,9 @@
   <div class="card">
     <h2>Settings page</h2>
     <ul>
+      <li><b>Sub tabs:</b> <i>Pump</i> (the pump control and its settings), <i>Sensors</i> (the sensor node and the sensors' settings), <i>Network</i> (WiFi) and <i>General</i> (time zone, log and language). One <i>Save changes</i> button saves the settings of all of them. In the level modes, <i>levelConfirmS</i> (10 s) is how long a level must hold before the pump starts or stops.</li>
       <li><b>Sensor node:</b> if the sensors are on another device, enter its IP address here (only on a device set up for it). This device then takes the water level, the weather and the level-sensor states from it, once a second; the matching cards appear on the Status page as soon as the node has answered. If the node stops answering for longer than <i>remoteTimeoutS</i> (10 s by default) the pump is stopped and stays off, and the cards keep the last values with a spinning circle. Settings of the sensors cannot be changed here: they are greyed out, and the page shows where to change them.</li>
-      <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply. With both level sensors wired, the <i>Automatic</i> box chooses whether they start and stop the pump (automatic) or it only runs when you switch it on (manual; the high sensor and the time limits still stop it). A device without a pump, a level sensor or a weather sensor simply does not show them: its cards and settings are left out.</li>
+      <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply. The <i>Pump mode</i> chooses what drives it: <i>Manual</i> (only when you switch it on; the high sensor and the time limits still stop it), <i>XKC sensors</i> (starts when the low one sees no water, stops when the high one sees water), <i>Water level</i> (starts at or below minLevelCm, at night at or below criticalLevelCm, and stops at levelStopPercent of the full tank; the XKC sensors are ignored) or <i>XKC sensors and water level</i> (the XKC sensors drive it and the level takes over while they are unavailable). The <i>Pump during night hours</i> box allows or blocks automatic starts between nightStartHour and nightEndHour. In the level modes, a level missing for more than levelLostStopS seconds stops the pump. A device without a pump, a level sensor or a weather sensor simply does not show them: its cards and settings are left out.</li>
       <li><b>WiFi:</b> join another network. It is tried for 30 seconds; if it does not connect, the device goes back to the previous one. The device may get a new address: look for it in your router.</li>
       <li><b>Settings:</b> every adjustable value, with its allowed range. Change what you need and press <i>Save changes</i>.</li>
       <li><b>Language:</b> English or Spanish, at the bottom of Settings. It is remembered in this browser.</li>
@@ -381,8 +430,9 @@
   <div class="card">
     <h2>Página de ajustes</h2>
     <ul>
+      <li><b>Subpestañas:</b> <i>Bomba</i> (el control de la bomba y sus ajustes), <i>Sensores</i> (el nodo de sensores y los ajustes de los sensores), <i>Red</i> (WiFi) y <i>General</i> (zona horaria, registro e idioma). Un solo botón <i>Guardar cambios</i> guarda los ajustes de todos. En los modos de nivel, <i>levelConfirmS</i> (10 s) es cuánto debe mantenerse un nivel antes de que la bomba arranque o se detenga.</li>
       <li><b>Nodo de sensores:</b> si los sensores están en otro dispositivo, escriba aquí su dirección IP (solo en un dispositivo preparado para eso). Este dispositivo toma de él el nivel de agua, el clima y los estados de los sensores de nivel, una vez por segundo; las tarjetas correspondientes aparecen en la página de Estado apenas el nodo responde. Si el nodo deja de responder por más de <i>remoteTimeoutS</i> (10 s por defecto) la bomba se detiene y permanece apagada, y las tarjetas conservan los últimos valores con un círculo girando. Los ajustes de los sensores no se pueden cambiar aquí: aparecen en gris y la página indica dónde cambiarlos.</li>
-      <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes. Con los dos sensores de nivel conectados, la casilla <i>Automático</i> elige si ellos encienden y apagan la bomba (automático) o si solo funciona cuando usted la enciende (manual; el sensor alto y los límites de tiempo igualmente la detienen). Un dispositivo sin bomba, sin sensor de nivel o sin sensor de clima simplemente no los muestra: se omiten sus tarjetas y ajustes.</li>
+      <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes. El <i>Modo de la bomba</i> elige qué la maneja: <i>Manual</i> (solo cuando usted la enciende; el sensor alto y los límites de tiempo igualmente la detienen), <i>Sensores XKC</i> (arranca con el bajo sin agua y se detiene con el alto con agua), <i>Nivel de agua</i> (arranca por debajo de minLevelCm, de noche por debajo de criticalLevelCm, y se detiene al porcentaje levelStopPercent del tanque lleno; ignora los XKC) o <i>Sensores XKC y nivel de agua</i> (manejan los XKC y el nivel los reemplaza mientras no están disponibles). La casilla <i>Bomba durante las horas nocturnas</i> permite o impide los arranques automáticos entre nightStartHour y nightEndHour. En los modos de nivel, si el nivel falta más de levelLostStopS segundos la bomba se detiene. Un dispositivo sin bomba, sin sensor de nivel o sin sensor de clima simplemente no los muestra: se omiten sus tarjetas y ajustes.</li>
       <li><b>WiFi:</b> unirse a otra red. Se prueba durante 30 segundos; si no se conecta, el dispositivo vuelve a la anterior. Puede recibir otra dirección: búsquela en su router.</li>
       <li><b>Ajustes:</b> todos los valores configurables, con su rango permitido. Cambie lo que necesite y pulse <i>Guardar cambios</i>.</li>
       <li><b>Idioma:</b> inglés o español, al final de Ajustes. Se recuerda en este navegador.</li>
@@ -477,6 +527,16 @@ const ERRORS = {
 // ---------------------------------------------------------------- language
 // English text -> Spanish. {0}, {1}... are filled in by tr(). Anything missing shows in English.
 const ES = {
+  'Pump': 'Bomba', 'Sensors': 'Sensores', 'Network': 'Red', 'General': 'General', 'Pump settings': 'Ajustes de la bomba',
+  'Sensor settings': 'Ajustes de los sensores', 'Network settings': 'Ajustes de red', 'General settings': 'Ajustes generales',
+  'The settings of all four groups are loaded from the device\'s own API description and saved together. Values are checked against the ranges the firmware enforces.': 'Los ajustes de los cuatro grupos se cargan de la descripción de la API del propio dispositivo y se guardan juntos. Los valores se comprueban contra los rangos que exige el firmware.',
+  'Pump mode': 'Modo de la bomba', 'Manual': 'Manual', 'XKC sensors': 'Sensores XKC', 'Water level': 'Nivel de agua',
+  'XKC sensors and water level': 'Sensores XKC y nivel de agua', 'Pump during night hours': 'Bomba durante las horas nocturnas',
+  'Water level: the pump starts when the level is low and stops at the set percent of the full tank. The XKC sensors are ignored.': 'Nivel de agua: la bomba arranca cuando el nivel está bajo y se detiene al porcentaje indicado del tanque lleno. Los sensores XKC se ignoran.',
+  'This device has no water level: it only runs when you switch it on.': 'Este dispositivo no tiene nivel de agua: solo funciona cuando usted la enciende.',
+  'XKC sensors and water level: the XKC sensors drive the pump; the water level takes over while they are unavailable.': 'Sensores XKC y nivel de agua: los sensores XKC manejan la bomba; el nivel de agua los reemplaza mientras no están disponibles.',
+  'The sensor reads {0} cm, more than the tank height set ({1} cm): check heightCm.': 'El sensor lee {0} cm, más que la altura del tanque configurada ({1} cm): revise heightCm.',
+  'This device has no water level (no distance sensor and no sensor node).': 'Este dispositivo no tiene nivel de agua (ni sensor de distancia ni nodo de sensores).',
   'Latency to the router': 'Latencia al router', 'no answer': 'sin respuesta',
   'Restart': 'Reiniciar', 'Restart the device': 'Reiniciar el dispositivo',
   'Restarts the device, like pressing its reset button. The restart switches the pump off, and it stays off until the device is running again (allow about half a minute). This page reconnects by itself.':
@@ -532,7 +592,7 @@ const ES = {
   'Water Tank': 'Tanque de agua', 'Status': 'Estado', 'offline': 'sin conexión', 'live': 'en vivo',
   'updating every 5 s': 'actualizando cada 5 s',
   'Water level': 'Nivel de agua', 'Pump': 'Bomba', 'Switched on': 'Encendida', 'Switched off': 'Apagada',
-  'Weather at the tank': 'Clima en el tanque', 'Humidity': 'Humedad', 'Feels like': 'Sensación térmica',
+  'Weather': 'Clima', 'Humidity': 'Humedad', 'Feels like': 'Sensación térmica',
   'Device': 'Dispositivo', 'Firmware': 'Firmware', 'Built': 'Compilado', 'Uptime': 'Tiempo encendido',
   'Device clock': 'Reloj del dispositivo', 'Free memory': 'Memoria libre', 'Last restart': 'Último reinicio',
   'Pump control': 'Control de la bomba',
@@ -618,9 +678,9 @@ const ES = {
 
 const ES_SETTINGS = {
   heightCm: 'Distancia desde el sensor de distancia hasta el fondo del tanque vacío, en cm. El nivel informado es heightCm menos la distancia medida.',
-  criticalLevelCm: 'Actualmente sin uso (el modo nocturno está desactivado). Debe ser menor que minLevelCm.',
-  minLevelCm: 'Actualmente sin uso. Debe ser mayor que criticalLevelCm.',
-  distanceMarginCm: 'Distancia que se mantiene del límite más cercano del sensor de distancia (3 cm para el A02YYUW), para que siga leyendo antes de llegar a él. El tanque está al 100 % en heightCm menos esa distancia menos este margen.',
+  criticalLevelCm: 'Nivel igual o inferior al cual la bomba arranca durante la noche (modos de nivel; necesita pumpAtNight = 1). Debe ser menor que minLevelCm.',
+  minLevelCm: 'Nivel igual o inferior al cual la bomba arranca de día (modos de nivel). Debe ser mayor que criticalLevelCm.',
+  distanceMarginCm: 'Distancia que se mantiene del límite más cercano del sensor (3 cm para el A02YYUW). El tanque está al 100 % en heightCm menos eso menos este margen.',
   filteredDistanceOffsetCm: 'Se suma a la distancia medida antes de calcular el nivel, en cm.',
   radarDelayS: 'Segundos entre lecturas de distancia.',
   medianWindow: 'Cantidad de lecturas de distancia sobre las que se calcula la mediana.',
@@ -629,13 +689,18 @@ const ES_SETTINGS = {
   pumpMinRestartS: 'Segundos mínimos que la bomba permanece apagada antes de poder arrancar de nuevo.',
   pumpMaxTimeOnM: 'Funcionamiento continuo máximo en minutos; luego la bomba se detiene y entra en descanso.',
   pumpCooldownTimeM: 'Minutos que la bomba queda bloqueada después de una parada por tiempo máximo.',
-  nightStartHour: 'Actualmente sin uso (el modo nocturno está desactivado). Hora local.',
-  nightEndHour: 'Actualmente sin uso (el modo nocturno está desactivado). Hora local.',
+  nightStartHour: 'Hora local en que empieza la noche (ver pumpAtNight).',
+  nightEndHour: 'Hora local en que termina la noche (ver pumpAtNight).',
   utcOffsetHours: 'Hora local = UTC + este desfase, en horas enteras (-3 = Argentina). Sin horario de verano.',
   watchdogDelayS: 'Segundos entre comprobaciones de red (un ping al router).',
   maxReconnects: 'Rondas fallidas de reconexión seguidas antes de reiniciar la placa.',
   xkcConfirmS: 'Segundos que un sensor de nivel (XKC_Y23) debe leer lo mismo antes de que la bomba reaccione: un fallo más corto se ignora. 0 = reaccionar al instante.',
   remoteTimeoutS: 'Segundos sin datos frescos del nodo de sensores antes de considerar perdidos sus sensores: la bomba se detiene y permanece apagada, y los widgets muestran los últimos valores con un círculo girando.',
+  pumpMode: '0 = solo a mano, 1 = sensores XKC, 2 = nivel de agua (se ignoran los XKC), 3 = sensores XKC, con el nivel como reemplazo mientras no están disponibles.',
+  pumpAtNight: '1 = la bomba puede arrancar sola de noche; 0 = nunca lo hace (a mano sí puede).',
+  levelStopPercent: 'Modos de nivel: se detiene al llegar a este porcentaje del tanque lleno.',
+  levelLostStopS: 'Modos de nivel: segundos sin nivel antes de detener una bomba en marcha.',
+  levelConfirmS: 'Modos de nivel: segundos que el nivel debe mantenerse en o bajo el nivel de arranque, o en o sobre el porcentaje de parada, antes de que la bomba arranque o se detenga. 0 = de inmediato.',
   logRoutineRequests: '1 = escribe una línea de registro por las lecturas de rutina de la página web (GET info, state, settings, wifi y log, repetidas cada pocos segundos), por eso viene desactivado.'
 };
 
@@ -800,13 +865,18 @@ function renderStatus() {
     water.style.height = pct + '%';                                       // the tank keeps showing the last level
     $('levelPct').textContent = Math.round(pct);
     $('level').textContent = num(cm);
-    $('levelDistance').textContent = tr('Water is {0} cm below the sensor', num(height - cm));
+    const distance = S.level && S.level.distanceCm ? S.level.distanceCm : height - cm;     // what the sensor really measured
+    $('levelDistance').textContent = tr('Water is {0} cm below the sensor', num(distance));
   } else {
     water.style.height = '0';
     $('levelPct').textContent = '–';
     $('level').textContent = '–';
     $('levelDistance').textContent = '';
   }
+  // A distance larger than heightCm cannot be right: the tank is configured shallower than what the sensor sees.
+  const tooFar = !waiting && height && S.level && S.level.distanceCm && S.level.distanceCm > height;
+  if (tooFar) show($('levelWarn'), tr('The sensor reads {0} cm, more than the tank height set ({1} cm): check heightCm.', num(S.level.distanceCm), num(height)), 'bad');
+  else $('levelWarn').className = 'msg bad hidden';
   $('levelNote').textContent = !waiting ? '' : cm !== null ? tr('Reading… showing the last known level') : tr('Waiting for the first reading…');
 
   const p = S.pump;
@@ -871,13 +941,22 @@ function features() {
 // reason; the sensors' settings are changed on the device that has them.
 const SETTING_NEEDS = {
   pumpMinRunS: 'pump', pumpMinRestartS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
-  nightStartHour: 'pump', nightEndHour: 'pump',
+  nightStartHour: 'pump', nightEndHour: 'pump', levelStopPercent: 'level', levelLostStopS: 'level', levelConfirmS: 'level',
   xkcConfirmS: 'xkcLocal',
   heightCm: 'levelLocal', criticalLevelCm: 'levelLocal', minLevelCm: 'levelLocal', distanceMarginCm: 'levelLocal',
   filteredDistanceOffsetCm: 'levelLocal', radarDelayS: 'levelLocal', medianWindow: 'levelLocal',
   weatherDelayS: 'weatherLocal',
   remoteTimeoutS: 'remote',
-  pumpAutomatic: 'never'                                  // has its own checkbox in the pump card
+  pumpMode: 'never', pumpAtNight: 'never'                 // have their own controls in the pump card
+};
+// Which sub tab of Settings each setting is shown in (a setting not listed goes to General).
+const SETTING_GROUP = {
+  pumpMode: 'pump', pumpAtNight: 'pump', minLevelCm: 'pump', criticalLevelCm: 'pump', levelStopPercent: 'pump', levelLostStopS: 'pump',
+  levelConfirmS: 'pump', nightStartHour: 'pump', nightEndHour: 'pump', pumpMinRunS: 'pump', pumpMinRestartS: 'pump',
+  pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
+  heightCm: 'sensors', distanceMarginCm: 'sensors', filteredDistanceOffsetCm: 'sensors', radarDelayS: 'sensors', medianWindow: 'sensors',
+  weatherDelayS: 'sensors', xkcConfirmS: 'sensors', remoteTimeoutS: 'sensors',
+  watchdogDelayS: 'network', maxReconnects: 'network'
 };
 const SENSOR_SETTINGS = ['xkcLocal', 'levelLocal', 'weatherLocal'];    // these live on the sensor node when there is one
 
@@ -885,7 +964,7 @@ function whyDisabled(need) {
   const nodeAddress = S.remote && S.remote.address;
   if (SENSOR_SETTINGS.includes(need) && nodeAddress) return { text: tr('This device does not have this sensor: change it on the sensor node.'), link: 'http://' + nodeAddress };
   return { text: tr({ pump: 'This device has no pump.', xkcLocal: 'The level sensors are not on this device.', levelLocal: 'The distance sensor is not on this device.',
-                      weatherLocal: 'The weather sensor is not on this device.', remote: 'This device does not use a sensor node.' }[need] || '') };
+                      weatherLocal: 'The weather sensor is not on this device.', level: 'This device has no water level (no distance sensor and no sensor node).', remote: 'This device does not use a sensor node.' }[need] || '') };
 }
 
 function applyFeatures() {
@@ -896,7 +975,7 @@ function applyFeatures() {
   show('pumpCard', f && f.pump);
   show('weatherCard', f && f.weather);
   show('pumpControlCard', f && f.pump);
-  show('pumpAutoRow', f && f.pump && f.pumpSensors);
+  show('pumpModeRow', f && f.pump);
   show('remoteCard', f && f.remote);
   show('nodeRow', f && f.remote && S.remote && S.remote.address);
   if (f && f.remote && !S.remote) loadRemote();
@@ -981,39 +1060,60 @@ async function setPump(on) {
     else show(box, errText(r), 'bad');
   } catch (e) { show(box, tr('Cannot reach the device.'), 'bad'); }
 }
-// Automatic or manual (the setting pumpAutomatic): with both XKC sensors the pump can follow them or be driven by hand only.
-let pumpAutoBusy = false;
+// What drives the pump (the setting pumpMode): by hand, the XKC sensors, the water level, or the XKC sensors with the level as backup.
+// And whether it may start by itself during the night hours (pumpAtNight).
+let pumpModeBusy = false;
 
 function renderPumpAuto() {
   const f = features();
   if (!f || !f.pump) return;
-  if (S.settings && !pumpAutoBusy) $('pumpAuto').checked = S.settings.pumpAutomatic === 1;
+  const st = S.settings;
+  if (st && !pumpModeBusy) { $('pumpMode').value = String(st.pumpMode); $('pumpAtNight').checked = st.pumpAtNight === 1; }
+  const options = $('pumpMode').options;                                   // a mode the device cannot use is greyed out
+  options[1].disabled = !f.pumpSensors;
+  options[2].disabled = !f.level;
+  options[3].disabled = !(f.pumpSensors || f.level);
+  const mode = st ? st.pumpMode : 1;
+  $('pumpNightRow').classList.toggle('hidden', mode === 0);
   const lost = f.remote && S.remote && S.remote.address && !S.remote.linked;
-  $('pumpAutoNote').textContent = lost ? tr('The sensor node does not answer: the pump is stopped and stays off until it does.')
-    : !f.pumpSensors
-    ? tr('This device has no level sensors for the pump: it only runs when you switch it on.')
-    : f.pumpAutomatic ? tr('Automatic: the pump starts when the low sensor sees no water and stops when the high one sees water.')
-                      : tr('Manual: the pump runs only when you switch it on. The high sensor and the time limits still stop it.');
+  const note = lost ? tr('The sensor node does not answer: the pump is stopped and stays off until it does.')
+    : mode === 0 ? tr('Manual: the pump runs only when you switch it on. The high sensor and the time limits still stop it.')
+    : mode === 1 ? (f.pumpSensors ? tr('Automatic: the pump starts when the low sensor sees no water and stops when the high one sees water.')
+                                  : tr('This device has no level sensors for the pump: it only runs when you switch it on.'))
+    : mode === 2 ? (f.level ? tr('Water level: the pump starts when the level is low and stops at the set percent of the full tank. The XKC sensors are ignored.')
+                            : tr('This device has no water level: it only runs when you switch it on.'))
+    : tr('XKC sensors and water level: the XKC sensors drive the pump; the water level takes over while they are unavailable.');
+  $('pumpAutoNote').textContent = note;
 }
 
-$('pumpAuto').onchange = async () => {
-  const on = $('pumpAuto').checked;
-  pumpAutoBusy = true;
+async function savePumpSetting(change) {
+  pumpModeBusy = true;
   try {
-    const r = await api('PUT', '/settings', { pumpAutomatic: on ? 1 : 0 });
+    const r = await api('PUT', '/settings', change);
     if (r.status !== 200) throw new Error('refused');
-    if (S.settings) S.settings.pumpAutomatic = on ? 1 : 0;
-    if (S.info && S.info.features) S.info.features.pumpAutomatic = on && S.info.features.pumpSensors;
+    if (S.settings) Object.assign(S.settings, change);
+    $('pumpMsg').className = 'msg hidden';
   } catch (e) {
-    $('pumpAuto').checked = !on;                           // the device did not change: show what it really does
-    show($('pumpMsg'), tr('Could not change it on the device.'), 'bad');
+    show($('pumpMsg'), tr('Could not change it on the device.'), 'bad');   // the device did not change: the controls show what it really does
   }
-  pumpAutoBusy = false;
+  pumpModeBusy = false;
   renderPumpAuto();
-};
+}
+
+$('pumpMode').onchange = () => savePumpSetting({ pumpMode: Number($('pumpMode').value) });
+$('pumpAtNight').onchange = () => savePumpSetting({ pumpAtNight: $('pumpAtNight').checked ? 1 : 0 });
 
 $('pumpOn').onclick = () => setPump(true);
 $('pumpOff').onclick = () => setPump(false);
+
+// ---------------------------------------------------------------- settings sub tabs: Pump | Sensors | Network | General
+function showSettingsGroup(group) {
+  for (const g of ['pump', 'sensors', 'network', 'general']) $('group-' + g).classList.toggle('hidden', g !== group);
+  for (const b of document.querySelectorAll('#settingsTabs button')) b.classList.toggle('active', b.dataset.group === group);
+  try { localStorage.setItem('settingsGroup', group); } catch (e) { /* the tab is not remembered */ }
+}
+for (const b of document.querySelectorAll('#settingsTabs button')) b.onclick = () => showSettingsGroup(b.dataset.group);
+try { const g = localStorage.getItem('settingsGroup'); if (g && $('group-' + g)) showSettingsGroup(g); } catch (e) { /* the first tab */ }
 
 // ---------------------------------------------------------------- admin: settings, built from the OpenAPI document
 let fields = {};          // name -> { input, original }
@@ -1024,14 +1124,13 @@ async function loadSpec() {
     S.spec = await r.json();
     buildSettingsForm();
   } catch (e) {
-    $('settingsForm').textContent = tr('Could not load the settings description from the device.');
+    for (const g of ['pump', 'sensors', 'network', 'general']) $('settingsForm-' + g).textContent = tr('Could not load the settings description from the device.');
   }
 }
 
 function buildSettingsForm() {
   const props = S.spec.components.schemas.Settings.properties;
-  const form = $('settingsForm');
-  form.textContent = '';
+  for (const g of ['pump', 'sensors', 'network', 'general']) $('settingsForm-' + g).textContent = '';
   fields = {};
   for (const name of Object.keys(props)) {
     const p = props[name];
@@ -1047,7 +1146,7 @@ function buildSettingsForm() {
     field.append(input, range);
     const why = document.createElement('div'); why.className = 'why hidden';
     row.append(label, help, field, why);
-    form.append(row);
+    $('settingsForm-' + (SETTING_GROUP[name] || 'general')).append(row);
     fields[name] = { input, original: null, help, range, spec: p, row, why };
   }
   fillSettingsForm(true);
@@ -1556,6 +1655,15 @@ function applyLanguage() {
   render();
 }
 $('langSelect').onchange = () => { LANG = $('langSelect').value === 'es' ? 'es' : 'en'; saveLanguage(LANG); applyLanguage(); };
+
+// The top bar (header, the red "Not connected" notice, the new-version notice) is fixed: it stays visible while the page scrolls.
+// The page leaves room for it, whatever its height is (the tabs wrap on a narrow screen, the notices come and go).
+(function keepRoomForTopBar() {
+  const bar = $('top');
+  const set = () => document.documentElement.style.setProperty('--top-h', bar.offsetHeight + 'px');
+  set();
+  if (window.ResizeObserver) new ResizeObserver(set).observe(bar); else window.addEventListener('resize', set);
+})();
 
 // ---------------------------------------------------------------- navigation
 function route() {

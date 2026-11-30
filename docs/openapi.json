@@ -684,9 +684,13 @@
             "type": "number",
             "description": "The height of the tank this level belongs to. Left out while not known."
           },
+          "distanceCm": {
+            "type": "number",
+            "description": "What the sensor measured: the distance from the sensor down to the water. A value above heightCm means heightCm does not fit the tank. Left out while the level is unknown."
+          },
           "maxCm": {
             "type": "number",
-            "description": "The highest level the distance sensor can show: heightCm minus the sensor's closest distance (3 cm for the A02YYUW) minus the setting distanceMarginCm. It is 100 % of the tank, so a client shows cm / maxCm. Left out while not known."
+            "description": "The highest level the sensor can show (heightCm minus its closest distance minus distanceMarginCm): 100 % of the tank. Left out while not known."
           }
         }
       },
@@ -855,8 +859,8 @@
         "description": "All settings. criticalLevelCm < minLevelCm < heightCm must hold.",
         "required": [
           "heightCm",
-          "criticalLevelCm",
           "minLevelCm",
+          "criticalLevelCm",
           "distanceMarginCm",
           "filteredDistanceOffsetCm",
           "radarDelayS",
@@ -866,7 +870,11 @@
           "pumpMinRestartS",
           "pumpMaxTimeOnM",
           "pumpCooldownTimeM",
-          "pumpAutomatic",
+          "pumpMode",
+          "pumpAtNight",
+          "levelStopPercent",
+          "levelLostStopS",
+          "levelConfirmS",
           "nightStartHour",
           "nightEndHour",
           "utcOffsetHours",
@@ -884,26 +892,26 @@
             "default": 140,
             "description": "Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance."
           },
-          "criticalLevelCm": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 450,
-            "default": 20,
-            "description": "Currently unused (night mode is off). Must stay below minLevelCm."
-          },
           "minLevelCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 450,
             "default": 50,
-            "description": "Currently unused. Must stay above criticalLevelCm."
+            "description": "Level at or below which the pump starts by day (level modes). Must stay above criticalLevelCm."
+          },
+          "criticalLevelCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 20,
+            "description": "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm."
           },
           "distanceMarginCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 15,
             "default": 2,
-            "description": "Distance to keep from the closest distance the sensor can read (3 cm for the A02YYUW), so it still reads before reaching its limit. The tank is 100 % full at heightCm minus that distance minus this margin."
+            "description": "Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin."
           },
           "filteredDistanceOffsetCm": {
             "type": "integer",
@@ -961,26 +969,54 @@
             "default": 60,
             "description": "Minutes the pump is locked out after a maximum-run stop."
           },
-          "pumpAutomatic": {
+          "pumpMode": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "default": 1,
+            "description": "0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors, the level taking over while they are unavailable."
+          },
+          "pumpAtNight": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1,
             "default": 1,
-            "description": "1 = the XKC level sensors start and stop the pump by themselves; 0 = the pump is started only by hand (the high sensor and the time limits still stop it). Without both sensors the pump is manual whatever this says."
+            "description": "1 = the pump may start by itself at night; 0 = it never does (by hand it still can)."
+          },
+          "levelStopPercent": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 95,
+            "description": "Level modes: stop at or above this percent of the full tank."
+          },
+          "levelLostStopS": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 3600,
+            "default": 60,
+            "description": "Level modes: seconds without a level before a running pump is stopped."
+          },
+          "levelConfirmS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600,
+            "default": 10,
+            "description": "Level modes: seconds the level must stay at or below the start level, or at or above the stop percent, before the pump starts or stops. 0 = at once."
           },
           "nightStartHour": {
             "type": "integer",
             "minimum": 0,
             "maximum": 23,
             "default": 22,
-            "description": "Currently unused (night mode is off). Local hour."
+            "description": "Local hour the night starts (see pumpAtNight)."
           },
           "nightEndHour": {
             "type": "integer",
             "minimum": 0,
             "maximum": 23,
             "default": 8,
-            "description": "Currently unused (night mode is off). Local hour."
+            "description": "Local hour the night ends (see pumpAtNight)."
           },
           "utcOffsetHours": {
             "type": "integer",
@@ -1039,26 +1075,26 @@
             "default": 140,
             "description": "Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance."
           },
-          "criticalLevelCm": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 450,
-            "default": 20,
-            "description": "Currently unused (night mode is off). Must stay below minLevelCm."
-          },
           "minLevelCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 450,
             "default": 50,
-            "description": "Currently unused. Must stay above criticalLevelCm."
+            "description": "Level at or below which the pump starts by day (level modes). Must stay above criticalLevelCm."
+          },
+          "criticalLevelCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 20,
+            "description": "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm."
           },
           "distanceMarginCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 15,
             "default": 2,
-            "description": "Distance to keep from the closest distance the sensor can read (3 cm for the A02YYUW), so it still reads before reaching its limit. The tank is 100 % full at heightCm minus that distance minus this margin."
+            "description": "Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin."
           },
           "filteredDistanceOffsetCm": {
             "type": "integer",
@@ -1116,26 +1152,54 @@
             "default": 60,
             "description": "Minutes the pump is locked out after a maximum-run stop."
           },
-          "pumpAutomatic": {
+          "pumpMode": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "default": 1,
+            "description": "0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors, the level taking over while they are unavailable."
+          },
+          "pumpAtNight": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1,
             "default": 1,
-            "description": "1 = the XKC level sensors start and stop the pump by themselves; 0 = the pump is started only by hand (the high sensor and the time limits still stop it). Without both sensors the pump is manual whatever this says."
+            "description": "1 = the pump may start by itself at night; 0 = it never does (by hand it still can)."
+          },
+          "levelStopPercent": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 95,
+            "description": "Level modes: stop at or above this percent of the full tank."
+          },
+          "levelLostStopS": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 3600,
+            "default": 60,
+            "description": "Level modes: seconds without a level before a running pump is stopped."
+          },
+          "levelConfirmS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600,
+            "default": 10,
+            "description": "Level modes: seconds the level must stay at or below the start level, or at or above the stop percent, before the pump starts or stops. 0 = at once."
           },
           "nightStartHour": {
             "type": "integer",
             "minimum": 0,
             "maximum": 23,
             "default": 22,
-            "description": "Currently unused (night mode is off). Local hour."
+            "description": "Local hour the night starts (see pumpAtNight)."
           },
           "nightEndHour": {
             "type": "integer",
             "minimum": 0,
             "maximum": 23,
             "default": 8,
-            "description": "Currently unused (night mode is off). Local hour."
+            "description": "Local hour the night ends (see pumpAtNight)."
           },
           "utcOffsetHours": {
             "type": "integer",
@@ -1273,7 +1337,7 @@
               },
               "pumpAutomatic": {
                 "type": "boolean",
-                "description": "The sensors really start and stop the pump (pumpSensors and the setting pumpAutomatic)."
+                "description": "The sensors really start and stop the pump (the setting pumpMode and the sensors it needs)."
               },
               "level": {
                 "type": "boolean",

@@ -285,10 +285,11 @@ namespace CE::Adapters::OpenApi
                                "Level in cm with 0.1 resolution: heightCm minus the measured distance. null while unknown.");
                 Property(levelProperties, "heightCm", "number",
                          "The height of the tank this level belongs to. Left out while not known.");
+                Property(levelProperties, "distanceCm", "number",
+                         "What the sensor measured: the distance from the sensor down to the water. A value above heightCm means "
+                         "heightCm does not fit the tank. Left out while the level is unknown.");
                 Property(levelProperties, "maxCm", "number",
-                         "The highest level the distance sensor can show: heightCm minus the sensor's closest distance (3 cm for the "
-                         "A02YYUW) minus the setting distanceMarginCm. It is 100 % of the tank, so a client shows cm / maxCm. Left out "
-                         "while not known.");
+                         "The highest level the sensor can show (heightCm minus its closest distance minus distanceMarginCm): 100 % of the tank. Left out while not known.");
             }
             {
                 const JsonObject xkc = schemas["Xkc"].to<JsonObject>();
@@ -413,7 +414,7 @@ namespace CE::Adapters::OpenApi
             const JsonObject ft = features["properties"].to<JsonObject>();
             Property(ft, "pump", "boolean", "A relay is wired: the pump can be started and stopped.");
             Property(ft, "pumpSensors", "boolean", "Both XKC level sensors are wired: the pump can run by itself.");
-            Property(ft, "pumpAutomatic", "boolean", "The sensors really start and stop the pump (pumpSensors and the setting pumpAutomatic).");
+            Property(ft, "pumpAutomatic", "boolean", "The sensors really start and stop the pump (the setting pumpMode and the sensors it needs).");
             Property(ft, "level", "boolean", "A water level exists: a distance sensor here, or on the sensor node.");
             Property(ft, "weather", "boolean", "A temperature and humidity reading exists, here or on the sensor node.");
             Property(ft, "xkc", "boolean", "At least one XKC level sensor state exists, here or on the sensor node.");

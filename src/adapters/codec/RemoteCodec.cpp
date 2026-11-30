@@ -52,6 +52,7 @@ namespace CE::Adapters::RemoteCodec
             out.levelCm = out.levelValid ? level["cm"].as<float>() : 0.0f;
             out.heightCm = level["heightCm"].is<float>() ? level["heightCm"].as<float>() : 0.0f;
             out.maxCm = level["maxCm"].is<float>() ? level["maxCm"].as<float>() : 0.0f;
+            out.distanceCm = level["distanceCm"].is<float>() ? level["distanceCm"].as<float>() : 0.0f;
         }
 
         if (root["weather"].is<JsonObjectConst>())
