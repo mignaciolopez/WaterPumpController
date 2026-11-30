@@ -442,7 +442,7 @@ A profile (`src/app/profiles/*.h`) lists every part of a board, and **every part
 
 `GET /api/v1/info` carries a `features` object, so the web page shows only what exists. With both XKC sensors wired, the setting `pumpAutomatic` (1 or 0, also a box in Admin) chooses whether they start and stop the pump or it runs only by hand; the high sensor and the time limits still stop it.
 
-Each PlatformIO environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`): `esp-wrover-kit` (the pump controller) and `sensor-node` (sensors only, no relay). Build one with `pio run -e sensor-node`.
+Each PlatformIO environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`): `esp-wrover-kit` (the pump controller) and `example-sensor-node` (an example: sensors only, no relay, not for production). Build one with `pio run -e example-sensor-node`.
 
 ### Adapting it
 

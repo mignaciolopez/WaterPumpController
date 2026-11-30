@@ -336,11 +336,16 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 
 ## Optional parts: profiles with feature flags (not committed yet)
 - Profile: `kNoPin`/`None` for relay, XKC low/high, distance sensor, weather sensor and LED; one `network` flag for WiFi + clock + web page + WebSocket + REST + OTA + watchdog; a `name`. `CheckProfile` (tested) refuses impossible profiles (pin clash, pump without network, sensor without pins) and warns about doubtful ones.
-- `Firmware` builds only what the profile has (`std::optional` devices and controller); tasks run only when needed (sensor task for distance/weather, network task with the network). Two PlatformIO environments: `esp-wrover-kit` and `sensor-node` (`PROFILE_*` flags, `ActiveProfile.h`).
+- `Firmware` builds only what the profile has (`std::optional` devices and controller); tasks run only when needed (sensor task for distance/weather, network task with the network). Two PlatformIO environments: `esp-wrover-kit` and `example-sensor-node` (`PROFILE_*` flags, `ActiveProfile.h`).
 - Core: `PumpController`/`Tank`/`CommandHandler` take optional sensors and pump; with no sensors the pump is manual only; with only the high sensor it still stops it. New setting `pumpAutomatic` (1/0) and error `NOT_AVAILABLE` (404). The controller leaves out the pump / level blocks and events for a device without them.
 - `/api/v1/info` has `features`; the web page shows only the cards, buttons and settings that exist, and has an Automatic box for the pump.
 - Also fixed: a stray NUL byte in `HttpServer.cpp` (a `'\0'` that had been written as a real NUL).
 - Not tested on the board. Still to do for a master/slave setup: remote sensor adapters, the safety rule for a lost link, settings sync.
+
+## Next board: ESP32-C3 SuperMini (HW-466AB), sensor node (plan, not started)
+- `example-sensor-node` is only an example/placeholder on the WROVER kit (renamed from `sensor-node`). The real board gets its own profile and environment once ported.
+- Porting work: (1) `A02YYUW_PWM.cpp`: `PinIsHigh` reads `GPIO.in` / `GPIO.in1.val`, classic-ESP32 registers; use `gpio_ll_get_level` or a per-chip branch. (2) `Firmware.cpp`: `kSensorCore = 1` and `xTaskCreatePinnedToCore`: the C3 has one core, use core 0 / no affinity. (3) `RgbLed.cpp`: the `ledc*` Arduino calls work on the C3 (6 channels), but the SuperMini has no RGB LED (one blue LED on GPIO 8, active low), so the profile may have no LED. (4) PlatformIO: board `esp32-c3-devkitm-1` (or `lolin_c3_mini`), USB CDC flags for the serial console. (5) Wire levels: the C3 pins are 3.3 V only.
+- Pins to avoid on the SuperMini: GPIO 2, 8, 9 (strapping; 9 is the BOOT button, 8 the LED), 18, 19 (USB).
 
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be

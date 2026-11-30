@@ -5,11 +5,12 @@
 
 namespace CE::App
 {
-    // A board that only reads sensors and serves their data (no pump, no relay): the two XKC sensors, the A02YYUW
-    // distance sensor and the DHT. The pins are the ones of the WROVER kit, so the same wiring works; change them for
-    // the real board. The web page and the REST API show the sensors; there is no pump to control.
-    inline constexpr Profile kSensorNode{
-        /* name           */ "sensor-node",
+    // EXAMPLE / PLACEHOLDER, not for production: it shows a board that only reads sensors and serves their data (no
+    // relay, no pump): the two XKC sensors, the A02YYUW distance sensor and the DHT. It uses the pins and the board of the
+    // WROVER kit so that it builds and can be tried on it. A real sensor-only board gets its own profile and environment
+    // (for the ESP32-C3 SuperMini, see progress.md). The web page and the REST API show the sensors; there is no pump.
+    inline constexpr Profile kExampleSensorNode{
+        /* name           */ "example-sensor-node",
 
         /* pumpRelayPin   */ kNoPin,
         /* xkcLowPin      */ 26,
