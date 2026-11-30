@@ -874,7 +874,7 @@ function renderStatus() {
     $('levelDistance').textContent = '';
   }
   // A distance larger than heightCm cannot be right: the tank is configured shallower than what the sensor sees.
-  const tooFar = !waiting && height && S.level && S.level.distanceCm && S.level.distanceCm > height;
+  const tooFar = !waiting && height && S.level && S.level.distanceCm && Math.round(S.level.distanceCm) > Math.round(height);   // whole centimetres only: 20.1 against 20 is no misconfiguration
   if (tooFar) show($('levelWarn'), tr('The sensor reads {0} cm, more than the tank height set ({1} cm): check heightCm.', num(S.level.distanceCm), num(height)), 'bad');
   else $('levelWarn').className = 'msg bad hidden';
   $('levelNote').textContent = !waiting ? '' : cm !== null ? tr('Reading… showing the last known level') : tr('Waiting for the first reading…');
