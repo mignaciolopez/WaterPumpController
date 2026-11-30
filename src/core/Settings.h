@@ -65,6 +65,7 @@ namespace CE::Core
 
         // Logging
         int32_t logRoutineRequests       = 0;    // 1 = log the web page's routine GETs (info, state, settings, wifi)
+        int32_t logLibraryLines          = 1;    // 1 = the serial monitor and the web log carry the libraries' and the ESP-IDF's lines too
     };
 
     struct SettingField

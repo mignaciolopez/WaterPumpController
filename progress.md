@@ -396,6 +396,20 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 - Settings has sub tabs Pump | Sensors | Network | General (`SETTING_GROUP` in the page; the last tab is remembered in the browser); one Save button for all.
 - `levelConfirmS` (default 10 s, 0 = at once): in the level modes a start (level <= start level) or a stop (level >= stop percent) must hold without a break for that long; a missing reading breaks it. The lost-level stop (`levelLostStopS`) and the red faults are unchanged.
 
+## One log: the web page shows what the serial monitor shows (not committed yet)
+- `adapters/platform/LogCapture`: `-Wl,--wrap=log_printf` sends every Arduino `log_printf` (the firmware's lines through EspLog and the libraries') through `__wrap_log_printf`, and `esp_log_set_vprintf` catches the ESP-IDF's own lines; both copy the line into `LogBuffer` and still print it. `core/LogLineParser` reads the two serial formats (`[ 60448][I][EspLog.cpp:14] Log(): [REST] ...` and `I (12345) wifi: ...`) into level, tag, message and `system`. EspLog no longer writes into the buffer itself (one path, no duplicates).
+- `/api/v1/log` lines have `system: true` for library/ESP-IDF lines; the Log tab has the checkbox "Show library lines" (on), next to debug lines and REST calls (off). Not captured: the boot ROM's text before the firmware runs, a panic report, `isr_log_*`.
+- `logLibraryLines` (default 1) is a device setting, like `logRoutineRequests`: the Log tab's "Show library lines" writes it, and with 0 `LogCapture` drops library and ESP-IDF lines before they reach the serial port or the buffer (the firmware's own lines are never dropped).
+- `-Wl,--allow-multiple-definition` is needed because the SDK's diagnostics library also defines `__wrap_log_printf` (unused here). Not tried on the boards.
+
+## A failed update shows in red (not committed yet)
+- Found from a crash log: the build with the log capture aborted at boot in `OpenApi::BuildDocument()` (`std::bad_alloc`): the document passed 32 KB and the string, grown character by character, needed a 64 KB block. The document is now built into one string of exactly its size (`measureJson`), `RestApi::Begin` survives a failure (the openapi route answers 503), and a test checks the capacity.
+- The device kept "the last update succeeded" from an earlier update, which hid a rollback made by the bootloader after a crash: starting an update now clears it (control task, with the pump lockout), so a crash shows as a rollback ("it crashed or restarted before it passed its tests").
+- The Firmware tab shows a red message at the top and a red dot on the tab while the last update was rolled back (also after a reload).
+
+## No polling of the sensor node while a firmware arrives (not committed yet)
+- `RemoteClient` skips its requests while `OtaApi::Busy()`, and `RemoteSensors::SetPaused` freezes the age of the data, so the update (about 25 s, longer than `remoteTimeoutS`) neither slows down because of the polling nor shows the node as lost afterwards. A USB cable that browns out during the upload was the cause of the failed updates seen before (not the firmware).
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

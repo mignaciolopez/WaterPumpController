@@ -1,5 +1,7 @@
 #include "adapters/net/RestApi.h"
 
+#include <new>
+
 #include <strings.h>
 
 #include <algorithm>
@@ -25,7 +27,14 @@ namespace CE::Adapters
 
     bool RestApi::Begin()
     {
-        _openApi = OpenApi::BuildDocument();
+        try
+        {
+            _openApi = OpenApi::BuildDocument();
+        }
+        catch (const std::bad_alloc&)
+        {
+            _openApi.clear();   // not enough memory for the description: the device still works, the page falls back to nothing
+        }
 
         const httpd_uri_t routes[] = {
             {"/api/v1/state",    HTTP_GET,  &RestApi::OnState,       this},
@@ -92,6 +101,7 @@ namespace CE::Adapters
     {
         RestApi* self = Self(req);
         self->_http.LogRequest(req, nullptr);
+        if (self->_openApi.empty()) return self->_http.Respond(req, 503, RestCodec::EncodeError(Core::ErrorCode::Internal));   // it could not be built
         // A public description with no device data: any web page may read it (Swagger UI hosted elsewhere, for example).
         return self->_http.Respond(req, 200, self->_openApi, true);
     }

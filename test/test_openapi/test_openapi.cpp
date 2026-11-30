@@ -240,7 +240,10 @@ TEST(OpenApiDocumentTest, StaysSmallEnoughToServeFromTheDevice)
 {
     const std::string json = OpenApi::BuildDocument();
 
-    EXPECT_LT(json.size(), 36u * 1024u) << json.size() << " bytes";
+    EXPECT_LT(json.size(), 40u * 1024u) << json.size() << " bytes";
+    // Built in one allocation of its own size: a string grown character by character doubles (32 KB, then 64 KB), which
+    // failed at start-up on the device once this document passed 32 KB.
+    EXPECT_LE(json.capacity(), json.size() + 64u) << "capacity " << json.capacity() << " for " << json.size() << " bytes";
 }
 
 TEST(OpenApiDocumentTest, TheCommittedCopyInDocsIsUpToDate)

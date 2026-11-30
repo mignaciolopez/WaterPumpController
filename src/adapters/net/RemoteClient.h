@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <mutex>
 #include <string>
 
@@ -23,6 +24,9 @@ namespace CE::Adapters
         /// Why the last attempt failed ("" when it did not, or while no address is set).
         std::string LastError() const;
 
+        /// While this says true (a firmware is being installed) nothing is fetched, and the time does not count against the node.
+        void SetBusyCheck(std::function<bool()> busy) { _busy = std::move(busy); }
+
         /// Starts the task.
         [[nodiscard]] bool Begin();
 
@@ -39,5 +43,6 @@ namespace CE::Adapters
         mutable std::mutex _mutex;
         std::string _address;
         std::string _error;
+        std::function<bool()> _busy;
     };
 }

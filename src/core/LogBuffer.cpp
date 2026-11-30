@@ -2,13 +2,14 @@
 
 namespace CE::Core
 {
-    void LogBuffer::Add(const uint32_t ms, const LogLevel level, const char* tag, const char* message)
+    void LogBuffer::Add(const uint32_t ms, const LogLevel level, const char* tag, const char* message, const bool system)
     {
         LogLine line;
         line.ms = ms;
         line.level = level;
         line.tag = tag ? tag : "";
         line.message = message ? message : "";
+        line.system = system;
         if (line.message.size() > kMaxMessage) line.message.resize(kMaxMessage);
 
         std::lock_guard<std::mutex> lock(_mutex);

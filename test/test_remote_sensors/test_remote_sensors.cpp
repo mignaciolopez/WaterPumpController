@@ -45,6 +45,55 @@ namespace
         EXPECT_EQ(remote.AgeMs(), 10000u);
     }
 
+    TEST_F(RemoteSensorsTest, WhilePausedTheDataStaysFreshAndThePauseIsNotCountedAgainstTheNode)
+    {
+        remote.SetTimeoutMs(10000);
+        remote.Store(RemoteSnapshot{});
+        now += 4000;
+
+        remote.SetPaused(true);                        // a firmware is being installed
+        now += 60000;                                  // far longer than the timeout
+        EXPECT_TRUE(remote.Fresh());
+        EXPECT_FALSE(remote.LinkLost());
+        EXPECT_EQ(remote.AgeMs(), 4000u);              // frozen
+
+        remote.SetPaused(false);
+        EXPECT_TRUE(remote.Fresh());                   // the 60 s were not the node's fault
+        now += 5999;
+        EXPECT_TRUE(remote.Fresh());
+        now += 1;
+        EXPECT_FALSE(remote.Fresh());                  // 10 s of real silence: lost, as always
+    }
+
+    TEST_F(RemoteSensorsTest, PausingTwiceOrResumingWithoutAPauseChangesNothing)
+    {
+        remote.SetTimeoutMs(10000);
+        remote.Store(RemoteSnapshot{});
+
+        remote.SetPaused(false);
+        remote.SetPaused(true);
+        now += 5000;
+        remote.SetPaused(true);                        // already paused: the pause does not start again
+        now += 5000;
+        remote.SetPaused(false);
+
+        EXPECT_EQ(remote.AgeMs(), 0u);
+    }
+
+    TEST_F(RemoteSensorsTest, ANodeThatNeverAnsweredIsNotLostWhileAnUpdateRuns)
+    {
+        remote.SetTimeoutMs(10000);
+        remote.SetPaused(true);
+        now += 30000;
+        EXPECT_FALSE(remote.LinkLost());
+
+        remote.SetPaused(false);
+        now += 9999;
+        EXPECT_FALSE(remote.LinkLost());
+        now += 1;
+        EXPECT_TRUE(remote.LinkLost());
+    }
+
     TEST_F(RemoteSensorsTest, ANewAnswerMakesItFreshAgain)
     {
         remote.SetTimeoutMs(5000);

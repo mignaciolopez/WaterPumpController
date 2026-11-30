@@ -97,6 +97,16 @@ namespace CE::Adapters
 
         for (;;)
         {
+            // An update is arriving: the device has no spare time or memory for it, and a request in the middle of the upload
+            // only slows it down. The data stays as it was, and this stretch is not counted against the node.
+            const bool updating = _busy && _busy();
+            _sensors.SetPaused(updating);
+            if (updating)
+            {
+                vTaskDelay(pdMS_TO_TICKS(kIdleMs));
+                continue;
+            }
+
             const std::string address = Address();
             if (address != current)
             {

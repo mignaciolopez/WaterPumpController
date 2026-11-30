@@ -202,6 +202,7 @@ namespace CE::Adapters::RestCodec
             }
             item["tag"] = line.tag;
             item["message"] = line.message;
+            if (line.system) item["system"] = true;   // from a library or the ESP-IDF; left out for this firmware's own lines
         }
         return Serialize(doc);
     }

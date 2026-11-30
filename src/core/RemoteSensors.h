@@ -45,6 +45,24 @@ namespace CE::Core
 
         explicit RemoteSensors(NowMs now) : _now(std::move(now)) { _startMs = _now(); }
 
+        /// While paused (the device is installing a firmware and does not ask the node), time does not pass for the data: it
+        /// stays as fresh as it was, and the pause is not counted against the node afterwards.
+        void SetPaused(const bool paused)
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            if (paused == _paused) return;
+            if (paused)
+            {
+                _pausedAtMs = _now();
+                _paused = true;
+                return;
+            }
+            const uint32_t held = static_cast<uint32_t>(_now() - _pausedAtMs);
+            _receivedMs += held;
+            _startMs += held;
+            _paused = false;
+        }
+
         /// How long an answer stays usable.
         void SetTimeoutMs(const uint32_t timeoutMs)
         {
@@ -84,7 +102,7 @@ namespace CE::Core
         bool LinkLost() const
         {
             std::lock_guard<std::mutex> lock(_mutex);
-            return static_cast<uint32_t>(_now() - (_everReceived ? _receivedMs : _startMs)) >= _timeoutMs;
+            return static_cast<uint32_t>(Now() - (_everReceived ? _receivedMs : _startMs)) >= _timeoutMs;
         }
 
         RemoteSnapshot Get() const
@@ -103,17 +121,19 @@ namespace CE::Core
         bool Fresh() const
         {
             std::lock_guard<std::mutex> lock(_mutex);
-            return _everReceived && static_cast<uint32_t>(_now() - _receivedMs) < _timeoutMs;
+            return _everReceived && static_cast<uint32_t>(Now() - _receivedMs) < _timeoutMs;
         }
 
         /// Milliseconds since the last answer (0 when there never was one).
         uint32_t AgeMs() const
         {
             std::lock_guard<std::mutex> lock(_mutex);
-            return _everReceived ? static_cast<uint32_t>(_now() - _receivedMs) : 0;
+            return _everReceived ? static_cast<uint32_t>(Now() - _receivedMs) : 0;
         }
 
     private:
+        uint32_t Now() const { return _paused ? _pausedAtMs : _now(); }   // the lock is held by the caller
+
         NowMs _now;
         mutable std::mutex _mutex;
         RemoteSnapshot _snapshot;
@@ -121,5 +141,7 @@ namespace CE::Core
         uint32_t _receivedMs = 0;
         uint32_t _startMs = 0;      // when the wait for the first answer began
         bool _everReceived = false;
+        bool _paused = false;
+        uint32_t _pausedAtMs = 0;
     };
 }

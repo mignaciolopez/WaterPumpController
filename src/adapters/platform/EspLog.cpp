@@ -6,8 +6,6 @@ namespace CE::Adapters
 {
     void EspLog::Log(const Core::LogLevel level, const char* tag, const char* message)
     {
-        if (_buffer) _buffer->Add(millis(), level, tag, message);
-
         switch (level)
         {
             case Core::LogLevel::Debug: ESP_LOGD(tag, "%s", message); break;

@@ -27,6 +27,7 @@
 #include "adapters/net/SnapshotCache.h"
 #include "adapters/net/WebSocketServer.h"
 #include "adapters/platform/EspLog.h"
+#include "adapters/platform/LogCapture.h"
 #include "adapters/platform/EspRestarter.h"
 #include "adapters/platform/SntpClock.h"
 #include "adapters/platform/WifiNetwork.h"

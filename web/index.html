@@ -24,6 +24,7 @@
   nav { display: flex; gap: 4px; }
   nav a { padding: 6px 14px; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 600; }
   nav a.active { background: var(--accent); color: #fff; }
+  nav a.alert::after { content: " ●"; color: var(--bad); }              /* a red dot: the last update failed */
   #conn { margin-left: auto; font-size: .85rem; color: var(--muted); }
   #conn::before { content: ""; display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-right: .4em; background: var(--bad); }
   #conn.live::before { background: var(--ok); } #conn.polling::before { background: var(--warn); }
@@ -60,6 +61,7 @@
   .setting .field { grid-row: 1 / span 2; grid-column: 2; text-align: right; } .setting .range { display: block; font-size: .75rem; color: var(--muted); }
   #logBox { height: max(340px, calc(100vh - 300px)); overflow: auto; background: #0e1318; color: #d7dde3; border-radius: 6px; padding: 8px 10px; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
   #logBox.no-rest .rest { display: none; }
+  #logBox.no-sys .sys { display: none; }
   #logBox .warn { color: #e0a84a; } #logBox .error { color: #ff7b6e; } #logBox .debug { color: #8a96a3; } #logBox .t { color: #6f7c89; }
   progress { width: 100%; height: 14px; margin-top: 10px; }
   .steps { margin: 10px 0 0; padding-left: 1.2em; } .steps li { color: var(--muted); } .steps li.done { color: var(--ok); } .steps li.now { color: var(--text); font-weight: 700; } .steps li.bad { color: var(--bad); font-weight: 700; }
@@ -126,7 +128,7 @@
     <a href="#settings" data-view="settings">Settings</a>
     <a href="#manual" data-view="manual">Manual</a>
     <a href="#log" data-view="log">Log</a>
-    <a href="#firmware" data-view="firmware">Firmware</a>
+    <a href="#firmware" data-view="firmware" id="navFirmware">Firmware</a>
   </nav>
   <span id="conn">offline</span>
 </header>
@@ -374,7 +376,7 @@
 
   <div class="card">
     <h2>Log page</h2>
-    <p>The device's latest messages, updated every 2 seconds, for finding out what happened. <i>Follow new lines</i> keeps the view at the bottom; <i>Show debug lines</i> adds the very detailed ones; <i>Show REST calls</i> (off by default) adds a line for every routine request this page makes to the device (it switches the device's <i>logRoutineRequests</i> setting, so the device writes those lines only while it is checked); <i>Clear view</i> only empties this screen.</p>
+    <p>The device's latest messages, updated every 2 seconds, for finding out what happened. It shows the same lines as the serial monitor: the firmware's own and those of the libraries and the ESP-IDF (WiFi, HTTP client...), except the start-up text the boot ROM prints before the firmware runs and a crash report. <i>Follow new lines</i> keeps the view at the bottom; <i>Show debug lines</i> adds the very detailed ones; <i>Show library lines</i> (on by default) shows or hides the lines of the libraries and the ESP-IDF, the noisiest ones; like <i>Show REST calls</i> it is a setting of the device (<i>logLibraryLines</i>): with it off the device does not write those lines, to the serial monitor either; <i>Show REST calls</i> (off by default) adds a line for every routine request this page makes to the device (it switches the device's <i>logRoutineRequests</i> setting, so the device writes those lines only while it is checked); <i>Clear view</i> only empties this screen.</p>
   </div>
 
   <div class="card">
@@ -449,7 +451,7 @@
 
   <div class="card">
     <h2>Página de registro</h2>
-    <p>Los últimos mensajes del dispositivo, actualizados cada 2 segundos, para saber qué ocurrió. <i>Seguir las líneas nuevas</i> mantiene la vista al final; <i>Mostrar líneas de depuración</i> agrega las muy detalladas; <i>Mostrar llamadas REST</i> (desactivado por defecto) agrega una línea por cada solicitud de rutina que hace esta página al dispositivo (cambia el ajuste <i>logRoutineRequests</i> del dispositivo, así que este escribe esas líneas solo mientras está marcada); <i>Limpiar la vista</i> solo vacía esta pantalla.</p>
+    <p>Los últimos mensajes del dispositivo, actualizados cada 2 segundos, para saber qué ocurrió. Muestra las mismas líneas que el monitor serie: las del firmware y las de las bibliotecas y del ESP-IDF (WiFi, cliente HTTP...), salvo el texto de arranque que imprime la ROM antes de que corra el firmware y el informe de un fallo. <i>Seguir las líneas nuevas</i> mantiene la vista al final; <i>Mostrar líneas de depuración</i> agrega las muy detalladas; <i>Mostrar líneas de las bibliotecas</i> (activado por defecto) muestra u oculta las líneas de las bibliotecas y del ESP-IDF, las más ruidosas; como <i>Mostrar llamadas REST</i> es un ajuste del dispositivo (<i>logLibraryLines</i>): desmarcada, el dispositivo no escribe esas líneas, tampoco en el monitor serie; <i>Mostrar llamadas REST</i> (desactivado por defecto) agrega una línea por cada solicitud de rutina que hace esta página al dispositivo (cambia el ajuste <i>logRoutineRequests</i> del dispositivo, así que este escribe esas líneas solo mientras está marcada); <i>Limpiar la vista</i> solo vacía esta pantalla.</p>
   </div>
 
   <div class="card">
@@ -473,6 +475,7 @@
         <label><input type="checkbox" id="logFollow" checked> Follow new lines</label>
         <label><input type="checkbox" id="logDebug"> Show debug lines</label>
         <label><input type="checkbox" id="logRest"> Show REST calls</label>
+        <label><input type="checkbox" id="logSys" checked> Show library lines</label>
         <span class="muted" id="logRestNote"></span>
         <button id="logClear" class="secondary">Clear view</button>
       </div>
@@ -482,6 +485,7 @@
   <section id="view-firmware" class="hidden">
     <div class="card">
       <h2>Firmware</h2>
+      <div class="msg bad hidden" id="fwFailed" role="alert"></div>
       <div class="row"><span>Installed</span><span><span id="fwVersion">–</span> <span class="tag" id="fwState"></span></span></div>
       <div class="row"><span>Running from</span><span id="fwSlot">–</span></div>
       <p class="muted">Choose the firmware.bin the build produced. The pump is switched off and stays off for 5 minutes. The device then restarts into the new firmware and tests it for about 2 minutes (WiFi, clock, no crashes); if it fails, the device goes back to the version it had before. While the file is arriving the device does not answer other requests, so this page may pause.</p>
@@ -527,6 +531,8 @@ const ERRORS = {
 // ---------------------------------------------------------------- language
 // English text -> Spanish. {0}, {1}... are filled in by tr(). Anything missing shows in English.
 const ES = {
+  'The last update failed and was rolled back: {0}. The device runs {1}, the version it had before.': 'La última actualización falló y se revirtió: {0}. El dispositivo ejecuta {1}, la versión que tenía antes.',
+  'Show library lines': 'Mostrar líneas de las bibliotecas',
   'Pump': 'Bomba', 'Sensors': 'Sensores', 'Network': 'Red', 'General': 'General', 'Pump settings': 'Ajustes de la bomba',
   'Sensor settings': 'Ajustes de los sensores', 'Network settings': 'Ajustes de red', 'General settings': 'Ajustes generales',
   'The settings of all four groups are loaded from the device\'s own API description and saved together. Values are checked against the ranges the firmware enforces.': 'Los ajustes de los cuatro grupos se cargan de la descripción de la API del propio dispositivo y se guardan juntos. Los valores se comprueban contra los rangos que exige el firmware.',
@@ -701,6 +707,7 @@ const ES_SETTINGS = {
   levelStopPercent: 'Modos de nivel: se detiene al llegar a este porcentaje del tanque lleno.',
   levelLostStopS: 'Modos de nivel: segundos sin nivel antes de detener una bomba en marcha.',
   levelConfirmS: 'Modos de nivel: segundos que el nivel debe mantenerse en o bajo el nivel de arranque, o en o sobre el porcentaje de parada, antes de que la bomba arranque o se detenga. 0 = de inmediato.',
+  logLibraryLines: '1 = el monitor serie y el registro web también llevan las líneas de las bibliotecas y del ESP-IDF (WiFi, cliente HTTP...); 0 = se omiten en ambos. Las líneas propias del firmware siempre aparecen.',
   logRoutineRequests: '1 = escribe una línea de registro por las lecturas de rutina de la página web (GET info, state, settings, wifi y log, repetidas cada pocos segundos), por eso viene desactivado.'
 };
 
@@ -1327,6 +1334,13 @@ function renderFirmware() {
   const tag = $('fwState');
   tag.textContent = tr(i.firmware.state === 'testing' ? 'being tested' : i.firmware.state);
   tag.className = 'tag ' + i.firmware.state;
+
+  // The last update failed its tests (or crashed) and the device went back to the previous firmware: said in red until the next
+  // update, also after the page is reloaded, with a red dot on the tab.
+  const failed = i.update && i.update.last === 'rolledBack';
+  $('navFirmware').classList.toggle('alert', !!failed);
+  if (failed) show($('fwFailed'), tr('The last update failed and was rolled back: {0}. The device runs {1}, the version it had before.', i.update.reason || tr('unknown reason'), i.firmware.version), 'bad');
+  else $('fwFailed').className = 'msg bad hidden';
 }
 
 // What the chosen file is, read from the file itself before anything is sent: the build puts a marker with its version, build
@@ -1520,9 +1534,9 @@ async function pollLog() {
       for (const line of data.lines) {
         if (line.level === 'debug' && !showDebug) continue;
         const row = document.createElement('div');
-        row.className = line.level + (line.tag === 'REST' ? ' rest' : '');   // REST lines can be hidden (the page itself makes many calls)
+        row.className = line.level + (line.tag === 'REST' ? ' rest' : '') + (line.system ? ' sys' : '');   // library lines can be hidden too   // REST lines can be hidden (the page itself makes many calls)
         const t = document.createElement('span'); t.className = 't'; t.textContent = logTime(line.ms) + ' ';
-        row.append(t, document.createTextNode('[' + line.tag + '] ' + line.message));
+        row.append(t, document.createTextNode((line.tag ? '[' + line.tag + '] ' : '') + line.message));
         box.append(row);
       }
       while (box.childElementCount > MAX_LOG_ROWS) box.firstChild.remove();
@@ -1540,7 +1554,31 @@ function syncLogRest() {                                   // the checkbox follo
   const on = S.settings.logRoutineRequests === 1;
   $('logRest').checked = on;
   $('logBox').classList.toggle('no-rest', !on);
+  if (!logSysBusy) {
+    const sys = S.settings.logLibraryLines !== 0;
+    $('logSys').checked = sys;
+    $('logBox').classList.toggle('no-sys', !sys);
+  }
 }
+
+let logSysBusy = false;
+$('logSys').onchange = async () => {                           // the lines of the libraries and the ESP-IDF: WiFi, HTTP client... (what the serial monitor also shows)
+  const on = $('logSys').checked;
+  logSysBusy = true;
+  $('logBox').classList.toggle('no-sys', !on);
+  if ($('logFollow').checked) $('logBox').scrollTop = $('logBox').scrollHeight;
+  $('logRestNote').textContent = '';
+  try {
+    const r = await api('PUT', '/settings', { logLibraryLines: on ? 1 : 0 });   // the device stops writing them too (serial monitor included)
+    if (r.status !== 200) throw new Error('refused');
+    if (S.settings) S.settings.logLibraryLines = on ? 1 : 0;
+  } catch (e) {
+    $('logSys').checked = !on;
+    $('logBox').classList.toggle('no-sys', on);
+    $('logRestNote').textContent = tr('Could not change it on the device.');
+  }
+  logSysBusy = false;
+};
 
 $('logRest').onchange = async () => {
   const on = $('logRest').checked;

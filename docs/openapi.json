@@ -882,7 +882,8 @@
           "remoteTimeoutS",
           "watchdogDelayS",
           "maxReconnects",
-          "logRoutineRequests"
+          "logRoutineRequests",
+          "logLibraryLines"
         ],
         "properties": {
           "heightCm": {
@@ -1059,6 +1060,13 @@
             "maximum": 1,
             "default": 0,
             "description": "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."
+          },
+          "logLibraryLines": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1,
+            "description": "1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear."
           }
         }
       },
@@ -1242,6 +1250,13 @@
             "maximum": 1,
             "default": 0,
             "description": "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."
+          },
+          "logLibraryLines": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1,
+            "description": "1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear."
           }
         }
       },
@@ -1483,6 +1498,10 @@
                 "message": {
                   "type": "string",
                   "description": "The text, cut to 200 characters."
+                },
+                "system": {
+                  "type": "boolean",
+                  "description": "true for a line written by a library or the ESP-IDF (WiFi, HTTP client...), the same lines the serial monitor shows. Left out for the firmware's own lines."
                 }
               }
             }

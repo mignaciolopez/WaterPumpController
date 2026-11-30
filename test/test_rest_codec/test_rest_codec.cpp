@@ -373,4 +373,16 @@ namespace
     }
 }
 
+TEST(RestCodecLogTest, LibraryLinesAreMarkedAndTheFirmwaresOwnAreNot)
+{
+    std::vector<LogLine> lines(2);
+    lines[0].seq = 1; lines[0].tag = "REST"; lines[0].message = "ours";
+    lines[1].seq = 2; lines[1].tag = "wifi"; lines[1].message = "theirs"; lines[1].system = true;
+
+    const auto doc = Parse(EncodeLog(lines, 2));
+
+    EXPECT_FALSE(doc["lines"][0].containsKey("system"));
+    EXPECT_TRUE(doc["lines"][1]["system"].as<bool>());
+}
+
 #include "../support/Main.h"

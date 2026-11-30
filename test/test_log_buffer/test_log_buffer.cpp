@@ -4,6 +4,18 @@
 
 using namespace CE::Core;
 
+TEST(LogBufferTest, RemembersWhichLinesComeFromALibrary)
+{
+    LogBuffer log;
+    log.Add(1, LogLevel::Info, "A", "ours");
+    log.Add(2, LogLevel::Info, "wifi", "theirs", true);
+
+    const auto lines = log.Since(0, 10);
+    ASSERT_EQ(lines.size(), 2u);
+    EXPECT_FALSE(lines[0].system);
+    EXPECT_TRUE(lines[1].system);
+}
+
 TEST(LogBufferTest, KeepsLinesInOrderWithGrowingNumbers)
 {
     LogBuffer log;

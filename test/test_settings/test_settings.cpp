@@ -73,6 +73,8 @@ TEST(SettingsTest, ThePumpModeDefaultsToTheXkcSensorsAndTheNewSettingsHaveSensib
     EXPECT_EQ(s.levelStopPercent, 95);
     EXPECT_EQ(s.levelLostStopS, 60);
     EXPECT_EQ(s.levelConfirmS, 10);
+    EXPECT_EQ(s.logLibraryLines, 1);
+    EXPECT_EQ(SetSetting(s, "logLibraryLines", 2), SettingResult::OutOfRange);
 
     EXPECT_EQ(SetSetting(s, "pumpMode", 3), SettingResult::Ok);
     EXPECT_EQ(SetSetting(s, "pumpMode", 4), SettingResult::OutOfRange);

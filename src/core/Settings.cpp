@@ -34,6 +34,7 @@ namespace CE::Core
             {"watchdogDelayS",           &Settings::watchdogDelayS,             10,  3600, "Seconds between network checks (a ping to the router)."},
             {"maxReconnects",            &Settings::maxReconnects,              1,   100,  "Failed reconnect rounds in a row before the board restarts."},
             {"logRoutineRequests",       &Settings::logRoutineRequests,         0,   1,    "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."},
+            {"logLibraryLines",          &Settings::logLibraryLines,            0,   1,    "1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear."},
         };
 
         constexpr size_t kFieldCount = sizeof(kSettingFields) / sizeof(kSettingFields[0]);

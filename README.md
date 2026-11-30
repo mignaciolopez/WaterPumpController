@@ -328,7 +328,7 @@ Open `http://<device-ip>/` in any browser (no login: keep the device on a truste
 - **Settings**, in four sub tabs: **Pump** (the buttons, the mode, the night box and the pump settings), **Sensors** (the sensor node and the sensors' settings), **Network** (WiFi and the watchdog) and **General** (time zone, log, language). The form is built from `/api/v1/openapi.json`; one button saves all of it.
 - **Firmware**: choose a firmware file and install it, and restart the device.
 - **Manual**: the LED colour reference and how to use the page, in English and Spanish.
-- **Log**: the device's latest messages (`GET /api/v1/log`), updated every 2 seconds.
+- **Log**: the device's latest messages (`GET /api/v1/log`), updated every 2 seconds. It carries the same lines as the serial monitor: the firmware's own and those of the Arduino libraries and the ESP-IDF (marked `"system": true`); not the boot ROM's text or a crash report. Debug lines, REST calls and library lines can each be hidden; the last two are device settings (`logRoutineRequests`, `logLibraryLines`), so with them off the device does not write those lines at all, to the serial monitor either.
 
 ### When the device is not reachable
 

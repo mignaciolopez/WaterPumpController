@@ -17,6 +17,7 @@ namespace CE::Core
         LogLevel level = LogLevel::Info;
         std::string tag;
         std::string message;
+        bool system = false;     // written by a library or the ESP-IDF, not by this firmware
     };
 
     /// The most recent log lines, kept in memory so the web page can show them. Safe to use from any task.
@@ -26,7 +27,7 @@ namespace CE::Core
         static constexpr size_t kMaxLines = 150;
         static constexpr size_t kMaxMessage = 200;
 
-        void Add(uint32_t ms, LogLevel level, const char* tag, const char* message);
+        void Add(uint32_t ms, LogLevel level, const char* tag, const char* message, bool system = false);
 
         /// Lines newer than `after` (0 = everything kept), oldest first, at most `max`.
         std::vector<LogLine> Since(uint32_t after, size_t max) const;

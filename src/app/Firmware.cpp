@@ -107,6 +107,7 @@ namespace CE::App
             _remoteLow.emplace(*_remoteSensors, Core::RemoteFloatSwitch::Which::Low, "XKC_Y23 Low (sensor node)");
             _remoteHigh.emplace(*_remoteSensors, Core::RemoteFloatSwitch::Which::High, "XKC_Y23 High (sensor node)");
             _remoteClient.emplace(*_remoteSensors, _log);
+            _remoteClient->SetBusyCheck([this] { return _ota.Busy(); });   // no polling of the node while a firmware arrives
             _controller->SetRemoteSensors(&*_remoteSensors, &*_remoteLow, &*_remoteHigh);
         }
     }
@@ -114,7 +115,7 @@ namespace CE::App
     bool Firmware::Begin()
     {
         Serial.begin(115200);
-        _log.SetBuffer(&_logBuffer);   // from the start, so the web page's log has the setup lines too
+        Adapters::LogCapture::Install(&_logBuffer);   // from the start: the web page's log gets every line the serial monitor shows
 
         // An impossible profile (two devices on one pin, a pump without a network...) is refused before anything is touched.
         const ProfileReport report = CheckProfile(_profile);
@@ -264,6 +265,7 @@ namespace CE::App
 
         _clock.SetUtcOffsetHours(settings.utcOffsetHours);
         _http.SetLogRoutineRequests(settings.logRoutineRequests != 0);
+        Adapters::LogCapture::SetShowLibraryLines(settings.logLibraryLines != 0);
         _sensorDelayMs = static_cast<uint32_t>(settings.radarDelayS) * 1000;
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;
@@ -623,6 +625,12 @@ namespace CE::App
             if (_lockoutRequested.exchange(false))
             {
                 _controller->LockoutPump(kUpdateLockoutS);
+
+                // A new update begins: what the last one said no longer applies. Without this, "the last update succeeded" from an
+                // earlier update hid a rollback the bootloader made when this one crashed before it could report anything.
+                _store.SetI64(kKeyUpdateResult, 0);
+                _store.SetI64(kKeyUpdateFailure, 0);
+                _store.Commit();
                 _lockoutDone = true;
             }
 

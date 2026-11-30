@@ -544,6 +544,7 @@ namespace CE::Adapters::OpenApi
             for (const char* name : {"debug", "info", "warn", "error"}) levels.add(name);
             Property(p, "tag", "string", "The part of the firmware that wrote it, e.g. PumpController.");
             Property(p, "message", "string", "The text, cut to 200 characters.");
+            Property(p, "system", "boolean", "true for a line written by a library or the ESP-IDF (WiFi, HTTP client...), the same lines the serial monitor shows. Left out for the firmware's own lines.");
         }
 
         // The settings, straight from the table the firmware validates with.
@@ -607,7 +608,11 @@ namespace CE::Adapters::OpenApi
         BuildWifi(schemas);
         BuildRemote(schemas);
 
+        // One allocation of exactly the size: a string that grows by pushing characters doubles its buffer (32 KB, then 64 KB
+        // while the old one is still held), and a device that has started WiFi does not always have that in one piece. This
+        // document passing 32 KB made the start-up fail with std::bad_alloc.
         std::string out;
+        out.reserve(measureJson(doc));
         serializeJson(doc, out);
         return out;
     }
