@@ -7,7 +7,7 @@ namespace CE::App
 {
     // EXAMPLE / PLACEHOLDER, not for production: it shows a board that only reads sensors and serves their data (no
     // relay, no pump): the two XKC sensors, the A02YYUW distance sensor and the DHT. It uses the pins and the board of the
-    // WROVER kit so that it builds and can be tried on it. A real sensor-only board gets its own profile and environment
+    // ESP-32U board so that it builds and can be tried on it. A real sensor-only board gets its own profile and environment
     // (for the ESP32-C3 SuperMini, see progress.md). The web page and the REST API show the sensors; there is no pump.
     inline constexpr Profile kExampleSensorNode{
         /* name           */ "example-sensor-node",

@@ -29,7 +29,7 @@ namespace CE::App
     /// is left out: no relay = no pump, no distance sensor = no level, no DHT = no weather, no LED pins = no LED.
     struct Profile
     {
-        const char* name;           // "esp-wrover-kit": shown in the log and in /api/v1/info
+        const char* name;           // "esp32u-devkit": shown in the log and in /api/v1/info
 
         uint8_t pumpRelayPin;       // kNoPin = no pump (the pump is started and stopped by hand, or by the XKC sensors)
 

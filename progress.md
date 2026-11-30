@@ -6,7 +6,7 @@ Branch: `refactor/ports-and-adapters` · Plan: see "Migration Plan" in `constitu
 - **Current Step:** Done. Verified on the board, including 100/100 WebSocket cycles and 500/500 REST requests, both at the same
   time, twice, with the pump switched on and off by faking sensor data and the water level changed by hand.
   Not merged: the project owner merges `refactor/ports-and-adapters` manually.
-- **Checks (last run):** `pio test -e native` all passing · `pio run -e esp-wrover-kit` builds
+- **Checks (last run):** `pio test -e native` all passing · `pio run -e esp32u-devkit` builds
 
 ## Task Log
 ### Step 1 - Ports, PumpController, native test env (done)
@@ -224,7 +224,7 @@ Branch: `refactor/ports-and-adapters` · Plan: see "Migration Plan" in `constitu
 6. [done] Set `utcOffsetMinutes` for your location if it is not UTC-3.
 
 Consequences: the early start of the WebSocket server (before WiFi is connected) works, and the
-A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02YYUW_UART` is still untested on hardware.
+A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02YYUW_UART` is still untested on hardware.
 
 ## REST checks on the board
 1. [confirmed] `GET /api/v1/state` and `/api/v1/settings` return JSON; unknown paths answer 404.
@@ -343,9 +343,19 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 - Not tested on the board. Still to do for a master/slave setup: remote sensor adapters, the safety rule for a lost link, settings sync.
 
 ## Next board: ESP32-C3 SuperMini (HW-466AB), sensor node (plan, not started)
-- `example-sensor-node` is only an example/placeholder on the WROVER kit (renamed from `sensor-node`). The real board gets its own profile and environment once ported.
+- `example-sensor-node` is only an example/placeholder on the ESP-32U board (renamed from `sensor-node`). The real board gets its own profile and environment once ported.
 - Porting work: (1) `A02YYUW_PWM.cpp`: `PinIsHigh` reads `GPIO.in` / `GPIO.in1.val`, classic-ESP32 registers; use `gpio_ll_get_level` or a per-chip branch. (2) `Firmware.cpp`: `kSensorCore = 1` and `xTaskCreatePinnedToCore`: the C3 has one core, use core 0 / no affinity. (3) `RgbLed.cpp`: the `ledc*` Arduino calls work on the C3 (6 channels), but the SuperMini has no RGB LED (one blue LED on GPIO 8, active low), so the profile may have no LED. (4) PlatformIO: board `esp32-c3-devkitm-1` (or `lolin_c3_mini`), USB CDC flags for the serial console. (5) Wire levels: the C3 pins are 3.3 V only.
 - Pins to avoid on the SuperMini: GPIO 2, 8, 9 (strapping; 9 is the BOOT button, 8 the LED), 18, 19 (USB).
+
+## The board is an ESP-32U, not a WROVER kit (not committed yet)
+- The profile `EspWroverKit.h` is now `Esp32UDevKit.h` (`kEsp32UDevKit`, environment and name `esp32u-devkit`, flag `PROFILE_ESP32U_DEVKIT`). The board is a generic 38-pin ESP32 DevKit with the ESP-32U module (FCC ID 2A54N-ESP32U, certificate 240827ESP32U, CP2102 USB-UART): no PSRAM, no WROVER-kit connectors or RGB LED. PlatformIO board changed from `esp-wrover-kit` to `esp32dev`. Older entries in this file say WROVER; they described the same board.
+
+## ESP32-C3 SuperMini port (not committed yet)
+- New profile `Esp32C3SuperMini.h` and environment `esp32-c3-supermini` (board `esp32-c3-devkitm-1`, USB CDC flags): XKC 3/4, DHT 5, A02YYUW trigger 6 / echo 7, no relay, no LED; GPIO 0/1/10 reserved for a future RGB LED (documented in the profile). It builds (1.06 MB, 81%).
+- Echo capture: `PinIsHigh` now uses `gpio_ll_get_level` (chip-independent) instead of the classic-ESP32 registers.
+- The sensor task is a normal `xTaskCreate` task: the core pinning was removed (the interrupt capture does not need it, and the C3 has one core).
+- `SerialFor` returns `Serial1` on a chip with only two UARTs (`Serial2` does not exist on the C3).
+- Not tried on the board. First flash: hold BOOT while plugging in the USB cable.
 
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be

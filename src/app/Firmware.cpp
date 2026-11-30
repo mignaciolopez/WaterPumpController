@@ -23,7 +23,6 @@ namespace CE::App
         constexpr uint32_t kNetworkStack = 6144;
         constexpr UBaseType_t kControlPriority = 3;
         constexpr UBaseType_t kSensorPriority  = 2;
-        constexpr BaseType_t  kSensorCore      = 1;   // the WiFi stack runs on core 0 and would interrupt the pulse timing there
         constexpr UBaseType_t kNetworkPriority = 1;
 
         constexpr uint32_t kControlPeriodMs = 250;
@@ -39,10 +38,15 @@ namespace CE::App
         constexpr uint32_t kWeatherRetryDht22Ms = 2000;      // (DHT22 cannot be read more often than every 2 s)
         constexpr uint32_t kSensorPollMs = 100;              // how often the sensor task checks whether a reading is due
 
-        // Serial 0 is the console, so anything but 1 selects UART2.
+        // Serial 0 is the console, so anything but 1 selects UART2 (a chip with only two UARTs, like the ESP32-C3, has just Serial1).
         HardwareSerial& SerialFor(const uint8_t number)
         {
+#if SOC_UART_NUM > 2
             return number == 1 ? Serial1 : Serial2;
+#else
+            (void)number;
+            return Serial1;
+#endif
         }
     }
 
@@ -164,7 +168,7 @@ namespace CE::App
         // The control task always runs; the others only when there is something for them to do.
         bool started = xTaskCreate(ControlTask, "control", kControlStack, this, kControlPriority, nullptr) == pdPASS;
         if (started && (_distanceSensor != nullptr || _weatherSensor != nullptr))
-            started = xTaskCreatePinnedToCore(SensorTask, "sensor", kSensorStack, this, kSensorPriority, nullptr, kSensorCore) == pdPASS;
+            started = xTaskCreate(SensorTask, "sensor", kSensorStack, this, kSensorPriority, nullptr) == pdPASS;
         if (started && _profile.network)
             started = xTaskCreate(NetworkTask, "network", kNetworkStack, this, kNetworkPriority, nullptr) == pdPASS;
 

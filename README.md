@@ -76,8 +76,8 @@ Other rules worth knowing:
 
 ## Hardware
 
-- **Board:** ESP32 WROVER kit (PlatformIO board `esp-wrover-kit`). Other ESP32 boards should work with a new profile
-  (see [Development](#development)); only the WROVER kit has been tested.
+- **Board:** ESP-32U development board (a generic 38-pin ESP32 DevKit with the ESP-32U module; PlatformIO board `esp32dev`). Other ESP32 boards should work with a new profile
+  (see [Development](#development)); only the ESP-32U board has been tested.
 - **Relay module** driving the pump (the firmware drives it **active HIGH**: GPIO high = pump on).
 - **Two XKC_Y23 contactless level sensors** (low and high).
 - **One A02YYUW ultrasonic distance sensor.**
@@ -95,7 +95,7 @@ Other rules worth knowing:
 
 ### Wiring
 
-Pins come from `src/app/profiles/EspWroverKit.h`.
+Pins come from `src/app/profiles/Esp32UDevKit.h`.
 
 | Function | ESP32 GPIO | Connects to | Notes |
 |---|---|---|---|
@@ -114,7 +114,7 @@ Pins come from `src/app/profiles/EspWroverKit.h`.
    Relay IN  <----+ GPIO25            |
    XKC Low   ---->+ GPIO26            |
    XKC High  ---->+ GPIO27   ESP32    |
-   A02YYUW TX --->+ GPIO19  (WROVER)  |
+   A02YYUW TX --->+ GPIO19  (ESP-32U) |
    A02YYUW RX <---+ GPIO18            |
    DHT11 data <-->+ GPIO21            |
    3V3 / 5V / GND +-------------------+   (each module on the supply its datasheet asks for;
@@ -123,7 +123,7 @@ Pins come from `src/app/profiles/EspWroverKit.h`.
 
 ### Distance sensor mode (PWM or UART)
 
-The A02YYUW is wired the same way in both modes (its TX to GPIO 19, its RX to GPIO 18). The mode is fixed inside the module (a resistor on its board). UART was tried on the sealed unit and it answers the trigger pulse instead, so the profile (`distanceSensor` in `src/app/profiles/EspWroverKit.h`) is `A02YYUW_PWM`; set `A02YYUW_UART` to try a module that streams. In UART mode the sensor sends a frame (`0xFF`, high, low, checksum; millimetres) about ten times a second, read at 9600 baud 8N1. Every 10 seconds the log shows how many bytes and frames arrived: `[A02YYUW] UART 10s: 40 bytes, 10 frames, 0 bad checksums ...`. If the log says bytes arrive but no frame is valid, or nothing arrives, set `A02YYUW_PWM` back. If nothing arrives for 3 seconds the firmware also sends the byte `0x01` once per reading (some modules answer only when asked).
+The A02YYUW is wired the same way in both modes (its TX to GPIO 19, its RX to GPIO 18). The mode is fixed inside the module (a resistor on its board). UART was tried on the sealed unit and it answers the trigger pulse instead, so the profile (`distanceSensor` in `src/app/profiles/Esp32UDevKit.h`) is `A02YYUW_PWM`; set `A02YYUW_UART` to try a module that streams. In UART mode the sensor sends a frame (`0xFF`, high, low, checksum; millimetres) about ten times a second, read at 9600 baud 8N1. Every 10 seconds the log shows how many bytes and frames arrived: `[A02YYUW] UART 10s: 40 bytes, 10 frames, 0 bad checksums ...`. If the log says bytes arrive but no frame is valid, or nothing arrives, set `A02YYUW_PWM` back. If nothing arrives for 3 seconds the firmware also sends the byte `0x01` once per reading (some modules answer only when asked).
 
 ### Status LED
 
@@ -186,7 +186,7 @@ cp include/secrets.h.template include/secrets.h        (Linux / macOS)
 ### 3. Build and upload
 
 ```
-pio run -e esp-wrover-kit -t upload
+pio run -e esp32u-devkit -t upload
 pio device monitor            # 115200 baud, to watch the log
 ```
 
@@ -342,7 +342,7 @@ After changing network the device may get a new address: look for it in your rou
 
 ### Updating the firmware
 
-1. Build: `pio run -e esp-wrover-kit`. The file is `.pio/build/esp-wrover-kit/firmware.bin`.
+1. Build: `pio run -e esp32u-devkit`. The file is `.pio/build/esp32u-devkit/firmware.bin`.
 2. In **Admin > Firmware** choose the file and press *Upload and install*, or run `tools/ota.ps1 -Device <ip>`.
 3. The device switches the pump off and keeps it off for **5 minutes**, receives the file into the other flash slot, restarts
    into it, and **tests it for about 2 minutes**: WiFi must connect, the clock must synchronize, the control loop must keep
@@ -442,11 +442,24 @@ A profile (`src/app/profiles/*.h`) lists every part of a board, and **every part
 
 `GET /api/v1/info` carries a `features` object, so the web page shows only what exists. With both XKC sensors wired, the setting `pumpAutomatic` (1 or 0, also a box in Admin) chooses whether they start and stop the pump or it runs only by hand; the high sensor and the time limits still stop it.
 
-Each PlatformIO environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`): `esp-wrover-kit` (the pump controller) and `example-sensor-node` (an example: sensors only, no relay, not for production). Build one with `pio run -e example-sensor-node`.
+Each PlatformIO environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`): `esp32u-devkit` (the pump controller), `esp32-c3-supermini` (a sensor node) and `example-sensor-node` (an example: sensors only, no relay, not for production). Build one with `pio run -e example-sensor-node`.
+
+### The ESP32-C3 SuperMini sensor node
+
+`pio run -e esp32-c3-supermini` builds the firmware for the ESP32-C3 SuperMini (board marked HW-466AB, profile `src/app/profiles/Esp32C3SuperMini.h`): a sensor node with the two XKC_Y23 sensors, the A02YYUW (pulse mode) and the DHT11, no relay and no pump. All parts run on 3.3 V (the pins are not 5 V tolerant).
+
+| Part | GPIO |
+|---|---|
+| XKC_Y23 low / high | 3 / 4 |
+| DHT11 data | 5 |
+| A02YYUW trigger / echo | 6 / 7 |
+| **Reserved** for a future RGB LED (red, green, blue), nothing wired | 0 / 1 / 10 |
+
+Avoid GPIO 2, 8 and 9 (strapping; 9 is the BOOT button, 8 the on-board LED) and 18 and 19 (USB). The console is the USB serial port. To flash it the first time, hold BOOT while plugging in the USB cable. This board has not been tried on hardware yet.
 
 ### Adapting it
 
-- **Another board or other pins:** add a header like `src/app/profiles/EspWroverKit.h`, add it to `src/app/ActiveProfile.h` and give it an environment in `platformio.ini`.
+- **Another board or other pins:** add a header like `src/app/profiles/Esp32UDevKit.h`, add it to `src/app/ActiveProfile.h` and give it an environment in `platformio.ini`.
 - **Another sensor or actuator:** implement the matching interface in `src/core/ports/` as a new adapter. The core does
   not change.
 - **New rule:** add a class implementing `IRule` (see `src/core/rules/Rules.h`) and register it in
@@ -460,7 +473,7 @@ Each PlatformIO environment picks one profile with a `PROFILE_*` flag (`src/app/
 - At most 6 simultaneous connections (REST and WebSocket together); the one idle the longest is dropped when more
   arrive. REST bodies are limited to 512 bytes, WebSocket messages to 1024 bytes.
 - A WebSocket client receives nothing when it connects; it has to ask with `state.get`.
-- Only the WROVER kit, the XKC_Y23 level sensors and the A02YYUW in pulse mode have been tested on hardware.
+- Only the ESP-32U board, the XKC_Y23 level sensors and the A02YYUW in pulse mode have been tested on hardware.
 - Settings saved by older firmware versions are not migrated.
 - No license file has been added yet.
 

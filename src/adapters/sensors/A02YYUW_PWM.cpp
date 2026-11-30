@@ -1,6 +1,7 @@
 #include "adapters/sensors/A02YYUW_PWM.h"
 
 #include <esp_timer.h>
+#include <hal/gpio_ll.h>
 #include <soc/gpio_struct.h>
 
 namespace CE::Adapters
@@ -9,10 +10,11 @@ namespace CE::Adapters
     {
         portMUX_TYPE gTriggerLock = portMUX_INITIALIZER_UNLOCKED;
 
-        // Reads the pin straight from the GPIO register: safe inside an interrupt, with no function call into flash.
+        // Reads the pin straight from the GPIO registers: safe inside an interrupt, with no call into flash. The hardware
+        // abstraction layer knows where the register is on each chip (ESP32, ESP32-C3, ...).
         inline bool IRAM_ATTR PinIsHigh(const uint8_t pin)
         {
-            return pin < 32 ? ((GPIO.in >> pin) & 1U) != 0 : ((GPIO.in1.val >> (pin - 32)) & 1U) != 0;
+            return gpio_ll_get_level(&GPIO, static_cast<gpio_num_t>(pin)) != 0;
         }
     }
 
