@@ -45,6 +45,9 @@ namespace CE::Core
         // Level sensors (XKC_Y23): a reading must last this long before the pump reacts to it
         int32_t xkcConfirmS              = 5;
 
+        // Sensors on another device (the sensor node): how long without fresh data before they count as lost
+        int32_t remoteTimeoutS           = 10;
+
         // Logging
         int32_t logRoutineRequests       = 0;    // 1 = log the web page's routine GETs (info, state, settings, wifi)
     };

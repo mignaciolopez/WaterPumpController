@@ -71,14 +71,17 @@ namespace
         }
     };
 
-    TEST_F(ControllerTest, FirstUpdatePublishesPumpStateAndLevel)
+    TEST_F(ControllerTest, FirstUpdatePublishesPumpStateLevelAndXkcStates)
     {
         controller.Update();
 
-        ASSERT_EQ(sink.broadcasts.size(), 2u);
+        ASSERT_EQ(sink.broadcasts.size(), 3u);
         EXPECT_STREQ(Parse(sink.broadcasts[0])["event"], "pump.state");
         EXPECT_STREQ(Parse(sink.broadcasts[1])["event"], "tank.level");
         EXPECT_TRUE(Parse(sink.broadcasts[1])["data"]["cm"].isNull());
+        EXPECT_STREQ(Parse(sink.broadcasts[2])["event"], "tank.xkc");
+        EXPECT_TRUE(Parse(sink.broadcasts[2])["data"]["low"].as<bool>());      // the fixture's low sensor sees water
+        EXPECT_FALSE(Parse(sink.broadcasts[2])["data"]["high"].as<bool>());
     }
 
     // ---- blind zone (water closer than the sensor's minimum range)
@@ -845,10 +848,11 @@ namespace
         controller.Update();
 
         EXPECT_TRUE(relay.on);
-        ASSERT_EQ(sink.broadcasts.size(), 1u);
+        ASSERT_EQ(sink.broadcasts.size(), 2u);                      // the pump started, and the low sensor changed
         const auto doc = Parse(sink.broadcasts[0]);
         EXPECT_STREQ(doc["event"], "pump.state");
         EXPECT_STREQ(doc["data"]["mode"], "running");
+        EXPECT_STREQ(Parse(sink.broadcasts[1])["event"], "tank.xkc");
     }
 
     TEST_F(ControllerTest, FailedDistanceReadingMakesLevelUnknown)

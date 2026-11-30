@@ -1,0 +1,121 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <mutex>
+
+#include "core/Messages.h"
+#include "core/ports/IWeatherSensor.h"
+
+namespace CE::Core
+{
+    /// One XKC sensor as the sensor node reports it.
+    struct RemoteXkcState
+    {
+        bool present = false;     // the node has this sensor
+        bool known = false;       // and its state is confirmed there
+        bool detecting = false;   // only meaningful when `known`
+    };
+
+    /// Everything the sensor node reported in its last answer.
+    struct RemoteSnapshot
+    {
+        bool hasLevel = false;
+        bool levelValid = false;
+        float levelCm = 0.0f;
+        float heightCm = 0.0f;
+
+        bool hasWeather = false;
+        WeatherSample weather;
+
+        RemoteXkcState low;
+        RemoteXkcState high;
+    };
+
+    /// The latest answer from the sensor node, shared between the task that fetches it and the control task that uses
+    /// it. Data older than the timeout counts as lost: nothing in it is used any more.
+    class RemoteSensors
+    {
+    public:
+        using NowMs = std::function<uint32_t()>;
+
+        explicit RemoteSensors(NowMs now) : _now(std::move(now)) { _startMs = _now(); }
+
+        /// How long an answer stays usable.
+        void SetTimeoutMs(const uint32_t timeoutMs)
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            _timeoutMs = timeoutMs;
+        }
+
+        /// A new answer arrived now.
+        void Store(const RemoteSnapshot& snapshot)
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            _snapshot = snapshot;
+            _receivedMs = _now();
+            _everReceived = true;
+        }
+
+        /// Forget everything (another address was set, or none): nothing of the old data is used, and the time the node
+        /// has to answer starts again.
+        void Reset()
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            _snapshot = RemoteSnapshot{};
+            _everReceived = false;
+            _startMs = _now();
+        }
+
+        /// The device's network came up: until the node has answered once, the time it has to do so counts from now (nothing
+        /// could be fetched before).
+        void NoteNetworkUp()
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            if (!_everReceived) _startMs = _now();
+        }
+
+        /// True when the node has not answered for longer than the timeout: since its last answer, or, if it never answered,
+        /// since the address was set (or the network came up). This is the fault.
+        bool LinkLost() const
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            return static_cast<uint32_t>(_now() - (_everReceived ? _receivedMs : _startMs)) >= _timeoutMs;
+        }
+
+        RemoteSnapshot Get() const
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            return _snapshot;
+        }
+
+        bool EverReceived() const
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            return _everReceived;
+        }
+
+        /// True while the last answer is not older than the timeout.
+        bool Fresh() const
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            return _everReceived && static_cast<uint32_t>(_now() - _receivedMs) < _timeoutMs;
+        }
+
+        /// Milliseconds since the last answer (0 when there never was one).
+        uint32_t AgeMs() const
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            return _everReceived ? static_cast<uint32_t>(_now() - _receivedMs) : 0;
+        }
+
+    private:
+        NowMs _now;
+        mutable std::mutex _mutex;
+        RemoteSnapshot _snapshot;
+        uint32_t _timeoutMs = 10000;
+        uint32_t _receivedMs = 0;
+        uint32_t _startMs = 0;      // when the wait for the first answer began
+        bool _everReceived = false;
+    };
+}

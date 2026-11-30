@@ -15,7 +15,11 @@
 #include "adapters/net/HttpServer.h"
 #include "adapters/actuators/RgbLed.h"
 #include "adapters/net/OtaApi.h"
+#include "adapters/net/RemoteClient.h"
 #include "core/ConfirmedFloatSwitch.h"
+#include "core/RemoteConfig.h"
+#include "core/RemoteFloatSwitch.h"
+#include "core/RemoteSensors.h"
 #include "core/UpdateHealth.h"
 #include "core/WifiConfig.h"
 #include "adapters/net/RestApi.h"
@@ -71,6 +75,11 @@ namespace CE::App
         bool BeginNetwork();
         uint32_t StartupGraceMs();
 
+        // The sensor node's address, changed from the web page: the HTTP task hands it over, the control task switches to it.
+        Core::ErrorCode ApplyRemote(const std::string& address);
+        Core::RemoteStatus ReadRemoteStatus();
+        void StepRemote();
+
         // WiFi changed from the web page: the HTTP task hands it over, the control task tries it.
         Core::ErrorCode ApplyWifi(const Core::WifiCredentials& credentials);
         Core::WifiStatus ReadWifiStatus();
@@ -96,6 +105,16 @@ namespace CE::App
         Core::IDistanceSensor* _distanceSensor = nullptr;            // whichever exists; nullptr = no distance sensor
         std::optional<Adapters::RgbLed> _led;
         std::optional<Adapters::DHTDevice> _dht;
+
+        // The sensor node (another device that has the sensors): only built when the profile can use one.
+        std::optional<Core::RemoteSensors> _remoteSensors;
+        std::optional<Core::RemoteFloatSwitch> _remoteLow;
+        std::optional<Core::RemoteFloatSwitch> _remoteHigh;
+        std::optional<Adapters::RemoteClient> _remoteClient;
+        bool _networkWasUp = false;                     // control task only
+        std::mutex _remoteMutex;                        // guards the two below
+        std::string _remoteAddress;                     // the address in use
+        std::optional<std::string> _remotePending;      // a new one, waiting for the control task to switch to it
         Core::IWeatherSensor* _weatherSensor = nullptr;
         uint32_t _weatherRetryMs = 1000;   // how often to read the weather sensor while it fails (set from the sensor type)
         Adapters::SntpClock _clock;

@@ -54,6 +54,11 @@ namespace CE::App
         /// WiFi, the clock, the web page, the WebSocket, the REST API, over-the-air updates and the network watchdog:
         /// all or none, because none of them works without WiFi.
         bool network;
+
+        /// The device may take the level, weather and XKC states of a sensor node (the address is set from the web page).
+        /// Needs the network. Whatever the device has itself is never replaced.
+        bool remoteSensors;
+
         const char* wifiSsid;
         const char* wifiPassword;
         const char* ntpServer;

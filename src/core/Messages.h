@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "core/PumpController.h"
 #include "core/Settings.h"
@@ -41,6 +42,31 @@ namespace CE::Core
     {
         bool valid = false;
         float cm = 0.0f;
+        float heightCm = 0.0f;   // the height of the tank the level belongs to (0 = not known), so a client can show a percentage
+    };
+
+    /// What one XKC level sensor says. `known` is false while its state is not confirmed (or, for a sensor on another
+    /// device, while that device cannot be reached).
+    struct XkcReading
+    {
+        bool known = false;
+        bool detecting = false;   // only meaningful when `known`
+    };
+
+    /// The XKC sensors as clients see them. An empty value means the device does not have that sensor.
+    struct XkcState
+    {
+        std::optional<XkcReading> low;
+        std::optional<XkcReading> high;
+
+        bool operator==(const XkcState& other) const
+        {
+            const auto same = [](const std::optional<XkcReading>& a, const std::optional<XkcReading>& b) {
+                if (a.has_value() != b.has_value()) return false;
+                return !a.has_value() || (a->known == b->known && (!a->known || a->detecting == b->detecting));
+            };
+            return same(low, other.low) && same(high, other.high);
+        }
     };
 
     /// What the distance sensor can measure, so a client can scale its display. 0/0 = not known (left out).

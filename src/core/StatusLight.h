@@ -36,30 +36,35 @@ namespace CE::Core
         bool testingFirmware = false;   // a freshly installed firmware is in its test period
         PumpFault pumpFault = PumpFault::None;
         bool systemFault = false;       // storage unavailable, memory corruption...
+        bool linkLost = false;          // the sensor node has not answered for longer than the timeout
         bool distanceMissing = false;   // no valid distance reading (the level is unknown)
         bool weatherMissing = false;    // the device has a weather sensor and it has no valid reading
+        bool xkcMissing = false;        // an XKC sensor of this device has not been confirmed
+        bool nodeDataMissing = false;   // the sensor node link is up (or not yet timed out) but a value it should give is missing
         bool startupGrace = false;      // just started: sensors have not had time to give their first readings
         bool pumpOn = false;
     };
 
     /// In priority order:
-    ///   Red, steady               a fault: the level sensors disagree, or storage / memory failed
+    ///   Red, steady               a fault: the level sensors disagree, storage / memory failed, or the sensor node is lost
     ///   Yellow, fast blinking     a firmware file is arriving
     ///   Yellow, blinking          the firmware is installed and the device is restarting into it
     ///   Yellow, breathing         the new firmware is being tested
     ///   Yellow, steady            not ready: starting, no WiFi, the clock is not set yet
-    ///   Green <-> red, breathing fast  a sensor has no data (distance or weather), after the startup grace period
+    ///   Green <-> red, breathing fast  a sensor has no data (distance, weather or XKC; for the sensor node's, at once)
     ///   Green <-> blue, breathing all fine and the pump is running
     ///   Green, steady             all fine
     /// Waiting for the clock is "not ready" (yellow), not a fault.
     inline LedPattern DecideLed(const StatusInputs& in)
     {
-        if (in.systemFault || in.pumpFault == PumpFault::SensorInconsistent) return {LedColor::Red, LedEffect::Steady};
+        if (in.systemFault || in.linkLost || in.pumpFault == PumpFault::SensorInconsistent) return {LedColor::Red, LedEffect::Steady};
         if (in.uploading) return {LedColor::Yellow, LedEffect::FastBlink};
         if (in.restarting) return {LedColor::Yellow, LedEffect::Blink};
         if (in.testingFirmware) return {LedColor::Yellow, LedEffect::Breathe};
         if (in.hasNetwork && (!in.wifiUp || !in.clockSynced)) return {LedColor::Yellow, LedEffect::Steady};
-        if (!in.startupGrace && (in.distanceMissing || in.weatherMissing)) return {LedColor::GreenRed, LedEffect::BreatheFast};
+        // What the sensor node should give is missing: said at once. A sensor of this device only after the startup grace period.
+        if (in.nodeDataMissing || (!in.startupGrace && (in.distanceMissing || in.weatherMissing || in.xkcMissing)))
+            return {LedColor::GreenRed, LedEffect::BreatheFast};
         if (in.pumpOn) return {LedColor::GreenBlue, LedEffect::Breathe};
         return {LedColor::Green, LedEffect::Steady};
     }

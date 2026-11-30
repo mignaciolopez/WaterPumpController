@@ -95,7 +95,7 @@ namespace CE::Adapters
         if (req->method != HTTP_GET || _logRoutineRequests.load()) return false;
 
         // The page's repeating reads. A query string (?after=47) does not make a different request.
-        for (const char* path : {"/api/v1/info", "/api/v1/state", "/api/v1/settings", "/api/v1/wifi", "/api/v1/log"})
+        for (const char* path : {"/api/v1/info", "/api/v1/state", "/api/v1/settings", "/api/v1/wifi", "/api/v1/remote", "/api/v1/log"})
         {
             const size_t length = std::strlen(path);
             if (std::strncmp(req->uri, path, length) == 0 && (req->uri[length] == '\0' || req->uri[length] == '?')) return true;

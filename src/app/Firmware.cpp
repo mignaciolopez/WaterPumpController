@@ -99,6 +99,15 @@ namespace CE::App
         _controller.emplace(_relay ? static_cast<Core::ISwitch*>(&*_relay) : nullptr,
                             _lowConfirmed ? static_cast<Core::IFloatSwitch*>(&*_lowConfirmed) : nullptr,
                             _highConfirmed ? static_cast<Core::IFloatSwitch*>(&*_highConfirmed) : nullptr, _clock, _store, _log, _server);
+
+        if (profile.remoteSensors)
+        {
+            _remoteSensors.emplace([] { return static_cast<uint32_t>(millis()); });
+            _remoteLow.emplace(*_remoteSensors, Core::RemoteFloatSwitch::Which::Low, "XKC_Y23 Low (sensor node)");
+            _remoteHigh.emplace(*_remoteSensors, Core::RemoteFloatSwitch::Which::High, "XKC_Y23 High (sensor node)");
+            _remoteClient.emplace(*_remoteSensors, _log);
+            _controller->SetRemoteSensors(&*_remoteSensors, &*_remoteLow, &*_remoteHigh);
+        }
     }
 
     bool Firmware::Begin()
@@ -151,6 +160,15 @@ namespace CE::App
         _controller->SetLevelSensorPresent(_distanceSensor != nullptr);
         if (_distanceSensor != nullptr) _controller->SetSensorRange({_distanceSensor->MinDistanceCm(), _distanceSensor->MaxDistanceCm()});
         ShareSettings();
+        if (_remoteSensors)
+        {
+            std::string address;
+            Core::LoadRemoteAddress(_store, address);
+            _remoteAddress = address;
+            _remoteClient->SetAddress(address);
+            _controller->SetRemoteActive(!address.empty());
+            if (!address.empty()) _log.Log(Core::LogLevel::Info, kTag, ("Sensor node: " + address).c_str());
+        }
         if (_lowConfirmed) _lowConfirmed->Update(millis());     // the confirmation time starts now, at boot
         if (_highConfirmed) _highConfirmed->Update(millis());
 
@@ -171,6 +189,7 @@ namespace CE::App
             started = xTaskCreate(SensorTask, "sensor", kSensorStack, this, kSensorPriority, nullptr) == pdPASS;
         if (started && _profile.network)
             started = xTaskCreate(NetworkTask, "network", kNetworkStack, this, kNetworkPriority, nullptr) == pdPASS;
+        if (started && _profile.network && _remoteClient) started = _remoteClient->Begin();
 
         _loopBeatMs = millis();
         if (started && _profile.network && Adapters::EspFirmware::Read().state == Core::ImageState::Testing)
@@ -207,6 +226,8 @@ namespace CE::App
                       [this](const Core::WifiCredentials& credentials) { return ApplyWifi(credentials); });
         _ota.SetPrepare([this] { return PrepareForUpdate(); });
         _ota.SetOnInstalled([this] { _restartAtMs = std::max<uint32_t>(1, millis() + kRestartAfterUpdateMs); });
+        if (_remoteSensors)
+            _rest.SetRemote([this] { return ReadRemoteStatus(); }, [this](const std::string& address) { return ApplyRemote(address); });
         _rest.SetLogSource(&_logBuffer);
         _rest.SetInfoProvider([this] { return ReadDeviceInfo(); });
 
@@ -244,6 +265,7 @@ namespace CE::App
         _sensorDelayMs = static_cast<uint32_t>(settings.radarDelayS) * 1000;
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;
+        if (_remoteSensors) _remoteSensors->SetTimeoutMs(static_cast<uint32_t>(settings.remoteTimeoutS) * 1000);
         if (_lowConfirmed) _lowConfirmed->SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
         if (_highConfirmed) _highConfirmed->SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
         _maxReconnects = static_cast<uint16_t>(settings.maxReconnects);
@@ -328,6 +350,52 @@ namespace CE::App
                 Adapters::EspFirmware::RollBack();
             }
         }
+    }
+
+    Core::ErrorCode Firmware::ApplyRemote(const std::string& address)
+    {
+        if (!_remoteSensors) return Core::ErrorCode::NotAvailable;
+        if (!Core::IsValidRemoteAddress(address)) return Core::ErrorCode::InvalidValue;
+        if (!Core::SaveRemoteAddress(_store, address)) return Core::ErrorCode::Internal;
+
+        {
+            std::lock_guard<std::mutex> lock(_remoteMutex);
+            _remotePending = address;
+        }
+        _remoteClient->SetAddress(address);   // the client starts fetching from it at once
+        return Core::ErrorCode::None;
+    }
+
+    Core::RemoteStatus Firmware::ReadRemoteStatus()
+    {
+        Core::RemoteStatus status;
+        {
+            std::lock_guard<std::mutex> lock(_remoteMutex);
+            status.address = _remotePending.has_value() ? *_remotePending : _remoteAddress;
+        }
+        status.linked = _remoteSensors->Fresh();
+        status.everLinked = _remoteSensors->EverReceived();
+        status.lastContactS = _remoteSensors->AgeMs() / 1000;
+        status.timeoutS = static_cast<uint32_t>(_controller->GetSettings().remoteTimeoutS);
+        status.error = _remoteClient->LastError();
+        return status;
+    }
+
+    // Control task: switches to the address that was set (or clears it). Everything of the old node is forgotten.
+    void Firmware::StepRemote()
+    {
+        std::optional<std::string> pending;
+        {
+            std::lock_guard<std::mutex> lock(_remoteMutex);
+            if (!_remotePending.has_value()) return;
+            pending = std::move(_remotePending);
+            _remotePending.reset();
+            _remoteAddress = *pending;
+        }
+
+        _remoteSensors->Reset();
+        _controller->SetRemoteActive(!pending->empty());
+        _log.Log(Core::LogLevel::Info, kTag, pending->empty() ? "Sensor node: none" : ("Sensor node: " + *pending).c_str());
     }
 
     Core::ErrorCode Firmware::ApplyWifi(const Core::WifiCredentials& credentials)
@@ -427,11 +495,17 @@ namespace CE::App
         info.firmware = Adapters::EspFirmware::Read();
         Adapters::EspFirmware::FillRuntime(info);
         info.update = ReadUpdateStatus();
+        const Core::XkcState xkc = _controller->Xkc();
         info.features.pump = _controller->HasPump();
-        info.features.pumpSensors = _lowConfirmed.has_value() && _highConfirmed.has_value();
+        info.features.pumpSensors = _controller->PumpSensorsPresent();
         info.features.pumpAutomatic = info.features.pump && info.features.pumpSensors && _controller->GetSettings().pumpAutomatic != 0;
         info.features.level = _controller->HasLevelSensor();
         info.features.weather = _controller->HasWeatherSensor();
+        info.features.xkc = xkc.low.has_value() || xkc.high.has_value();
+        info.features.xkcLocal = _controller->HasLocalXkc();
+        info.features.levelLocal = _controller->HasLocalLevelSensor();
+        info.features.weatherLocal = _controller->HasLocalWeatherSensor();
+        info.features.remote = _remoteSensors.has_value();
         info.timeSynced = _clock.IsSynced();
         info.timeUnix = _clock.NowS();
         return info;
@@ -442,11 +516,12 @@ namespace CE::App
         if (_controller->Revision() == _snapshotRevision) return;
 
         _snapshotRevision = _controller->Revision();
-        const Core::LevelState level{_controller->HasLevel(), _controller->LevelCm()};
+        const Core::LevelState level = _controller->Level();
+        const Core::XkcState xkc = _controller->Xkc();
         _snapshot.Set(
             Adapters::RestCodec::EncodeState(_controller->HasPump() ? &_controller->GetPumpState() : nullptr,
                                              _controller->HasLevelSensor() ? &level : nullptr, _controller->GetSensorRange(),
-                                             _controller->WeatherOrNull()),
+                                             _controller->WeatherOrNull(), xkc.low || xkc.high ? &xkc : nullptr),
             Adapters::RestCodec::EncodeSettings(_controller->GetSettings()));
     }
 
@@ -510,8 +585,20 @@ namespace CE::App
             light.pumpFault = _controller->HasPump() ? _controller->GetPumpState().fault : Core::PumpFault::None;
             light.systemFault = _systemFault.load();
             light.pumpOn = _controller->HasPump() && _controller->GetPumpState().isOn;
-            light.distanceMissing = _distanceSensor != nullptr && !_controller->HasLevel();
-            light.weatherMissing = _weatherSensor != nullptr && !_controller->GetWeather().valid;
+            // The device's own sensors (the sensor node's values are judged on their own below).
+            light.distanceMissing = _controller->HasLocalLevelSensor() && !_controller->HasLevel();
+            light.weatherMissing = _controller->HasLocalWeatherSensor() && !_controller->GetWeather().valid;
+            const Core::XkcState xkc = _controller->Xkc();
+            light.xkcMissing = _controller->HasLocalXkc() && ((xkc.low && !xkc.low->known) || (xkc.high && !xkc.high->known));
+            if (_remoteSensors)
+            {
+                const bool networkNow = _profile.network && _wifi.IsConnected();
+                if (networkNow && !_networkWasUp) _remoteSensors->NoteNetworkUp();   // the wait for the node's first answer counts from here
+                _networkWasUp = networkNow;
+
+                light.linkLost = _controller->RemoteActive() && _remoteSensors->LinkLost();            // the fault
+                light.nodeDataMissing = !light.linkLost && _controller->RemoteDataMissing();           // polled, but no data
+            }
             light.startupGrace = millis() < StartupGraceMs();
             if (_led) _led->Show(Core::DecideLed(light));
 
@@ -525,6 +612,7 @@ namespace CE::App
             if (restartAt != 0 && static_cast<int32_t>(millis() - restartAt) >= 0) _restarter.Restart();
 
             ShareSettings();
+            if (_remoteSensors) StepRemote();
             if (_lowConfirmed) _lowConfirmed->Update(millis());     // reads each XKC sensor and decides whether its state counts yet
             if (_highConfirmed) _highConfirmed->Update(millis());
             _controller->Update();

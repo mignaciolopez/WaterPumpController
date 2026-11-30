@@ -69,7 +69,17 @@ namespace CE::Core
         }
 
         // A sensor whose state is not confirmed yet (just started): nothing happens until it is. The relay is already off.
-        if ((_low != nullptr && !_low->IsKnown()) || (_high != nullptr && !_high->IsKnown())) return;
+        // The same when a sensor is lost later (the device that has it cannot be reached): a pump that is running is stopped,
+        // because nothing can tell any more when the tank is full. It runs again by itself once the sensors are back.
+        if ((_low != nullptr && !_low->IsKnown()) || (_high != nullptr && !_high->IsKnown()))
+        {
+            if (_state.isOn)
+            {
+                _log.Log(LogLevel::Warn, kTag, "A level sensor is not available: stopping the pump");
+                Stop(_clock.NowS());
+            }
+            return;
+        }
 
         // What the sensors read; empty for a sensor the device does not have (no value is invented for it).
         std::optional<bool> lowWet, highWet;

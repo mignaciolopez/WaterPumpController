@@ -36,6 +36,8 @@ namespace CE::Adapters
             {"/api/v1/info",     HTTP_GET,  &RestApi::OnInfo,        this},
             {"/api/v1/log",      HTTP_GET,  &RestApi::OnLog,         this},
             {"/api/v1/wifi",     HTTP_GET,  &RestApi::OnWifiGet,     this},
+            {"/api/v1/remote",   HTTP_GET,  &RestApi::OnRemoteGet,   this},
+            {"/api/v1/remote",   HTTP_PUT,  &RestApi::OnRemotePut,   this},
             {"/api/v1/wifi",     HTTP_PUT,  &RestApi::OnWifiPut,     this},
         };
 
@@ -133,6 +135,43 @@ namespace CE::Adapters
         self->_http.LogRequest(req, nullptr);
         if (!self->_wifiStatus) return self->Reply(req, Core::ErrorCode::Internal);
         return self->_http.Respond(req, 200, RestCodec::EncodeWifi(self->_wifiStatus()));
+    }
+
+    esp_err_t RestApi::OnRemoteGet(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+        self->_http.LogRequest(req, nullptr);
+        if (!self->_remoteStatus) return self->Reply(req, Core::ErrorCode::NotAvailable);
+        return self->_http.Respond(req, 200, RestCodec::EncodeRemote(self->_remoteStatus()));
+    }
+
+    esp_err_t RestApi::OnRemotePut(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+
+        std::string body;
+        const bool bodyRead = ReadBody(req, body);
+        self->_http.LogRequest(req, bodyRead ? body.c_str() : nullptr);
+
+        if (!self->HasJsonContentType(req))
+            return self->_http.Respond(req, 415, RestCodec::EncodeError(Core::ErrorCode::BadRequest));
+
+        if (!bodyRead)
+        {
+            httpd_resp_set_hdr(req, "Connection", "close");
+            return self->Reply(req, Core::ErrorCode::BadRequest);
+        }
+
+        if (!self->_remoteApply) return self->Reply(req, Core::ErrorCode::NotAvailable);
+
+        std::string address;
+        const Core::ErrorCode error = RestCodec::DecodeRemoteBody(body.c_str(), body.size(), address);
+        if (error != Core::ErrorCode::None) return self->Reply(req, error);
+
+        const Core::ErrorCode applied = self->_remoteApply(address);
+        if (applied != Core::ErrorCode::None) return self->Reply(req, applied);
+
+        return self->_http.Respond(req, 200, RestCodec::EncodeOk());
     }
 
     esp_err_t RestApi::OnWifiPut(httpd_req_t* req)

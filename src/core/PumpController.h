@@ -96,6 +96,14 @@ namespace CE::Core
         /// whatever the configured cooldown is. Used before a firmware update. The lockout survives a restart.
         void Lockout(uint32_t seconds);
 
+        /// Changes which level sensors the pump uses (nullptr = none). For sensors that live on another device, which
+        /// can be set or cleared while running.
+        void SetSensors(IFloatSwitch* lowSensor, IFloatSwitch* highSensor)
+        {
+            _low = lowSensor;
+            _high = highSensor;
+        }
+
         void SetConfig(const PumpConfig& config);
 
         const PumpState& State() const { return _state; }

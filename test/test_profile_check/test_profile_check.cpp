@@ -13,7 +13,7 @@ namespace
     Profile Full()
     {
         return Profile{"test", 25, 26, 27, DistanceSensorType::A02YYUW_PWM, 19, 18, 2, WeatherSensorType::Dht11, 21,
-                       32, 33, 22, false, 110, true, "ssid", "pass", "pool.ntp.org", 80};
+                       32, 33, 22, false, 110, true, false, "ssid", "pass", "pool.ntp.org", 80};
     }
 
     bool Mentions(const std::vector<std::string>& lines, const std::string& text)
@@ -119,6 +119,17 @@ namespace
         const ProfileReport report = CheckProfile(p);
         EXPECT_TRUE(report.errors.empty());
         EXPECT_TRUE(Mentions(report.warnings, "only one XKC"));
+    }
+
+    TEST(ProfileCheckTest, ASensorNodeLinkNeedsTheNetwork)
+    {
+        Profile p = Full();
+        p.remoteSensors = true;
+        EXPECT_TRUE(CheckProfile(p).errors.empty());
+
+        p.pumpRelayPin = kNoPin;
+        p.network = false;
+        EXPECT_TRUE(Mentions(CheckProfile(p).errors, "sensor node needs the network"));
     }
 
     TEST(ProfileCheckTest, TheNetworkNeedsAPort)

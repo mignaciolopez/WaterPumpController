@@ -37,12 +37,92 @@ namespace CE::App
 
     Controller::Controller(ISwitch* relay, IFloatSwitch* lowSensor, IFloatSwitch* highSensor, IClock& clock,
                            IStore& store, ILog& log, IMessageSink& sink)
-        : _sink(sink), _store(store), _log(log), _clock(clock), _xkcLow(lowSensor), _xkcHigh(highSensor),
+        : _sink(sink), _store(store), _log(log), _clock(clock), _localXkcLow(lowSensor), _localXkcHigh(highSensor),
+          _xkcLow(lowSensor), _xkcHigh(highSensor),
           _hasPump(relay != nullptr),
           _pump(relay != nullptr ? *relay : _noRelay, lowSensor, highSensor, clock, store, log),
           _tank(relay != nullptr ? &_pump : nullptr, clock, _settings),
           _handler(relay != nullptr ? &_pump : nullptr, _settings, store)
     {
+    }
+
+    void Controller::SetRemoteActive(const bool active)
+    {
+        _remoteActive = active && _remote != nullptr;
+        // Until the node has answered, it is expected to have everything: the widgets show at once, waiting for data.
+        _remoteHasLevel = _remoteHasWeather = _remoteHasLow = _remoteHasHigh = _remoteActive;
+        _remoteLevel = LevelState{};
+        UseXkc();
+        ++_revision;
+    }
+
+    // Which XKC sensors are in use: the ones this device has; for the ones it lacks, the sensor node's (when one is set).
+    void Controller::UseXkc()
+    {
+        _xkcLow = _localXkcLow != nullptr ? _localXkcLow : (_remoteActive ? _remoteXkcLow : nullptr);
+        _xkcHigh = _localXkcHigh != nullptr ? _localXkcHigh : (_remoteActive ? _remoteXkcHigh : nullptr);
+        _pump.SetSensors(_xkcLow, _xkcHigh);
+        _lastXkcLow.reset();     // the next confirmed states are logged again
+        _lastXkcHigh.reset();
+    }
+
+    // Takes in what the sensor node reported last. Whatever it says is used only while the data is fresh: when the node
+    // cannot be reached, its level and weather become unknown (the page keeps the last values with a spinner) and its
+    // XKC sensors count as unknown, which stops the pump.
+    void Controller::ApplyRemote()
+    {
+        if (!_remoteActive || _remote == nullptr) return;
+
+        const RemoteSnapshot snapshot = _remote->Get();
+        const bool fresh = _remote->Fresh();
+
+        // Once the node has answered, what its answer lacks is not shown (it does not have it).
+        if (_remote->EverReceived())
+        {
+            const bool changed = _remoteHasLevel != snapshot.hasLevel || _remoteHasWeather != snapshot.hasWeather ||
+                                 _remoteHasLow != snapshot.low.present || _remoteHasHigh != snapshot.high.present;
+            _remoteHasLevel = snapshot.hasLevel;
+            _remoteHasWeather = snapshot.hasWeather;
+            _remoteHasLow = snapshot.low.present;
+            _remoteHasHigh = snapshot.high.present;
+            if (changed) ++_revision;
+        }
+
+        if (_remoteHasLevel) _remoteLevel = LevelState{fresh && snapshot.levelValid, snapshot.levelCm, snapshot.heightCm};
+        if (_remoteHasWeather && !_hasWeatherSensor) _weather = fresh && snapshot.weather.valid ? snapshot.weather : WeatherSample{};
+    }
+
+    LevelState Controller::Level() const
+    {
+        if (_hasLevelSensor) return LevelState{_tank.HasLevel(), _tank.LevelCm(), static_cast<float>(_settings.heightCm)};
+        if (_remoteActive && _remoteHasLevel) return _remoteLevel;
+        return LevelState{};
+    }
+
+    XkcState Controller::Xkc() const
+    {
+        XkcState state;
+        const auto view = [](IFloatSwitch* sensor) {
+            XkcReading reading;
+            reading.known = sensor->IsKnown();
+            reading.detecting = reading.known && sensor->IsDetectingWater();
+            return reading;
+        };
+
+        if (_xkcLow != nullptr && (_xkcLow == _localXkcLow || _remoteHasLow)) state.low = view(_xkcLow);
+        if (_xkcHigh != nullptr && (_xkcHigh == _localXkcHigh || _remoteHasHigh)) state.high = view(_xkcHigh);
+        return state;
+    }
+
+    bool Controller::RemoteDataMissing() const
+    {
+        if (!_remoteActive) return false;
+
+        if (!_hasLevelSensor && _remoteHasLevel && !_remoteLevel.valid) return true;
+        if (!_hasWeatherSensor && _remoteHasWeather && !_weather.valid) return true;
+        if (_xkcLow != nullptr && _xkcLow != _localXkcLow && _remoteHasLow && !_xkcLow->IsKnown()) return true;
+        if (_xkcHigh != nullptr && _xkcHigh != _localXkcHigh && _remoteHasHigh && !_xkcHigh->IsKnown()) return true;
+        return false;
     }
 
     void Controller::Begin()
@@ -198,9 +278,11 @@ namespace CE::App
         {
             case CommandType::StateGet:
             {
-                const LevelState level{_tank.HasLevel(), _tank.LevelCm()};
+                const LevelState level = Level();
+                const XkcState xkc = Xkc();
                 _sink.Send(clientId, Codec::EncodeStateResponse(command.id, _hasPump ? &_pump.State() : nullptr,
-                                                                _hasLevelSensor ? &level : nullptr, _sensorRange, WeatherOrNull()));
+                                                                HasLevelSensor() ? &level : nullptr, _sensorRange, WeatherOrNull(),
+                                                                xkc.low || xkc.high ? &xkc : nullptr));
                 break;
             }
             case CommandType::SettingsGet:
@@ -241,6 +323,7 @@ namespace CE::App
 
     void Controller::Update()
     {
+        ApplyRemote();
         LogXkcChanges();
         _tank.Update();
         LogCooldown();
@@ -302,17 +385,28 @@ namespace CE::App
             _sink.Broadcast(Codec::EncodePumpStateEvent(pump));
         }
 
-        const bool levelValid = _tank.HasLevel();
-        const float levelCm = levelValid ? Rounded(_tank.LevelCm()) : 0.0f;
-        if (_hasLevelSensor && (!_published || levelValid != _lastLevelValid || levelCm != _lastLevelCm))
+        const LevelState level = Level();
+        const bool levelValid = level.valid;
+        const float levelCm = levelValid ? Rounded(level.cm) : 0.0f;
+        if (HasLevelSensor() && (!_published || levelValid != _lastLevelValid || levelCm != _lastLevelCm || level.heightCm != _lastLevelHeightCm))
         {
             _lastLevelValid = levelValid;
             _lastLevelCm = levelCm;
+            _lastLevelHeightCm = level.heightCm;
             ++_revision;
-            _sink.Broadcast(Codec::EncodeTankLevelEvent(levelValid, levelCm));
+            _sink.Broadcast(Codec::EncodeTankLevelEvent(levelValid, levelCm, level.heightCm));
         }
 
-        if (_hasWeatherSensor && (!_weatherPublished || !SameWeather(_weather, _lastPublishedWeather)))
+        const XkcState xkc = Xkc();
+        if ((xkc.low || xkc.high) && (!_xkcPublished || !(xkc == _lastXkc)))
+        {
+            _xkcPublished = true;
+            _lastXkc = xkc;
+            ++_revision;
+            _sink.Broadcast(Codec::EncodeTankXkcEvent(xkc));
+        }
+
+        if (HasWeatherSensor() && (!_weatherPublished || !SameWeather(_weather, _lastPublishedWeather)))
         {
             _weatherPublished = true;
             _lastPublishedWeather = _weather;

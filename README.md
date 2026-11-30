@@ -129,12 +129,12 @@ The A02YYUW is wired the same way in both modes (its TX to GPIO 19, its RX to GP
 
 | Pattern | Meaning |
 |---|---|
-| **Red, steady** | A fault: the level sensors disagree (`sensorInconsistent`), or storage / memory failed |
+| **Red, steady** | A fault: the level sensors disagree (`sensorInconsistent`), storage / memory failed, or the **sensor node is lost** (no answer for longer than `remoteTimeoutS`) |
 | **Yellow, blinking fast** (4 per second) | A firmware file is being uploaded |
 | **Yellow, blinking** (1 per second) | The firmware is installed and the device is restarting into it |
 | **Yellow, breathing** (slow fade in and out) | The new firmware is being tested |
 | **Yellow, steady** | Not ready: starting, no WiFi, or the clock is not set yet |
-| **Green and red, breathing fast** | A sensor has no data: the distance sensor gives no valid level, or the weather sensor gives no valid reading |
+| **Green and red, breathing fast** | A sensor has no data: the distance, weather or XKC sensor has no valid reading, or the **sensor node** has not given a value yet (at once, no grace period) |
 | **Green and blue, breathing** | All fine and the **pump is running**: the light fades slowly from green to blue and back |
 | **Green, steady** | All fine |
 
@@ -425,6 +425,16 @@ pio test -e native                       # unit tests on your PC (needs a C++ co
 The unit tests cover all the pump rules, settings, the median filter, the watchdog, the command handling, both JSON
 formats and the sensor frame parser. The stress scripts need a board and report whether it still answers afterwards.
 Run both at once for the toughest check.
+
+### Sensors on another device: the sensor node
+
+A board whose profile has `remoteSensors` (the ESP-32U pump controller does) can take the **water level, the weather and the XKC states** from another device, the *sensor node* (for example the ESP32-C3 SuperMini). In **Admin > Sensor node** enter the node's IPv4 address (a fixed address for now; names and automatic discovery can come later) and press Save. The address is kept in flash.
+
+- The board asks the node's `GET /api/v1/state` once a second. The level, weather and XKC cards appear on its Status page as soon as the node has answered, and behave like local ones: when a value is unknown they keep the last one, dimmed, with a spinner.
+- The XKC states are the node's *confirmed* ones (the node applies `xkcConfirmS` itself), and the pump follows them in automatic mode.
+- **If the node stops answering** for longer than `remoteTimeoutS` (10 s by default, set in Admin > Settings), the pump is **stopped and kept off**, even in manual mode, and runs again by itself once the node answers. With an address set the pump needs the node's sensors: it cannot be started by hand while they are unknown. Clear the address to use the pump by hand alone.
+- Each device keeps **its own settings**. The sensors' settings (`radarDelayS`, `medianWindow`, `xkcConfirmS`, ...) are changed on the node: on the board they are greyed out and the page links to the node. Settings that do not apply to a device (no pump, no node) are greyed out too, never hidden.
+- A sensor a board has itself is never replaced by the node's.
 
 ### Profiles: choosing what a board has
 

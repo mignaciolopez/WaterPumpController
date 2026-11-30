@@ -344,4 +344,46 @@ TEST(CodecV1RoundTripTest, ResultsMapToErrorCodes)
     EXPECT_EQ(ToErrorCode(SettingResult::Inconsistent), ErrorCode::InvalidValue);
 }
 
+namespace
+{
+    TEST(CodecV1XkcTest, TheStateCarriesOnlyTheSensorsTheDeviceHas)
+    {
+        XkcState xkc;
+        xkc.low = XkcReading{true, true};      // detecting water
+        const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel, SensorRange{}, nullptr, &xkc));
+
+        EXPECT_TRUE(doc["data"]["xkc"]["low"].as<bool>());
+        EXPECT_TRUE(doc["data"]["xkc"]["high"].isNull());
+        EXPECT_FALSE(doc["data"]["xkc"].containsKey("high"));
+    }
+
+    TEST(CodecV1XkcTest, AnUnconfirmedSensorIsNull)
+    {
+        XkcState xkc;
+        xkc.low = XkcReading{false, false};
+        xkc.high = XkcReading{true, false};
+        const auto doc = Parse(EncodeTankXkcEvent(xkc));
+
+        EXPECT_STREQ(doc["event"], "tank.xkc");
+        EXPECT_TRUE(doc["data"].containsKey("low"));
+        EXPECT_TRUE(doc["data"]["low"].isNull());
+        EXPECT_FALSE(doc["data"]["high"].as<bool>());
+    }
+
+    TEST(CodecV1XkcTest, WithoutXkcTheStateHasNoXkcBlock)
+    {
+        const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel));
+        EXPECT_FALSE(doc["data"].containsKey("xkc"));
+    }
+
+    TEST(CodecV1XkcTest, TheLevelCarriesTheTankHeightWhenKnown)
+    {
+        const auto with = Parse(EncodeTankLevelEvent(true, 52.34f, 140.0f));
+        EXPECT_NEAR(with["data"]["heightCm"].as<float>(), 140.0f, 0.001f);
+
+        const auto without = Parse(EncodeTankLevelEvent(true, 52.34f));
+        EXPECT_FALSE(without["data"].containsKey("heightCm"));
+    }
+}
+
 #include "../support/Main.h"

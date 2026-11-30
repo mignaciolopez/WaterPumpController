@@ -63,10 +63,22 @@ namespace CE::Adapters::Codec
         out["cooldownAt"] = pump.timeStampCooldown;
     }
 
-    void FillLevel(const JsonObject out, const bool valid, const float cm)
+    void FillLevel(const JsonObject out, const bool valid, const float cm, const float heightCm)
     {
         if (valid) out["cm"] = std::round(cm * 10.0f) / 10.0f;
         else out["cm"] = nullptr;
+        if (heightCm > 0.0f) out["heightCm"] = std::round(heightCm * 10.0f) / 10.0f;
+    }
+
+    void FillXkc(const JsonObject out, const XkcState& xkc)
+    {
+        const auto put = [out](const char* name, const std::optional<XkcReading>& reading) {
+            if (!reading.has_value()) return;
+            if (reading->known) out[name] = reading->detecting;
+            else out[name] = nullptr;
+        };
+        put("low", xkc.low);
+        put("high", xkc.high);
     }
 
     void FillSettings(const JsonObject out, const Settings& settings)

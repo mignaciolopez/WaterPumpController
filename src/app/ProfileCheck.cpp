@@ -27,6 +27,9 @@ namespace CE::App
         if (HasWeather(p) && p.weatherPin == kNoPin)
             report.errors.push_back("the weather sensor needs its data pin");
 
+        if (p.remoteSensors && !p.network)
+            report.errors.push_back("taking data from a sensor node needs the network");
+
         if (p.network && p.httpPort == 0)
             report.errors.push_back("the network needs an HTTP port");
 

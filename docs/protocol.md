@@ -93,6 +93,18 @@ start-up. Only sent by devices that have a DHT sensor. All three values are `nul
 {"event":"tank.weather","data":{"temperatureC":null,"humidity":null,"heatIndexC":null}}
 ```
 
+### `tank.xkc`
+The XKC level sensors: `true` when a sensor detects water, `false` when it does not, `null` while its state is not confirmed
+(just started, or the sensor node that has it cannot be reached). Only the sensors the device has (or its sensor node has) are
+in `data`. Sent when a state changes and once after start-up. The same object is `xkc` in the state.
+```json
+{"event":"tank.xkc","data":{"low":true,"high":false}}
+{"event":"tank.xkc","data":{"low":null,"high":null}}
+```
+
+The `level` object also carries `heightCm`, the height of the tank it belongs to, so a client can show a percentage:
+`{"cm":52.3,"heightCm":140.0}`.
+
 ### `settings.changed`
 Same data object as the `settings.get` response.
 

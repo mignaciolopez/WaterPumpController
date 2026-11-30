@@ -31,6 +31,7 @@ namespace CE::App
         /* ledYellowGreen */ 110,
 
         /* network        */ true,
+        /* remoteSensors  */ false,
         /* wifiSsid       */ WIFI_SSID,
         /* wifiPassword   */ WIFI_PASS,
         /* ntpServer      */ "pool.ntp.org",

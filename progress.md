@@ -357,6 +357,18 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 - `SerialFor` returns `Serial1` on a chip with only two UARTs (`Serial2` does not exist on the C3).
 - Not tried on the board. First flash: hold BOOT while plugging in the USB cable.
 
+## Sensor node link: take level, weather and XKC states from another device (not committed yet)
+- New: the state has an `xkc` block (`low`/`high`: true, false or null) and the level carries `heightCm`; WebSocket event `tank.xkc`; `/info` features are dynamic (`level`, `weather`, `xkc`) and also say what is local (`xkcLocal`, `levelLocal`, `weatherLocal`) and whether the device can have a node (`remote`).
+- Master side: profile flag `remoteSensors` (on in `Esp32UDevKit`), `GET/PUT /api/v1/remote` (address, IPv4 only, saved in flash), setting `remoteTimeoutS` (default 10, 2..120). `RemoteClient` (own task, 1 s polling of the node's `/api/v1/state`, `HTTPClient`), `RemoteSensors` (latest answer, freshness), `RemoteFloatSwitch` (an `IFloatSwitch` that is unknown when the data is stale), `RemoteCodec` (decodes the node's state). `Controller::ApplyRemote` feeds level/weather and exposes `Xkc()`.
+- Safety: `PumpController::Update` now stops a running pump at once when a sensor becomes unknown (the node cannot be reached) and does nothing while it is; with sensors expected from a node the pump cannot be started by hand until they are known.
+- Settings: instead of syncing them to the node, each device keeps its own. Settings the device cannot use are greyed out and disabled with the reason (and a link to the node for sensor settings).
+- Web page: XKC widget (like level and weather), Sensor node card in Admin, node status row in Device, widgets appear when the data is known. Checked in headless Chrome against a fake device (three scenarios); not tried on the boards.
+- Flash use is now about 86% of an app slot (1.13 MB of 1.31 MB): the next big feature may need a custom partition table.
+
+## Sensor node: the LED, and widgets shown at once (not committed yet)
+- The LED: sensor node lost (no answer for longer than `remoteTimeoutS`, counted from the last answer, or from when the network came up if it never answered) = **red, steady**; the node's values missing (not answered yet, or an answer without a valid value) = green/red breathing fast **at once** (no startup grace); the device's own sensors keep the grace period; XKC states not confirmed are a new reason for the breathing.
+- Whatever is polled from the node is shown from the moment the address is set (level, weather and XKC cards with a spinner and "waiting"), until an answer says the node does not have it.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

@@ -338,6 +338,74 @@ namespace
         EXPECT_TRUE(relay.on);
     }
 
+    TEST_F(PumpControllerTest, ARunningPumpIsStoppedWhenASensorIsLost)
+    {
+        NeedWater();
+        pump.Update();
+        ASSERT_TRUE(relay.on);
+
+        high.known = false;                           // the device that has the sensor cannot be reached
+        pump.Update();
+
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(pump.Mode(), PumpMode::Idle);
+    }
+
+    TEST_F(PumpControllerTest, ALostSensorStopsThePumpEvenBeforeTheMinimumRunTime)
+    {
+        NeedWater();
+        pump.Update();
+        ASSERT_TRUE(relay.on);
+
+        low.known = false;
+        clock.now += 1;                               // 1 s after the start: a normal stop would be refused
+        pump.Update();
+
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(PumpControllerTest, ThePumpDoesNotRestartWhileASensorIsStillLost)
+    {
+        NeedWater();
+        high.known = false;
+
+        pump.Update();
+        clock.now += 60;
+        pump.Update();
+
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(PumpControllerTest, ThePumpRunsAgainOnceTheSensorsAreBack)
+    {
+        NeedWater();
+        pump.Update();
+        high.known = false;
+        pump.Update();
+        ASSERT_FALSE(relay.on);
+
+        clock.now += 11;                              // past the minimum rest
+        high.known = true;
+        pump.Update();
+
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(PumpControllerTest, SensorsCanBeChangedWhileRunning)
+    {
+        PumpController bare{relay, nullptr, nullptr, clock, store, log, config};
+        bare.Begin();
+        bare.Update();
+        EXPECT_FALSE(relay.on);                       // no sensors: nothing starts it
+
+        low.wet = false;
+        high.wet = false;
+        bare.SetSensors(&low, &high);                 // now it has them
+        bare.Update();
+
+        EXPECT_TRUE(relay.on);
+    }
+
     TEST_F(PumpControllerTest, LockoutStopsARunningPumpAtOnceAndKeepsItOffForTheGivenTime)
     {
         NeedWater();

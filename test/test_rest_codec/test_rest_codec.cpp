@@ -280,4 +280,89 @@ TEST(RestCodecEncodeTest, HttpStatusMapping)
     EXPECT_EQ(HttpStatus(ErrorCode::Internal), 500);
 }
 
+namespace
+{
+    TEST(RestCodecXkcTest, TheStateCarriesTheXkcSensorsAndTheTankHeight)
+    {
+        XkcState xkc;
+        xkc.low = XkcReading{true, false};
+        xkc.high = XkcReading{true, true};
+        const LevelState level{true, 52.0f, 140.0f};
+
+        const auto doc = Parse(EncodeState(&kPump, &level, SensorRange{}, nullptr, &xkc));
+
+        EXPECT_FALSE(doc["xkc"]["low"].as<bool>());
+        EXPECT_TRUE(doc["xkc"]["high"].as<bool>());
+        EXPECT_NEAR(doc["level"]["heightCm"].as<float>(), 140.0f, 0.001f);
+    }
+
+    TEST(RestCodecXkcTest, WithoutXkcTheStateHasNoXkcBlock)
+    {
+        EXPECT_FALSE(Parse(EncodeState(&kPump, &kLevel)).containsKey("xkc"));
+    }
+}
+
+namespace
+{
+    TEST(RestCodecRemoteTest, DecodesAnAddress)
+    {
+        std::string address = "keep";
+        const std::string body = R"({"address":"192.168.100.50"})";
+        ASSERT_EQ(DecodeRemoteBody(body.c_str(), body.size(), address), ErrorCode::None);
+        EXPECT_EQ(address, "192.168.100.50");
+    }
+
+    TEST(RestCodecRemoteTest, AnEmptyAddressClearsIt)
+    {
+        std::string address = "keep";
+        const std::string body = R"({"address":""})";
+        ASSERT_EQ(DecodeRemoteBody(body.c_str(), body.size(), address), ErrorCode::None);
+        EXPECT_EQ(address, "");
+    }
+
+    TEST(RestCodecRemoteTest, RejectsBadBodies)
+    {
+        std::string address = "keep";
+        auto decode = [&](const std::string& body) { return DecodeRemoteBody(body.c_str(), body.size(), address); };
+
+        EXPECT_EQ(decode("nope"), ErrorCode::BadRequest);
+        EXPECT_EQ(decode("[]"), ErrorCode::BadRequest);
+        EXPECT_EQ(decode("{}"), ErrorCode::BadRequest);
+        EXPECT_EQ(decode(R"({"address":5})"), ErrorCode::BadRequest);
+        EXPECT_EQ(decode(R"({"address":"1.2.3.4","port":80})"), ErrorCode::UnknownField);
+        EXPECT_EQ(decode(R"({"address":"node.local"})"), ErrorCode::InvalidValue);
+        EXPECT_EQ(decode(R"({"address":"1.2.3"})"), ErrorCode::InvalidValue);
+        EXPECT_EQ(address, "keep");                     // nothing changed by a refused body
+    }
+
+    TEST(RestCodecRemoteTest, TheLinkIsEncoded)
+    {
+        RemoteStatus status;
+        status.address = "192.168.100.50";
+        status.linked = true;
+        status.everLinked = true;
+        status.lastContactS = 2;
+        status.timeoutS = 10;
+
+        const auto doc = Parse(EncodeRemote(status));
+        EXPECT_STREQ(doc["address"], "192.168.100.50");
+        EXPECT_TRUE(doc["linked"].as<bool>());
+        EXPECT_EQ(doc["lastContactS"].as<int>(), 2);
+        EXPECT_EQ(doc["timeoutS"].as<int>(), 10);
+        EXPECT_TRUE(doc["error"].isNull());
+    }
+
+    TEST(RestCodecRemoteTest, WithoutAContactTheLastContactIsNullAndTheErrorIsShown)
+    {
+        RemoteStatus status;
+        status.address = "192.168.100.50";
+        status.error = "no answer";
+
+        const auto doc = Parse(EncodeRemote(status));
+        EXPECT_FALSE(doc["linked"].as<bool>());
+        EXPECT_TRUE(doc["lastContactS"].isNull());
+        EXPECT_STREQ(doc["error"], "no answer");
+    }
+}
+
 #include "../support/Main.h"
