@@ -383,6 +383,9 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 - WiFi widget on Status: name, address, latency to the gateway and signal. `GET /api/v1/wifi` gained `gateway` and `latencyMs`; the network task pings the gateway every 5 s (`WifiNetwork::PingGatewayMs`) and the watchdog keeps its own period (`watchdogDelayS`).
 - Checked in headless Chrome against a fake device; not tried on the boards. Flash use is now about 88% of an app slot.
 
+## 100 % is where the sensor can still read (not committed yet)
+- The A02YYUW limits (3 cm / 450 cm) stay in the adapters (`MinDistanceCm`/`MaxDistanceCm`); `Tank` and `Controller` get them (`SetSensorRange`). New setting `distanceMarginCm` (default 2) replaces `maxLevelCm`: `MaxLevelCm = heightCm - (3 + margin)`, the level is clamped to it and the page shows `cm / level.maxCm` (so a 20 cm tank with water at 5 cm from the sensor is 100 %). `level.maxCm` travels in the state, the `tank.level` event and from the sensor node. The pump level rule stops at `MaxLevelCm`. Consistency is now `criticalLevelCm < minLevelCm < heightCm`.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

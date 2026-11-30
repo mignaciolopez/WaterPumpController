@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "core/SensorRange.h"
+
 #include "core/PumpController.h"
 #include "core/ports/IStore.h"
 
@@ -16,7 +18,7 @@ namespace CE::Core
         int32_t heightCm                 = 140;  // tank height = max distance to measure
         int32_t criticalLevelCm          = 20;   // start pumping even at night at or below this level
         int32_t minLevelCm               = 50;   // start pumping at or below this level
-        int32_t maxLevelCm               = 130;  // stop pumping at or above this level
+        int32_t distanceMarginCm         = 2;    // stay this far from the closest distance the sensor can read: the level never goes above height - (min + margin)
         int32_t filteredDistanceOffsetCm = 0;    // distance sensor offset
 
         // Sampling
@@ -100,6 +102,10 @@ namespace CE::Core
     PumpConfig PumpConfigFrom(const Settings& settings);
 
     /// Water level above the tank bottom from a measured distance (sensor on top, looking down).
-    /// level = height - (distance + offset), clamped to 0..height.
-    float LevelFromDistanceCm(float distanceCm, const Settings& settings);
+    /// level = height - (distance + offset), clamped to 0..MaxLevelCm.
+    float LevelFromDistanceCm(float distanceCm, const Settings& settings, const SensorRange& range = {});
+
+    /// The highest level the distance sensor can show: the tank height minus the sensor's closest distance and the margin
+    /// (the margin keeps a reading in the sensor's range before it reaches the limit). 100 % of the tank.
+    float MaxLevelCm(const Settings& settings, const SensorRange& range = {});
 }

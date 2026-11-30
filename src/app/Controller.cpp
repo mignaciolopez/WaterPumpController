@@ -88,13 +88,13 @@ namespace CE::App
             if (changed) ++_revision;
         }
 
-        if (_remoteHasLevel) _remoteLevel = LevelState{fresh && snapshot.levelValid, snapshot.levelCm, snapshot.heightCm};
+        if (_remoteHasLevel) _remoteLevel = LevelState{fresh && snapshot.levelValid, snapshot.levelCm, snapshot.heightCm, snapshot.maxCm};
         if (_remoteHasWeather && !_hasWeatherSensor) _weather = fresh && snapshot.weather.valid ? snapshot.weather : WeatherSample{};
     }
 
     LevelState Controller::Level() const
     {
-        if (_hasLevelSensor) return LevelState{_tank.HasLevel(), _tank.LevelCm(), static_cast<float>(_settings.heightCm)};
+        if (_hasLevelSensor) return LevelState{_tank.HasLevel(), _tank.LevelCm(), static_cast<float>(_settings.heightCm), _tank.MaxLevelCm()};
         if (_remoteActive && _remoteHasLevel) return _remoteLevel;
         return LevelState{};
     }
@@ -390,13 +390,14 @@ namespace CE::App
         const LevelState level = Level();
         const bool levelValid = level.valid;
         const float levelCm = levelValid ? Rounded(level.cm) : 0.0f;
-        if (HasLevelSensor() && (!_published || levelValid != _lastLevelValid || levelCm != _lastLevelCm || level.heightCm != _lastLevelHeightCm))
+        if (HasLevelSensor() && (!_published || levelValid != _lastLevelValid || levelCm != _lastLevelCm || level.heightCm != _lastLevelHeightCm || level.maxCm != _lastLevelMaxCm))
         {
             _lastLevelValid = levelValid;
             _lastLevelCm = levelCm;
             _lastLevelHeightCm = level.heightCm;
+            _lastLevelMaxCm = level.maxCm;
             ++_revision;
-            _sink.Broadcast(Codec::EncodeTankLevelEvent(levelValid, levelCm, level.heightCm));
+            _sink.Broadcast(Codec::EncodeTankLevelEvent(levelValid, levelCm, level.heightCm, level.maxCm));
         }
 
         const XkcState xkc = Xkc();

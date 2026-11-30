@@ -14,7 +14,7 @@ namespace CE::Core
         if (!context.hasLevel) return RuleAction::NoOpinion;
 
         if (context.pumpOn)
-            return context.levelCm >= context.settings.maxLevelCm ? RuleAction::WantOff : RuleAction::NoOpinion;
+            return context.levelCm >= context.maxLevelCm ? RuleAction::WantOff : RuleAction::NoOpinion;
 
         return context.levelCm <= context.settings.minLevelCm ? RuleAction::WantOn : RuleAction::NoOpinion;
     }

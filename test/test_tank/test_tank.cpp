@@ -27,6 +27,7 @@ namespace
         void SetUp() override
         {
             settings.medianWindow = 3;
+            tank.SetSensorRange({3.0f, 450.0f});   // the A02YYUW: with the margin of 2 cm the highest level is 140 - 5 = 135
             low.wet = true; // float switches say there is enough water; rules decide via the level
             pump.Begin();
             ASSERT_TRUE(tank.AddRule(levelRule));
@@ -127,7 +128,7 @@ namespace
         ASSERT_TRUE(relay.on);
 
         clock.Advance(30);
-        Feed(10); // level 130
+        Feed(5); // level 135: the highest the sensor can show
         tank.Update();
 
         EXPECT_FALSE(relay.on);
@@ -140,7 +141,7 @@ namespace
         ASSERT_TRUE(relay.on);
 
         clock.Advance(3);
-        Feed(10);
+        Feed(5);
         tank.Update();
         EXPECT_TRUE(relay.on); // too soon, asked again next update
 

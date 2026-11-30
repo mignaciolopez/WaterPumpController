@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "core/PumpController.h"
+#include "core/SensorRange.h"
 #include "core/Settings.h"
 
 namespace CE::Core
@@ -42,7 +43,8 @@ namespace CE::Core
     {
         bool valid = false;
         float cm = 0.0f;
-        float heightCm = 0.0f;   // the height of the tank the level belongs to (0 = not known), so a client can show a percentage
+        float heightCm = 0.0f;   // the height of the tank the level belongs to (0 = not known)
+        float maxCm = 0.0f;      // the highest level the sensor can show (0 = not known): 100 % of the tank, so a client can show a percentage
     };
 
     /// What one XKC level sensor says. `known` is false while its state is not confirmed (or, for a sensor on another
@@ -69,17 +71,6 @@ namespace CE::Core
             };
             return same(low, other.low) && same(high, other.high);
         }
-    };
-
-    /// What the distance sensor can measure, so a client can scale its display. 0/0 = not known (left out).
-    /// The level is `heightCm - distance`, so it ranges from `max(0, heightCm - maxDistanceCm)` up to
-    /// `heightCm - minDistanceCm`.
-    struct SensorRange
-    {
-        float minDistanceCm = 0.0f;
-        float maxDistanceCm = 0.0f;
-
-        bool IsKnown() const { return maxDistanceCm > 0.0f; }
     };
 
     enum class CommandType : uint8_t

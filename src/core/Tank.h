@@ -38,6 +38,10 @@ namespace CE::Core
         bool HasLevel() const { return _filter.Ready(); }
         float LevelCm() const;
 
+        /// What the distance sensor can measure (its hardware limits); the level and its maximum depend on them.
+        void SetSensorRange(const SensorRange& range) { _range = range; }
+        float MaxLevelCm() const { return CE::Core::MaxLevelCm(_settings, _range); }
+
         /// Median of the distance readings (cm). Only valid when HasLevel().
         float MedianDistanceCm() const { return _filter.Median(); }
 
@@ -46,6 +50,7 @@ namespace CE::Core
         IClock& _clock;
         const Settings& _settings;
         LevelFilter _filter;
+        SensorRange _range;
         const IRule* _rules[kMaxRules] = {};
         size_t _ruleCount = 0;
         bool _rulesMayStart = false;

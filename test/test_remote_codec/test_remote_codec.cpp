@@ -17,13 +17,14 @@ namespace
     TEST(RemoteCodecTest, ReadsAFullStateOfASensorNode)
     {
         RemoteSnapshot s;
-        ASSERT_TRUE(Decode(R"({"level":{"cm":52.3,"heightCm":140},"sensor":{"minDistanceCm":3,"maxDistanceCm":450},)"
+        ASSERT_TRUE(Decode(R"({"level":{"cm":52.3,"heightCm":140,"maxCm":135},"sensor":{"minDistanceCm":3,"maxDistanceCm":450},)"
                            R"("weather":{"temperatureC":23.4,"humidity":61,"heatIndexC":23.9},"xkc":{"low":true,"high":false}})", s));
 
         EXPECT_TRUE(s.hasLevel);
         EXPECT_TRUE(s.levelValid);
         EXPECT_NEAR(s.levelCm, 52.3f, 0.001f);
         EXPECT_NEAR(s.heightCm, 140.0f, 0.001f);
+        EXPECT_NEAR(s.maxCm, 135.0f, 0.001f);
         EXPECT_TRUE(s.hasWeather);
         EXPECT_TRUE(s.weather.valid);
         EXPECT_NEAR(s.weather.temperatureC, 23.4f, 0.001f);

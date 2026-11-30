@@ -13,6 +13,7 @@ namespace CE::Core
         bool  pumpOn    = false;
         bool  timeValid = false;
         int   localHour = 0;
+        float maxLevelCm = 0.0f;   // the highest level the sensor can show (100 % of the tank): the pump stops there
     };
 
     enum class RuleAction : uint8_t
@@ -37,7 +38,7 @@ namespace CE::Core
     /// True when `hour` lies in the night window. The window may span midnight (e.g. 22 -> 8).
     bool IsNightHour(int hour, int startHour, int endHour);
 
-    /// Start at or below minLevelCm, stop at or above maxLevelCm.
+    /// Start at or below minLevelCm, stop at the highest level the sensor can show.
     class LevelRule final : public IRule
     {
     public:

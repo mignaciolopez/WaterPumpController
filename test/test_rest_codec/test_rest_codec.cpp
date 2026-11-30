@@ -72,7 +72,7 @@ TEST(RestCodecDecodeTest, PumpBodyTooLargeIsRejected)
 TEST(RestCodecDecodeTest, SettingsBodyCollectsValues)
 {
     Command c;
-    ASSERT_EQ(SettingsBody(R"({"minLevelCm":90,"maxLevelCm":100,"utcOffsetHours":-5})", c), ErrorCode::None);
+    ASSERT_EQ(SettingsBody(R"({"minLevelCm":90,"heightCm":100,"utcOffsetHours":-5})", c), ErrorCode::None);
 
     EXPECT_EQ(c.type, CommandType::SettingsSet);
     ASSERT_EQ(c.valueCount, 3u);

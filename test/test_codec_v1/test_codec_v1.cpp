@@ -64,7 +64,7 @@ TEST(CodecV1DecodeTest, StateAndSettingsGetNeedNoData)
 
 TEST(CodecV1DecodeTest, SettingsSetCollectsAllValues)
 {
-    const auto r = Decode(R"({"cmd":"settings.set","id":3,"data":{"minLevelCm":90,"maxLevelCm":100}})");
+    const auto r = Decode(R"({"cmd":"settings.set","id":3,"data":{"minLevelCm":90,"heightCm":100}})");
 
     ASSERT_EQ(r.error, ErrorCode::None);
     EXPECT_EQ(r.command.type, CommandType::SettingsSet);
@@ -74,7 +74,7 @@ TEST(CodecV1DecodeTest, SettingsSetCollectsAllValues)
     for (size_t i = 0; i < r.command.valueCount; ++i)
     {
         if (std::string(r.command.values[i].name) == "minLevelCm") min = r.command.values[i].value;
-        if (std::string(r.command.values[i].name) == "maxLevelCm") max = r.command.values[i].value;
+        if (std::string(r.command.values[i].name) == "heightCm") max = r.command.values[i].value;
     }
     EXPECT_EQ(min, 90);
     EXPECT_EQ(max, 100);
@@ -417,6 +417,10 @@ namespace
 
         const auto without = Parse(EncodeTankLevelEvent(true, 52.34f));
         EXPECT_FALSE(without["data"].containsKey("heightCm"));
+        EXPECT_FALSE(without["data"].containsKey("maxCm"));
+
+        const auto full = Parse(EncodeTankLevelEvent(true, 52.34f, 140.0f, 135.0f));
+        EXPECT_NEAR(full["data"]["maxCm"].as<float>(), 135.0f, 0.001f);
     }
 }
 

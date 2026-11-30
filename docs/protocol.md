@@ -62,7 +62,7 @@ Turn the pump on or off. Safety rules still apply: a start can be refused (`PUMP
 Updates one or more settings **atomically**: either all values are applied or none. Values must be
 integers (settings may be negative where the range allows). Up to 24 values per command. On success a `settings.changed` event follows.
 ```json
-{"cmd":"settings.set","id":3,"data":{"minLevelCm":90,"maxLevelCm":100}}
+{"cmd":"settings.set","id":3,"data":{"minLevelCm":90,"heightCm":100}}
 {"id":3,"ok":true}
 {"id":3,"ok":false,"err":"INVALID_VALUE"}
 ```
@@ -115,7 +115,7 @@ Same data object as the `settings.get` response.
 | `heightCm` | 140 | 20..450 | Tank height |
 | `criticalLevelCm` | 20 | 0..450 | Currently unused (night mode is off) |
 | `minLevelCm` | 50 | 0..450 | Currently unused |
-| `maxLevelCm` | 130 | 0..450 | Currently unused (the distance sensor no longer stops the pump) |
+| `distanceMarginCm` | 2 | 0..15 | Distance kept from the closest distance the sensor reads (3 cm for the A02YYUW): the tank is 100 % full at `heightCm` - 3 - this margin (`level.maxCm`) |
 | `filteredDistanceOffsetCm` | 0 | 0..100 | Distance sensor offset |
 | `radarDelayS` | 1 | 1..3600 | Seconds between distance readings |
 | `medianWindow` | 5 | 1..15 | Readings used for the median |
@@ -133,7 +133,7 @@ Same data object as the `settings.get` response.
 | `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor must read the same before the pump reacts (0 = at once) |
 | `logRoutineRequests` | 0 | 0..1 | 1 = log the web page's routine reads (`GET` info, state, settings, wifi, log) |
 
-Rule between settings: `criticalLevelCm < minLevelCm < maxLevelCm <= heightCm`.
+Rule between settings: `criticalLevelCm < minLevelCm < heightCm`.
 The table in `src/core/Settings.cpp` is the source of truth; this table must match it.
 
 ## Error codes

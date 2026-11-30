@@ -60,8 +60,8 @@ Other rules worth knowing:
 - The relay is switched **off first thing at boot**. After a reboot the pump counts as stopped, so the restart delay
   and any cooldown still apply.
 - The distance sensor **cannot start or stop the pump**. Only the XKC_Y23 sensors, the safety limits, or a manual command do.
-  The night mode and the early stop at `maxLevelCm` that used the distance sensor are switched off; the settings
-  `criticalLevelCm`, `minLevelCm`, `maxLevelCm`, `nightStartHour` and `nightEndHour` are still accepted and reported but
+  The night mode and the early stop by the distance sensor are switched off; the settings
+  `criticalLevelCm`, `minLevelCm`, `nightStartHour` and `nightEndHour` are still accepted and reported but
   **currently unused**. (`heightCm` and `filteredDistanceOffsetCm` still define the reported level.)
 - If the distance sensor fails, the level just becomes unknown (`null`). The pump keeps working from the XKC_Y23
   sensors.
@@ -270,14 +270,14 @@ to see its events arrive.
 ### Settings
 
 Change any of these with `PUT /api/v1/settings` (or `settings.set` over the WebSocket). They are saved in flash.
-Rule: `criticalLevelCm < minLevelCm < maxLevelCm <= heightCm`.
+Rule: `criticalLevelCm < minLevelCm < heightCm`.
 
 | Name | Default | Range | Meaning |
 |---|---|---|---|
 | `heightCm` | 140 | 20..450 | Tank height |
 | `criticalLevelCm` | 20 | 0..450 | *Currently unused* (night mode is off) |
 | `minLevelCm` | 50 | 0..450 | *Currently unused* |
-| `maxLevelCm` | 130 | 0..450 | *Currently unused* (the distance sensor no longer stops the pump) |
+| `distanceMarginCm` | 2 | 0..15 | Distance kept from the closest distance the sensor reads (3 cm for the A02YYUW). The tank is 100 % full at `heightCm` - 3 - this margin (`level.maxCm`) |
 | `filteredDistanceOffsetCm` | 0 | 0..100 | Distance sensor offset |
 | `radarDelayS` | 1 | 1..3600 | Seconds between distance readings |
 | `medianWindow` | 5 | 1..15 | Readings used for the median |

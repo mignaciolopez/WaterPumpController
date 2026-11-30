@@ -153,6 +153,7 @@ namespace CE::App
         void SetSensorRange(const Core::SensorRange& range)
         {
             _sensorRange = range;
+            _tank.SetSensorRange(range);
             ++_revision;   // the cached state changed
         }
         const Core::SensorRange& GetSensorRange() const { return _sensorRange; }
@@ -228,6 +229,7 @@ namespace CE::App
         bool _lastLevelValid = false;
         float _lastLevelCm = 0.0f;
         float _lastLevelHeightCm = 0.0f;
+        float _lastLevelMaxCm = 0.0f;
         bool _xkcPublished = false;
         Core::XkcState _lastXkc;
 

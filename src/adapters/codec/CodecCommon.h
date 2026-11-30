@@ -25,7 +25,7 @@ namespace CE::Adapters::Codec
 
     /// `cm` is null when the level is unknown. 0.1 cm resolution.
     /// `heightCm` > 0 adds the tank height to the level, so a client can show a percentage.
-    void FillLevel(JsonObject out, bool valid, float cm, float heightCm = 0.0f);
+    void FillLevel(JsonObject out, bool valid, float cm, float heightCm = 0.0f, float maxCm = 0.0f);
 
     /// {"low": true|false|null, "high": ...}: only the sensors the device has; null while the state is not confirmed.
     void FillXkc(JsonObject out, const Core::XkcState& xkc);

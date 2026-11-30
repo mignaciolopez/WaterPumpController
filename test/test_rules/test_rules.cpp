@@ -10,7 +10,7 @@ namespace
     RuleContext MakeContext(const Settings& s, const bool hasLevel, const float level, const bool pumpOn = false,
                             const bool timeValid = true, const int hour = 12)
     {
-        return RuleContext{s, hasLevel, level, pumpOn, timeValid, hour};
+        return RuleContext{s, hasLevel, level, pumpOn, timeValid, hour, 130.0f};   // 130 = the highest level the sensor can show
     }
 }
 

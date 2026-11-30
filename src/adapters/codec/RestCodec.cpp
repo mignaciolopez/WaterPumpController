@@ -43,7 +43,7 @@ namespace CE::Adapters::RestCodec
     {
         JsonDocument doc;
         if (pump != nullptr) Codec::FillPump(doc["pump"].to<JsonObject>(), *pump);
-        if (level != nullptr) Codec::FillLevel(doc["level"].to<JsonObject>(), level->valid, level->cm, level->heightCm);
+        if (level != nullptr) Codec::FillLevel(doc["level"].to<JsonObject>(), level->valid, level->cm, level->heightCm, level->maxCm);
         if (sensor.IsKnown()) Codec::FillSensor(doc["sensor"].to<JsonObject>(), sensor);
         if (weather != nullptr) Codec::FillWeather(doc["weather"].to<JsonObject>(), *weather);
         if (xkc != nullptr) Codec::FillXkc(doc["xkc"].to<JsonObject>(), *xkc);

@@ -11,8 +11,8 @@ namespace CE::Core
         constexpr SettingField kSettingFields[] = {
             {"heightCm",                  &Settings::heightCm,                 20,  450,  "Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance."},
             {"criticalLevelCm",           &Settings::criticalLevelCm,          0,   450,  "Currently unused (night mode is off). Must stay below minLevelCm."},
-            {"minLevelCm",                &Settings::minLevelCm,               0,   450,  "Currently unused. Must stay between criticalLevelCm and maxLevelCm."},
-            {"maxLevelCm",                &Settings::maxLevelCm,               0,   450,  "Currently unused (the distance sensor no longer stops the pump). Must stay at or below heightCm."},
+            {"minLevelCm",                &Settings::minLevelCm,               0,   450,  "Currently unused. Must stay above criticalLevelCm."},
+            {"distanceMarginCm",          &Settings::distanceMarginCm,         0,   15,   "Distance to keep from the closest distance the sensor can read (3 cm for the A02YYUW), so it still reads before reaching its limit. The tank is 100 % full at heightCm minus that distance minus this margin."},
             {"filteredDistanceOffsetCm",  &Settings::filteredDistanceOffsetCm, 0,   100,  "Added to the measured distance before the level is computed, in cm."},
             {"radarDelayS",               &Settings::radarDelayS,              1,   3600, "Seconds between distance readings."},
             {"medianWindow",              &Settings::medianWindow,             1,   15,   "Number of distance readings the median is taken over."},
@@ -73,8 +73,7 @@ namespace CE::Core
     bool IsConsistent(const Settings& settings)
     {
         return settings.criticalLevelCm < settings.minLevelCm &&
-               settings.minLevelCm < settings.maxLevelCm &&
-               settings.maxLevelCm <= settings.heightCm;
+               settings.minLevelCm < settings.heightCm;
     }
 
     SettingResult SetSettings(Settings& settings, const SettingUpdate* updates, const size_t count)
@@ -143,9 +142,15 @@ namespace CE::Core
         return config;
     }
 
-    float LevelFromDistanceCm(const float distanceCm, const Settings& settings)
+    float MaxLevelCm(const Settings& settings, const SensorRange& range)
+    {
+        const float closest = range.minDistanceCm + static_cast<float>(settings.distanceMarginCm);
+        return std::max(0.0f, static_cast<float>(settings.heightCm) - closest);
+    }
+
+    float LevelFromDistanceCm(const float distanceCm, const Settings& settings, const SensorRange& range)
     {
         const float level = static_cast<float>(settings.heightCm) - (distanceCm + settings.filteredDistanceOffsetCm);
-        return std::clamp(level, 0.0f, static_cast<float>(settings.heightCm));
+        return std::clamp(level, 0.0f, MaxLevelCm(settings, range));
     }
 }

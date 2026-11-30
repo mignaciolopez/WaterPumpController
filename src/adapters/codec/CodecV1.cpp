@@ -98,7 +98,7 @@ namespace CE::Adapters::CodecV1
         doc["ok"] = true;
         const JsonObject data = doc["data"].to<JsonObject>();
         if (pump != nullptr) Codec::FillPump(data["pump"].to<JsonObject>(), *pump);
-        if (level != nullptr) Codec::FillLevel(data["level"].to<JsonObject>(), level->valid, level->cm, level->heightCm);
+        if (level != nullptr) Codec::FillLevel(data["level"].to<JsonObject>(), level->valid, level->cm, level->heightCm, level->maxCm);
         if (sensor.IsKnown()) Codec::FillSensor(data["sensor"].to<JsonObject>(), sensor);
         if (weather != nullptr) Codec::FillWeather(data["weather"].to<JsonObject>(), *weather);
         if (xkc != nullptr) Codec::FillXkc(data["xkc"].to<JsonObject>(), *xkc);
@@ -122,11 +122,11 @@ namespace CE::Adapters::CodecV1
         return Serialize(doc);
     }
 
-    std::string EncodeTankLevelEvent(const bool levelValid, const float levelCm, const float heightCm)
+    std::string EncodeTankLevelEvent(const bool levelValid, const float levelCm, const float heightCm, const float maxCm)
     {
         JsonDocument doc;
         doc["event"] = "tank.level";
-        Codec::FillLevel(doc["data"].to<JsonObject>(), levelValid, levelCm, heightCm);
+        Codec::FillLevel(doc["data"].to<JsonObject>(), levelValid, levelCm, heightCm, maxCm);
         return Serialize(doc);
     }
 

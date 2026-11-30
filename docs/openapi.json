@@ -103,7 +103,7 @@
             }
           },
           "422": {
-            "description": "A value is not an integer, is out of range, or breaks criticalLevelCm < minLevelCm < maxLevelCm <= heightCm (INVALID_VALUE)",
+            "description": "A value is not an integer, is out of range, or breaks criticalLevelCm < minLevelCm < heightCm (INVALID_VALUE)",
             "content": {
               "application/json": {
                 "schema": {
@@ -682,7 +682,11 @@
           },
           "heightCm": {
             "type": "number",
-            "description": "The height of the tank this level belongs to, so a client can show a percentage. Left out while not known."
+            "description": "The height of the tank this level belongs to. Left out while not known."
+          },
+          "maxCm": {
+            "type": "number",
+            "description": "The highest level the distance sensor can show: heightCm minus the sensor's closest distance (3 cm for the A02YYUW) minus the setting distanceMarginCm. It is 100 % of the tank, so a client shows cm / maxCm. Left out while not known."
           }
         }
       },
@@ -848,12 +852,12 @@
       },
       "Settings": {
         "type": "object",
-        "description": "All settings. criticalLevelCm < minLevelCm < maxLevelCm <= heightCm must hold.",
+        "description": "All settings. criticalLevelCm < minLevelCm < heightCm must hold.",
         "required": [
           "heightCm",
           "criticalLevelCm",
           "minLevelCm",
-          "maxLevelCm",
+          "distanceMarginCm",
           "filteredDistanceOffsetCm",
           "radarDelayS",
           "medianWindow",
@@ -892,14 +896,14 @@
             "minimum": 0,
             "maximum": 450,
             "default": 50,
-            "description": "Currently unused. Must stay between criticalLevelCm and maxLevelCm."
+            "description": "Currently unused. Must stay above criticalLevelCm."
           },
-          "maxLevelCm": {
+          "distanceMarginCm": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 450,
-            "default": 130,
-            "description": "Currently unused (the distance sensor no longer stops the pump). Must stay at or below heightCm."
+            "maximum": 15,
+            "default": 2,
+            "description": "Distance to keep from the closest distance the sensor can read (3 cm for the A02YYUW), so it still reads before reaching its limit. The tank is 100 % full at heightCm minus that distance minus this margin."
           },
           "filteredDistanceOffsetCm": {
             "type": "integer",
@@ -1047,14 +1051,14 @@
             "minimum": 0,
             "maximum": 450,
             "default": 50,
-            "description": "Currently unused. Must stay between criticalLevelCm and maxLevelCm."
+            "description": "Currently unused. Must stay above criticalLevelCm."
           },
-          "maxLevelCm": {
+          "distanceMarginCm": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 450,
-            "default": 130,
-            "description": "Currently unused (the distance sensor no longer stops the pump). Must stay at or below heightCm."
+            "maximum": 15,
+            "default": 2,
+            "description": "Distance to keep from the closest distance the sensor can read (3 cm for the A02YYUW), so it still reads before reaching its limit. The tank is 100 % full at heightCm minus that distance minus this margin."
           },
           "filteredDistanceOffsetCm": {
             "type": "integer",

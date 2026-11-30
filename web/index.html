@@ -619,8 +619,8 @@ const ES = {
 const ES_SETTINGS = {
   heightCm: 'Distancia desde el sensor de distancia hasta el fondo del tanque vacío, en cm. El nivel informado es heightCm menos la distancia medida.',
   criticalLevelCm: 'Actualmente sin uso (el modo nocturno está desactivado). Debe ser menor que minLevelCm.',
-  minLevelCm: 'Actualmente sin uso. Debe estar entre criticalLevelCm y maxLevelCm.',
-  maxLevelCm: 'Actualmente sin uso (el sensor de distancia ya no detiene la bomba). Debe ser menor o igual que heightCm.',
+  minLevelCm: 'Actualmente sin uso. Debe ser mayor que criticalLevelCm.',
+  distanceMarginCm: 'Distancia que se mantiene del límite más cercano del sensor de distancia (3 cm para el A02YYUW), para que siga leyendo antes de llegar a él. El tanque está al 100 % en heightCm menos esa distancia menos este margen.',
   filteredDistanceOffsetCm: 'Se suma a la distancia medida antes de calcular el nivel, en cm.',
   radarDelayS: 'Segundos entre lecturas de distancia.',
   medianWindow: 'Cantidad de lecturas de distancia sobre las que se calcula la mediana.',
@@ -786,6 +786,7 @@ const FAULTS = {
 
 function renderStatus() {
   const height = (S.level && S.level.heightCm) || (S.settings ? S.settings.heightCm : null);   // the level says which tank it belongs to
+  const full = (S.level && S.level.maxCm) || height;                      // 100 %: the highest level the sensor can show (not the whole height)
   const reading = S.level ? S.level.cm : null;
   if (reading !== null && reading !== undefined) S.lastCm = reading;      // remembered for while the sensor has no valid reading
   const waiting = reading === null || reading === undefined;
@@ -795,7 +796,7 @@ function renderStatus() {
   $('levelSpin').classList.toggle('hidden', !waiting);
   $('levelBig').classList.toggle('old', waiting && cm !== null);
   if (cm !== null && height) {
-    const pct = Math.max(0, Math.min(100, cm / height * 100));
+    const pct = Math.max(0, Math.min(100, cm / full * 100));
     water.style.height = pct + '%';                                       // the tank keeps showing the last level
     $('levelPct').textContent = Math.round(pct);
     $('level').textContent = num(cm);
@@ -872,7 +873,7 @@ const SETTING_NEEDS = {
   pumpMinRunS: 'pump', pumpMinRestartS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
   nightStartHour: 'pump', nightEndHour: 'pump',
   xkcConfirmS: 'xkcLocal',
-  heightCm: 'levelLocal', criticalLevelCm: 'levelLocal', minLevelCm: 'levelLocal', maxLevelCm: 'levelLocal',
+  heightCm: 'levelLocal', criticalLevelCm: 'levelLocal', minLevelCm: 'levelLocal', distanceMarginCm: 'levelLocal',
   filteredDistanceOffsetCm: 'levelLocal', radarDelayS: 'levelLocal', medianWindow: 'levelLocal',
   weatherDelayS: 'weatherLocal',
   remoteTimeoutS: 'remote',

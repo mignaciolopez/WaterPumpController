@@ -28,7 +28,7 @@ namespace CE::Core
 
     float Tank::LevelCm() const
     {
-        return HasLevel() ? LevelFromDistanceCm(_filter.Median(), _settings) : 0.0f;
+        return HasLevel() ? LevelFromDistanceCm(_filter.Median(), _settings, _range) : 0.0f;
     }
 
     void Tank::Update()
@@ -40,7 +40,7 @@ namespace CE::Core
 
         const bool timeValid = _clock.IsSynced();
         const RuleContext context{_settings, HasLevel(), LevelCm(), _pump->State().isOn, timeValid,
-                                  timeValid ? _clock.LocalHour() : 0};
+                                  timeValid ? _clock.LocalHour() : 0, MaxLevelCm()};
 
         bool veto = false, wantOn = false, wantOff = false;
         for (size_t i = 0; i < _ruleCount; ++i)

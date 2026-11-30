@@ -88,8 +88,7 @@ TEST(SettingsTest, InconsistentLevelsAreRejected)
 {
     Settings s;
 
-    EXPECT_EQ(SetSetting(s, "minLevelCm", 130), SettingResult::Inconsistent); // min == max
-    EXPECT_EQ(SetSetting(s, "maxLevelCm", 141), SettingResult::Inconsistent); // max > height
+    EXPECT_EQ(SetSetting(s, "minLevelCm", 140), SettingResult::Inconsistent); // min == height
     EXPECT_EQ(SetSetting(s, "criticalLevelCm", 50), SettingResult::Inconsistent); // critical == min
     EXPECT_EQ(s.minLevelCm, 50);
 }
@@ -97,7 +96,7 @@ TEST(SettingsTest, InconsistentLevelsAreRejected)
 TEST(SettingsTest, BatchIsAtomicAndAllowsMovingRelatedFieldsTogether)
 {
     Settings s;
-    const SettingUpdate good[] = {{"minLevelCm", 90}, {"maxLevelCm", 100}, {"criticalLevelCm", 80}};
+    const SettingUpdate good[] = {{"minLevelCm", 90}, {"distanceMarginCm", 4}, {"criticalLevelCm", 80}};
     EXPECT_EQ(SetSettings(s, good, 3), SettingResult::Ok);
     EXPECT_EQ(s.minLevelCm, 90);
 
@@ -195,7 +194,26 @@ TEST(SettingsTest, LevelIsHeightMinusDistanceAndOffsetClamped)
 
     EXPECT_FLOAT_EQ(LevelFromDistanceCm(500.0f, s), 0.0f);
     EXPECT_FLOAT_EQ(LevelFromDistanceCm(0.0f, s), 135.0f);
-    EXPECT_FLOAT_EQ(LevelFromDistanceCm(-50.0f, s), 140.0f);
+    EXPECT_FLOAT_EQ(LevelFromDistanceCm(-50.0f, s), 138.0f);   // never above the highest level (no sensor range known: only the margin)
+}
+
+TEST(SettingsTest, TheTankIsFullWhereTheSensorCanStillRead)
+{
+    Settings s;                       // height 140, margin 2
+    const SensorRange a02yyuw{3.0f, 450.0f};
+
+    EXPECT_FLOAT_EQ(MaxLevelCm(s, a02yyuw), 135.0f);                 // 140 - (3 + 2)
+    EXPECT_FLOAT_EQ(LevelFromDistanceCm(5.0f, s, a02yyuw), 135.0f);  // the closest it is asked to read: 100 %
+    EXPECT_FLOAT_EQ(LevelFromDistanceCm(3.0f, s, a02yyuw), 135.0f);  // inside the margin: still 100 %, never above it
+    EXPECT_FLOAT_EQ(LevelFromDistanceCm(6.0f, s, a02yyuw), 134.0f);
+
+    s.distanceMarginCm = 0;
+    EXPECT_FLOAT_EQ(MaxLevelCm(s, a02yyuw), 137.0f);
+
+    s.heightCm = 20;                  // a tank 20 cm deep, water at 5 cm from the sensor: full
+    s.distanceMarginCm = 2;
+    EXPECT_FLOAT_EQ(MaxLevelCm(s, a02yyuw), 15.0f);
+    EXPECT_FLOAT_EQ(LevelFromDistanceCm(5.0f, s, a02yyuw) / MaxLevelCm(s, a02yyuw), 1.0f);
 }
 
 #include "../support/Main.h"

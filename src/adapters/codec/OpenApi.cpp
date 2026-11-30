@@ -88,7 +88,7 @@ namespace CE::Adapters::OpenApi
                                                "or an unknown setting (BAD_REQUEST, UNKNOWN_FIELD)", "Error");
                 JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
                 JsonResponse(responses, "422", "A value is not an integer, is out of range, or breaks "
-                                               "criticalLevelCm < minLevelCm < maxLevelCm <= heightCm (INVALID_VALUE)", "Error");
+                                               "criticalLevelCm < minLevelCm < heightCm (INVALID_VALUE)", "Error");
                 JsonResponse(responses, "500", "Device error, queue full or no answer within 2 seconds (INTERNAL)", "Error");
             }
             {
@@ -284,7 +284,11 @@ namespace CE::Adapters::OpenApi
                 NullableNumber(levelProperties, "cm",
                                "Level in cm with 0.1 resolution: heightCm minus the measured distance. null while unknown.");
                 Property(levelProperties, "heightCm", "number",
-                         "The height of the tank this level belongs to, so a client can show a percentage. Left out while not known.");
+                         "The height of the tank this level belongs to. Left out while not known.");
+                Property(levelProperties, "maxCm", "number",
+                         "The highest level the distance sensor can show: heightCm minus the sensor's closest distance (3 cm for the "
+                         "A02YYUW) minus the setting distanceMarginCm. It is 100 % of the tank, so a client shows cm / maxCm. Left out "
+                         "while not known.");
             }
             {
                 const JsonObject xkc = schemas["Xkc"].to<JsonObject>();
@@ -548,7 +552,7 @@ namespace CE::Adapters::OpenApi
 
             const JsonObject full = schemas["Settings"].to<JsonObject>();
             full["type"] = "object";
-            full["description"] = "All settings. criticalLevelCm < minLevelCm < maxLevelCm <= heightCm must hold.";
+            full["description"] = "All settings. criticalLevelCm < minLevelCm < heightCm must hold.";
             const JsonArray required = full["required"].to<JsonArray>();
             const JsonObject fullProperties = full["properties"].to<JsonObject>();
 

@@ -97,7 +97,7 @@ namespace
 
     TEST_F(CommandHandlerTest, SettingsSetAppliesAndPersists)
     {
-        const auto outcome = handler.Handle(SettingsCommand({{"minLevelCm", 90}, {"maxLevelCm", 100}}));
+        const auto outcome = handler.Handle(SettingsCommand({{"minLevelCm", 90}, {"heightCm", 100}}));
 
         EXPECT_EQ(outcome.error, ErrorCode::None);
         EXPECT_TRUE(outcome.settingsChanged);
@@ -122,7 +122,7 @@ namespace
 
     TEST_F(CommandHandlerTest, InconsistentSettingsAreInvalidValue)
     {
-        EXPECT_EQ(handler.Handle(SettingsCommand({{"minLevelCm", 130}})).error, ErrorCode::InvalidValue);
+        EXPECT_EQ(handler.Handle(SettingsCommand({{"minLevelCm", 140}})).error, ErrorCode::InvalidValue);
     }
 
     TEST_F(CommandHandlerTest, SettingsAreRolledBackWhenTheCommitFails)

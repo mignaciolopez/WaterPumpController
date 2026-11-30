@@ -59,7 +59,7 @@ a stop right after a start is refused as too soon.
 
 ### PUT /api/v1/settings
 ```
-$ curl -X PUT http://<ip>/api/v1/settings -H "Content-Type: application/json" -d '{"minLevelCm":90,"maxLevelCm":100}'
+$ curl -X PUT http://<ip>/api/v1/settings -H "Content-Type: application/json" -d '{"minLevelCm":90,"heightCm":100}'
 {"ok":true}
 ```
 All values are applied together or not at all. Values must be integers.
