@@ -40,6 +40,9 @@
   .row span:first-child { color: var(--muted); }
   .level-card { display: flex; gap: 20px; align-items: center; }
   .tank { position: relative; width: 84px; height: 170px; border: 3px solid var(--muted); border-top-width: 1px; border-radius: 4px 4px 12px 12px; background: var(--water-bg); overflow: hidden; flex: none; }
+  .tank .mark { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed; z-index: 2; pointer-events: none; }
+  .tank .mark span { position: absolute; right: 3px; bottom: 1px; font-size: .62rem; line-height: 1; font-weight: 700; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
+  .tank .mark.critical { border-color: var(--bad); } .tank .mark.min { border-color: var(--warn); } .tank .mark.stop { border-color: var(--ok); }
   .tank .water { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--water); transition: height .6s ease; }
   .badge { display: inline-block; padding: 3px 12px; border-radius: 999px; font-weight: 700; color: #fff; background: var(--muted); }
   .badge.running { background: var(--ok); } .badge.cooldown { background: var(--warn); } .badge.fault { background: var(--bad); }
@@ -146,12 +149,13 @@
   <section id="view-status">
     <div class="grid">
       <div class="card level-card hidden" id="levelCard">
-        <div class="tank" id="tank" title="Water level"><div class="water" id="water"></div></div>
+        <div class="tank" id="tank" title="Water level"><div class="water" id="water"></div><div class="mark stop hidden" id="markStop"><span></span></div><div class="mark min hidden" id="markMin"><span></span></div><div class="mark critical hidden" id="markCritical"><span></span></div></div>
         <div>
           <h2>Water level</h2>
           <div class="big pct" id="levelBig"><span id="levelPct">–</span><span class="unit">%</span><span class="spinner hidden" id="levelSpin" role="status"></span></div>
           <div class="muted cm"><span id="level">–</span> cm</div>
           <div class="muted" id="levelDistance">&nbsp;</div>
+          <div class="muted" id="levelMarks"></div>
           <div class="msg bad hidden" id="levelWarn"></div>
           <div class="muted" id="levelNote">&nbsp;</div>
         </div>
@@ -334,7 +338,7 @@
 
   <div class="card">
     <h2>Status page</h2>
-    <p><b>Water level</b> is shown as a percentage of the tank (large) and in cm, measured from the bottom of the tank up. When the sensor has no valid reading, the last known level stays on screen, dimmed, with a spinning circle until a new reading arrives. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Level sensors (XKC)</b> shows, for the low and the high sensor, <i>Water Present</i>, <i>No Water</i>, <i>Water Approaching</i> (the sensor already sees water but is still waiting out its confirmation time, <i>xkcConfirmS</i>, before the pump reacts) or <i>Water Leaving</i> (the same wait, the other way: it no longer sees water but still counts as present); like the level, it keeps the last state with a spinner when a state is unknown. <b>WiFi</b> shows the network the device is on, its address, the latency to the router (measured every 5 seconds) and the signal strength. The <b>Pump</b> card has an on/off switch: it sends the same request as the buttons in Settings, so the safety rules still apply and a refused request puts the switch back. <b>Weather</b> is the temperature and humidity at the tank; like the level, when the sensor has no valid reading the last values stay dimmed with a spinning circle. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
+    <p><b>Water level</b> is shown as a percentage of the tank (large) and in cm, measured from the bottom of the tank up. The dashed lines on the tank are the configured levels, in the same percent: <i>Critical</i> (red, where the pump starts at night in the level modes), <i>Min</i> (orange, where it starts by day) and <i>Stop</i> (green, where it stops). When the sensor has no valid reading, the last known level stays on screen, dimmed, with a spinning circle until a new reading arrives. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Level sensors (XKC)</b> shows, for the low and the high sensor, <i>Water Present</i>, <i>No Water</i>, <i>Water Approaching</i> (the sensor already sees water but is still waiting out its confirmation time, <i>xkcConfirmS</i>, before the pump reacts) or <i>Water Leaving</i> (the same wait, the other way: it no longer sees water but still counts as present); like the level, it keeps the last state with a spinner when a state is unknown. <b>WiFi</b> shows the network the device is on, its address, the latency to the router (measured every 5 seconds) and the signal strength. The <b>Pump</b> card has an on/off switch: it sends the same request as the buttons in Settings, so the safety rules still apply and a refused request puts the switch back. <b>Weather</b> is the temperature and humidity at the tank; like the level, when the sensor has no valid reading the last values stay dimmed with a spinning circle. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
   </div>
 
   <div class="card">
@@ -409,7 +413,7 @@
 
   <div class="card">
     <h2>Página de estado</h2>
-    <p><b>Nivel de agua</b> se muestra como porcentaje del tanque (grande) y en cm, medido desde el fondo del tanque hacia arriba. Cuando el sensor no tiene una lectura válida, el último nivel conocido queda en pantalla, atenuado, con un círculo girando hasta que llegue una lectura nueva. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Sensores de nivel (XKC)</b> muestra, para el sensor bajo y el alto, <i>Hay agua</i>, <i>Sin agua</i>, <i>Agua acercándose</i> (el sensor ya ve agua pero aún espera su tiempo de confirmación, <i>xkcConfirmS</i>, antes de que la bomba reaccione) o <i>Agua retirándose</i> (la misma espera al revés: ya no ve agua pero todavía cuenta como presente); igual que el nivel, conserva el último estado con un círculo girando cuando un estado es desconocido. <b>WiFi</b> muestra la red en la que está el dispositivo, su dirección, la latencia al router (medida cada 5 segundos) y la intensidad de la señal. La tarjeta de la <b>Bomba</b> tiene un interruptor de encendido y apagado: envía la misma solicitud que los botones de Ajustes, así que las reglas de seguridad siguen vigentes y, si se rechaza, el interruptor vuelve a su sitio. <b>Clima</b> es la temperatura y la humedad en el tanque; igual que el nivel, cuando el sensor no tiene una lectura válida los últimos valores quedan atenuados con un círculo girando. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
+    <p><b>Nivel de agua</b> se muestra como porcentaje del tanque (grande) y en cm, medido desde el fondo del tanque hacia arriba. Las líneas discontinuas del tanque son los niveles configurados, en el mismo porcentaje: <i>Crítico</i> (rojo, donde la bomba arranca de noche en los modos de nivel), <i>Mín</i> (naranja, donde arranca de día) y <i>Parada</i> (verde, donde se detiene). Cuando el sensor no tiene una lectura válida, el último nivel conocido queda en pantalla, atenuado, con un círculo girando hasta que llegue una lectura nueva. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Sensores de nivel (XKC)</b> muestra, para el sensor bajo y el alto, <i>Hay agua</i>, <i>Sin agua</i>, <i>Agua acercándose</i> (el sensor ya ve agua pero aún espera su tiempo de confirmación, <i>xkcConfirmS</i>, antes de que la bomba reaccione) o <i>Agua retirándose</i> (la misma espera al revés: ya no ve agua pero todavía cuenta como presente); igual que el nivel, conserva el último estado con un círculo girando cuando un estado es desconocido. <b>WiFi</b> muestra la red en la que está el dispositivo, su dirección, la latencia al router (medida cada 5 segundos) y la intensidad de la señal. La tarjeta de la <b>Bomba</b> tiene un interruptor de encendido y apagado: envía la misma solicitud que los botones de Ajustes, así que las reglas de seguridad siguen vigentes y, si se rechaza, el interruptor vuelve a su sitio. <b>Clima</b> es la temperatura y la humedad en el tanque; igual que el nivel, cuando el sensor no tiene una lectura válida los últimos valores quedan atenuados con un círculo girando. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
   </div>
 
   <div class="card">
@@ -531,6 +535,7 @@ const ERRORS = {
 // ---------------------------------------------------------------- language
 // English text -> Spanish. {0}, {1}... are filled in by tr(). Anything missing shows in English.
 const ES = {
+  'Critical': 'Crítico', 'Min': 'Mín', 'Stop': 'Parada',
   'The last update failed and was rolled back: {0}. The device runs {1}, the version it had before.': 'La última actualización falló y se revirtió: {0}. El dispositivo ejecuta {1}, la versión que tenía antes.',
   'Show library lines': 'Mostrar líneas de las bibliotecas',
   'Pump': 'Bomba', 'Sensors': 'Sensores', 'Network': 'Red', 'General': 'General', 'Pump settings': 'Ajustes de la bomba',
@@ -880,6 +885,24 @@ function renderStatus() {
     $('level').textContent = '–';
     $('levelDistance').textContent = '';
   }
+  // The configured levels as marks on the tank, in percent of the full tank (the same scale as the big number): where the pump
+  // starts by day (min), at night (critical) and where it stops (levelStopPercent).
+  const st = S.settings;
+  const pctOf = (levelCm) => Math.round(Math.max(0, Math.min(100, levelCm / full * 100)));
+  const marks = (st && full) ? [
+    ['markCritical', 'Critical', pctOf(st.criticalLevelCm)],
+    ['markMin', 'Min', pctOf(st.minLevelCm)],
+    ['markStop', 'Stop', Math.max(0, Math.min(100, st.levelStopPercent))]
+  ] : [];
+  for (const id of ['markCritical', 'markMin', 'markStop']) $(id).classList.add('hidden');
+  for (const [id, name, pct] of marks) {
+    const mark = $(id);
+    mark.classList.remove('hidden');
+    mark.style.bottom = pct + '%';
+    mark.firstChild.textContent = tr(name) + ' ' + pct + '%';
+  }
+  $('levelMarks').textContent = marks.length ? marks.map(([, name, pct]) => tr(name) + ' ' + pct + ' %').join(' · ') : '';
+
   // A distance larger than heightCm cannot be right: the tank is configured shallower than what the sensor sees.
   const tooFar = !waiting && height && S.level && S.level.distanceCm && Math.round(S.level.distanceCm) > Math.round(height);   // whole centimetres only: 20.1 against 20 is no misconfiguration
   if (tooFar) show($('levelWarn'), tr('The sensor reads {0} cm, more than the tank height set ({1} cm): check heightCm.', num(S.level.distanceCm), num(height)), 'bad');
