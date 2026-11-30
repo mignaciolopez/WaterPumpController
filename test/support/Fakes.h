@@ -47,9 +47,13 @@ namespace CE::Fakes
 
         std::string name = "FakeFloat";
         bool known = true;
+        bool approaching = false;
+        bool leaving = false;
 
         const char* Name() const override { return name.c_str(); }
         bool IsKnown() const override { return known; }
+        bool IsWaterApproaching() const override { return approaching; }
+        bool IsWaterLeaving() const override { return leaving; }
         bool IsDetectingWater() const override { return wet; }
     };
 

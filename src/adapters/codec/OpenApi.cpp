@@ -284,6 +284,19 @@ namespace CE::Adapters::OpenApi
                     sensor["type"] = "boolean";
                     sensor["nullable"] = true;
                 }
+                const JsonObject approaching = properties["approaching"].to<JsonObject>();
+                approaching["type"] = "object";
+                approaching["description"] = "true for a sensor that sees water but has not held it for the confirmation time yet "
+                                             "(xkcConfirmS): the water is approaching, its low / high state is still false. Only the "
+                                             "sensors that exist appear.";
+                for (const char* name : {"low", "high"}) approaching["properties"][name]["type"] = "boolean";
+
+                const JsonObject leaving = properties["leaving"].to<JsonObject>();
+                leaving["type"] = "object";
+                leaving["description"] = "true for a sensor that no longer sees water but has not held that for the confirmation time "
+                                         "yet (xkcConfirmS): the water is leaving, its low / high state is still true. Only the sensors "
+                                         "that exist appear.";
+                for (const char* name : {"low", "high"}) leaving["properties"][name]["type"] = "boolean";
             }
             {
                 const JsonObject sensor = schemas["SensorRange"].to<JsonObject>();
@@ -355,11 +368,12 @@ namespace CE::Adapters::OpenApi
 
             const JsonObject firmware = properties["firmware"].to<JsonObject>();
             firmware["type"] = "object";
-            Required(firmware, {"name", "version", "buildTime", "idfVersion", "partition", "slotBytes", "imageBytes", "state"});
+            Required(firmware, {"name", "version", "buildTime", "target", "idfVersion", "partition", "slotBytes", "imageBytes", "state"});
             const JsonObject f = firmware["properties"].to<JsonObject>();
             Property(f, "name", "string", "Always WaterPumpController.");
             Property(f, "version", "string", "git describe of the source the firmware was built from, for example 2ff725e or 2ff725e-dirty.");
             Property(f, "buildTime", "string", "When it was built, ISO 8601 in UTC.");
+            Property(f, "target", "string", "What it was built for: the PlatformIO environment, for example esp32u-devkit. A file built for another target must not be installed.");
             Property(f, "idfVersion", "string", "The ESP-IDF version of the Arduino core it runs on.");
             Property(f, "partition", "string", "The slot it runs from (app0 or app1). An update goes to the other one.");
             Property(f, "slotBytes", "integer", "Size of one firmware slot in bytes: an update file must fit in it.");

@@ -169,6 +169,34 @@ namespace
         EXPECT_FALSE(high.IsDetectingWater());
     }
 
+    TEST_F(RemoteSensorsTest, ARemoteSwitchReportsWaterApproachingWhenTheNodeSaysSo)
+    {
+        RemoteFloatSwitch low(remote, RemoteFloatSwitch::Which::Low, "low");
+        RemoteSnapshot s = WithXkc(true, false, true, false);
+        s.low.approaching = true;
+        remote.Store(s);
+
+        EXPECT_TRUE(low.IsWaterApproaching());
+        EXPECT_FALSE(low.IsDetectingWater());
+
+        now += 20000;                                 // the data is lost: nothing is approaching any more
+        EXPECT_FALSE(low.IsWaterApproaching());
+    }
+
+    TEST_F(RemoteSensorsTest, ARemoteSwitchReportsWaterLeavingWhenTheNodeSaysSo)
+    {
+        RemoteFloatSwitch high(remote, RemoteFloatSwitch::Which::High, "high");
+        RemoteSnapshot s = WithXkc(true, true, true, true);
+        s.high.leaving = true;
+        remote.Store(s);
+
+        EXPECT_TRUE(high.IsWaterLeaving());
+        EXPECT_FALSE(high.IsWaterApproaching());
+
+        now += 20000;
+        EXPECT_FALSE(high.IsWaterLeaving());
+    }
+
     TEST_F(RemoteSensorsTest, ARemoteSwitchTheNodeHasNotConfirmedIsUnknown)
     {
         RemoteFloatSwitch low(remote, RemoteFloatSwitch::Which::Low, "low");

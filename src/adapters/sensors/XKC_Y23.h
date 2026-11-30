@@ -25,6 +25,10 @@ namespace CE::Adapters
         const char* Name() const override { return _name.c_str(); }
         /// Always true: every call reads the pin, so what it reports is a real reading, never a remembered one.
         bool IsKnown() const override { return true; }
+        /// Always false: a raw reading is not confirmed by anything, so nothing is pending (the confirmation time is
+        /// applied by ConfirmedFloatSwitch around it).
+        bool IsWaterApproaching() const override { return false; }
+        bool IsWaterLeaving() const override { return false; }
         bool IsDetectingWater() const override;
 
     private:

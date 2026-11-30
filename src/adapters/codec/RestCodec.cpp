@@ -65,6 +65,7 @@ namespace CE::Adapters::RestCodec
         firmware["name"] = info.firmware.name;
         firmware["version"] = info.firmware.version;
         firmware["buildTime"] = info.firmware.buildTime;
+        firmware["target"] = info.firmware.target;
         firmware["idfVersion"] = info.firmware.idfVersion;
         firmware["partition"] = info.firmware.partition;
         firmware["slotBytes"] = info.firmware.slotBytes;

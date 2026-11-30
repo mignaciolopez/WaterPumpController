@@ -22,6 +22,8 @@ namespace CE::Adapters::RemoteCodec
         {
             RemoteXkcState state;
             if (!HasKey(xkc, name)) return state;   // the node does not have this sensor
+            state.approaching = xkc["approaching"][name] | false;
+            state.leaving = xkc["leaving"][name] | false;
 
             state.present = true;
             const JsonVariantConst value = xkc[name];

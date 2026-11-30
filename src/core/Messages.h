@@ -51,6 +51,8 @@ namespace CE::Core
     {
         bool known = false;
         bool detecting = false;   // only meaningful when `known`
+        bool approaching = false; // it sees water, but the state is still "no water" until the confirmation time passes
+        bool leaving = false;     // it no longer sees water, but the state is still "water" until the confirmation time passes
     };
 
     /// The XKC sensors as clients see them. An empty value means the device does not have that sensor.
@@ -63,7 +65,7 @@ namespace CE::Core
         {
             const auto same = [](const std::optional<XkcReading>& a, const std::optional<XkcReading>& b) {
                 if (a.has_value() != b.has_value()) return false;
-                return !a.has_value() || (a->known == b->known && (!a->known || a->detecting == b->detecting));
+                return !a.has_value() || (a->known == b->known && a->approaching == b->approaching && a->leaving == b->leaving && (!a->known || a->detecting == b->detecting));
             };
             return same(low, other.low) && same(high, other.high);
         }

@@ -357,6 +357,40 @@ namespace
         EXPECT_FALSE(doc["data"]["xkc"].containsKey("high"));
     }
 
+    TEST(CodecV1XkcTest, TheStateSaysWhichSensorsSeeWaterApproaching)
+    {
+        XkcState xkc;
+        xkc.low = XkcReading{true, false, true};       // no water yet, but it sees some
+        xkc.high = XkcReading{true, false, false};
+        const auto doc = Parse(EncodeTankXkcEvent(xkc));
+
+        EXPECT_FALSE(doc["data"]["low"].as<bool>());
+        EXPECT_TRUE(doc["data"]["approaching"]["low"].as<bool>());
+        EXPECT_FALSE(doc["data"]["approaching"]["high"].as<bool>());
+    }
+
+    TEST(CodecV1XkcTest, TheStateSaysWhichSensorsSeeWaterLeaving)
+    {
+        XkcState xkc;
+        xkc.low = XkcReading{true, true, false, true};   // still "water", but it no longer sees any
+        xkc.high = XkcReading{true, true, false, false};
+        const auto doc = Parse(EncodeTankXkcEvent(xkc));
+
+        EXPECT_TRUE(doc["data"]["low"].as<bool>());
+        EXPECT_TRUE(doc["data"]["leaving"]["low"].as<bool>());
+        EXPECT_FALSE(doc["data"]["leaving"]["high"].as<bool>());
+    }
+
+    TEST(CodecV1XkcTest, OnlyTheSensorsThatExistAreInTheApproachingObject)
+    {
+        XkcState xkc;
+        xkc.high = XkcReading{true, true, false};
+        const auto doc = Parse(EncodeTankXkcEvent(xkc));
+
+        EXPECT_FALSE(doc["data"]["approaching"].as<JsonObjectConst>().containsKey("low"));
+        EXPECT_FALSE(doc["data"]["approaching"]["high"].as<bool>());
+    }
+
     TEST(CodecV1XkcTest, AnUnconfirmedSensorIsNull)
     {
         XkcState xkc;

@@ -79,6 +79,19 @@ namespace CE::Adapters::Codec
         };
         put("low", xkc.low);
         put("high", xkc.high);
+
+        // Which of them see water that is not confirmed yet (only the sensors that exist).
+        if (xkc.low || xkc.high)
+        {
+            const JsonObject approaching = out["approaching"].to<JsonObject>();
+            if (xkc.low) approaching["low"] = xkc.low->approaching;
+            if (xkc.high) approaching["high"] = xkc.high->approaching;
+
+            // And which no longer see water that is still confirmed.
+            const JsonObject leaving = out["leaving"].to<JsonObject>();
+            if (xkc.low) leaving["low"] = xkc.low->leaving;
+            if (xkc.high) leaving["high"] = xkc.high->leaving;
+        }
     }
 
     void FillSettings(const JsonObject out, const Settings& settings)

@@ -106,6 +106,8 @@ namespace CE::App
             XkcReading reading;
             reading.known = sensor->IsKnown();
             reading.detecting = reading.known && sensor->IsDetectingWater();
+            reading.approaching = reading.known && sensor->IsWaterApproaching();
+            reading.leaving = reading.known && sensor->IsWaterLeaving();
             return reading;
         };
 

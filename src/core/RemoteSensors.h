@@ -15,6 +15,8 @@ namespace CE::Core
         bool present = false;     // the node has this sensor
         bool known = false;       // and its state is confirmed there
         bool detecting = false;   // only meaningful when `known`
+        bool approaching = false; // it sees water but the node is still confirming it
+        bool leaving = false;     // it no longer sees water but the node is still confirming it
     };
 
     /// Everything the sensor node reported in its last answer.

@@ -644,6 +644,30 @@
           "high": {
             "type": "boolean",
             "nullable": true
+          },
+          "approaching": {
+            "type": "object",
+            "description": "true for a sensor that sees water but has not held it for the confirmation time yet (xkcConfirmS): the water is approaching, its low / high state is still false. Only the sensors that exist appear.",
+            "properties": {
+              "low": {
+                "type": "boolean"
+              },
+              "high": {
+                "type": "boolean"
+              }
+            }
+          },
+          "leaving": {
+            "type": "object",
+            "description": "true for a sensor that no longer sees water but has not held that for the confirmation time yet (xkcConfirmS): the water is leaving, its low / high state is still true. Only the sensors that exist appear.",
+            "properties": {
+              "low": {
+                "type": "boolean"
+              },
+              "high": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },
@@ -1115,6 +1139,7 @@
               "name",
               "version",
               "buildTime",
+              "target",
               "idfVersion",
               "partition",
               "slotBytes",
@@ -1133,6 +1158,10 @@
               "buildTime": {
                 "type": "string",
                 "description": "When it was built, ISO 8601 in UTC."
+              },
+              "target": {
+                "type": "string",
+                "description": "What it was built for: the PlatformIO environment, for example esp32u-devkit. A file built for another target must not be installed."
               },
               "idfVersion": {
                 "type": "string",

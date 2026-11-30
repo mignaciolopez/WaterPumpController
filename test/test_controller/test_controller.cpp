@@ -702,6 +702,46 @@ namespace
         EXPECT_EQ(highLogs[0], "no water");
     }
 
+    TEST_F(ControllerTest, WaterApproachingIsPublishedAndThenWaterPresent)
+    {
+        low.wet = false;
+        controller.Update();                          // the state is "no water" (the pump starts)
+        sink.broadcasts.clear();
+
+        low.approaching = true;                       // it sees water; not confirmed yet
+        controller.Update();
+
+        ASSERT_EQ(sink.broadcasts.size(), 1u);
+        const auto doc = Parse(sink.broadcasts[0]);
+        EXPECT_STREQ(doc["event"], "tank.xkc");
+        EXPECT_FALSE(doc["data"]["low"].as<bool>());
+        EXPECT_TRUE(doc["data"]["approaching"]["low"].as<bool>());
+
+        sink.broadcasts.clear();
+        low.approaching = false;
+        low.wet = true;                               // confirmed
+        controller.Update();
+
+        const auto done = Parse(sink.broadcasts.back());
+        EXPECT_TRUE(done["data"]["low"].as<bool>());
+        EXPECT_FALSE(done["data"]["approaching"]["low"].as<bool>());
+    }
+
+    TEST_F(ControllerTest, WaterLeavingIsPublished)
+    {
+        controller.Update();                          // the fixture's low sensor sees water
+        sink.broadcasts.clear();
+
+        low.leaving = true;                           // no water seen now; not confirmed yet
+        controller.Update();
+
+        ASSERT_EQ(sink.broadcasts.size(), 1u);
+        const auto doc = Parse(sink.broadcasts[0]);
+        EXPECT_STREQ(doc["event"], "tank.xkc");
+        EXPECT_TRUE(doc["data"]["low"].as<bool>());
+        EXPECT_TRUE(doc["data"]["leaving"]["low"].as<bool>());
+    }
+
     TEST_F(ControllerTest, XkcChangesAreLoggedOnceEach)
     {
         controller.Update();

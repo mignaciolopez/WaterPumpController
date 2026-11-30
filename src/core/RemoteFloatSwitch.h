@@ -29,6 +29,18 @@ namespace CE::Core
             return state.present && state.known;
         }
 
+        bool IsWaterApproaching() const override
+        {
+            if (!IsKnown()) return false;
+            return StateOf(_remote.Get()).approaching;
+        }
+
+        bool IsWaterLeaving() const override
+        {
+            if (!IsKnown()) return false;
+            return StateOf(_remote.Get()).leaving;
+        }
+
         bool IsDetectingWater() const override { return StateOf(_remote.Get()).detecting; }
 
     private:

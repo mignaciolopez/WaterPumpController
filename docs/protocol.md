@@ -96,9 +96,9 @@ start-up. Only sent by devices that have a DHT sensor. All three values are `nul
 ### `tank.xkc`
 The XKC level sensors: `true` when a sensor detects water, `false` when it does not, `null` while its state is not confirmed
 (just started, or the sensor node that has it cannot be reached). Only the sensors the device has (or its sensor node has) are
-in `data`. Sent when a state changes and once after start-up. The same object is `xkc` in the state.
+in `data`. `approaching` says, for each sensor, whether it sees water that is not confirmed yet (the state is still `false` until `xkcConfirmS` seconds have passed); `leaving` the other way round (it no longer sees water, the state is still `true`). Sent when a state changes and once after start-up. The same object is `xkc` in the state.
 ```json
-{"event":"tank.xkc","data":{"low":true,"high":false}}
+{"event":"tank.xkc","data":{"low":true,"high":false,"approaching":{"low":false,"high":false},"leaving":{"low":false,"high":false}}}
 {"event":"tank.xkc","data":{"low":null,"high":null}}
 ```
 

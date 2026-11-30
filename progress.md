@@ -369,6 +369,13 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 - The LED: sensor node lost (no answer for longer than `remoteTimeoutS`, counted from the last answer, or from when the network came up if it never answered) = **red, steady**; the node's values missing (not answered yet, or an answer without a valid value) = green/red breathing fast **at once** (no startup grace); the device's own sensors keep the grace period; XKC states not confirmed are a new reason for the breathing.
 - Whatever is polled from the node is shown from the moment the address is set (level, weather and XKC cards with a spinner and "waiting"), until an answer says the node does not have it.
 
+## Water approaching (not committed yet)
+- Also "leaving": a confirmed-water sensor that no longer sees water while the same time runs (`IsWaterLeaving()`, `leaving` in the state and event, widget text Water Leaving).
+- An XKC sensor that already sees water but is waiting out `xkcConfirmS` is "approaching": `IFloatSwitch::IsWaterApproaching()` (pure virtual; `ConfirmedFloatSwitch` answers it, raw and remote ones pass it on), `approaching` in the `xkc` state and event (also from a sensor node), shown in the widget as Water Present / No Water / Water Approaching. The pump still acts only on the confirmed state.
+
+## The version of a file, before it is uploaded (not committed yet)
+- Every image carries a marker `WPC-VERSION:<version>|<build time>|<target>` (`EspFirmware.cpp`); `target` is the PlatformIO environment (`build_info.py` writes `FIRMWARE_TARGET`). The page reads the chosen file in the browser and shows its version, build time and target, compares it with the installed firmware (same / newer / older) and warns when the target differs from the device's. `/api/v1/info` has `firmware.target`. Files built before this have no marker: the page says so.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

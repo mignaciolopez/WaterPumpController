@@ -343,7 +343,7 @@ After changing network the device may get a new address: look for it in your rou
 ### Updating the firmware
 
 1. Build: `pio run -e esp32u-devkit`. The file is `.pio/build/esp32u-devkit/firmware.bin`.
-2. In **Admin > Firmware** choose the file and press *Upload and install*, or run `tools/ota.ps1 -Device <ip>`.
+2. In **Admin > Firmware** choose the file: the page reads it in your browser and shows its **version, build time and target** (the PlatformIO environment it was built for), compares it with the installed firmware (same, newer or older) and flags a file built for another kind of device. Then press *Upload and install*, or run `tools/ota.ps1 -Device <ip>`.
 3. The device switches the pump off and keeps it off for **5 minutes**, receives the file into the other flash slot, restarts
    into it, and **tests it for about 2 minutes**: WiFi must connect, the clock must synchronize, the control loop must keep
    running and memory must stay healthy. Then it keeps the new firmware.

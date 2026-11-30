@@ -47,6 +47,33 @@ namespace
         EXPECT_FALSE(s.weather.valid);
     }
 
+    TEST(RemoteCodecTest, ReadsWhichSensorsSeeWaterApproaching)
+    {
+        RemoteSnapshot s;
+        ASSERT_TRUE(Decode(R"({"xkc":{"low":false,"high":false,"approaching":{"low":true,"high":false}}})", s));
+
+        EXPECT_TRUE(s.low.approaching);
+        EXPECT_FALSE(s.high.approaching);
+    }
+
+    TEST(RemoteCodecTest, ReadsWhichSensorsSeeWaterLeaving)
+    {
+        RemoteSnapshot s;
+        ASSERT_TRUE(Decode(R"({"xkc":{"low":true,"high":true,"approaching":{"low":false,"high":false},"leaving":{"low":false,"high":true}}})", s));
+
+        EXPECT_FALSE(s.low.leaving);
+        EXPECT_TRUE(s.high.leaving);
+    }
+
+    TEST(RemoteCodecTest, AnOlderNodeWithoutTheApproachingInformationHasNoneApproaching)
+    {
+        RemoteSnapshot s;
+        ASSERT_TRUE(Decode(R"({"xkc":{"low":false,"high":false}})", s));
+
+        EXPECT_FALSE(s.low.approaching);
+        EXPECT_FALSE(s.high.approaching);
+    }
+
     TEST(RemoteCodecTest, AnXkcSensorThatIsNotConfirmedIsPresentButNotKnown)
     {
         RemoteSnapshot s;

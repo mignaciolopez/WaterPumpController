@@ -169,6 +169,7 @@ TEST(RestCodecEncodeTest, InfoCarriesTheFirmwareTheUpdateAndTheDevice)
     info.firmware.name = "WaterPumpController";
     info.firmware.version = "2ff725e";
     info.firmware.buildTime = "2026-11-28T18:02:11Z";
+    info.firmware.target = "esp32u-devkit";
     info.firmware.partition = "app1";
     info.firmware.slotBytes = 1310720;
     info.firmware.imageBytes = 918993;
@@ -186,6 +187,7 @@ TEST(RestCodecEncodeTest, InfoCarriesTheFirmwareTheUpdateAndTheDevice)
     const auto doc = Parse(EncodeInfo(info));
 
     EXPECT_STREQ(doc["firmware"]["version"], "2ff725e");
+    EXPECT_STREQ(doc["firmware"]["target"], "esp32u-devkit");
     EXPECT_STREQ(doc["firmware"]["partition"], "app1");
     EXPECT_STREQ(doc["firmware"]["state"], "testing");
     EXPECT_EQ(doc["firmware"]["slotBytes"].as<int>(), 1310720);

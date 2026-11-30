@@ -25,6 +25,7 @@ namespace CE::Core
         std::string name;          // "WaterPumpController"
         std::string version;       // git describe of the source it was built from
         std::string buildTime;     // ISO 8601, UTC
+        std::string target;        // the environment it was built for, e.g. "esp32u-devkit"
         std::string idfVersion;    // the ESP-IDF version of the core
         std::string partition;     // the slot it runs from: "app0" or "app1"
         uint32_t slotBytes = 0;    // size of one firmware slot: an update must fit in it

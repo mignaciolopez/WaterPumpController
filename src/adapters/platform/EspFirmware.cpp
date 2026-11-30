@@ -14,6 +14,9 @@
 #ifndef FIRMWARE_BUILD_TIME
 #define FIRMWARE_BUILD_TIME "unknown"
 #endif
+#ifndef FIRMWARE_TARGET
+#define FIRMWARE_TARGET "unknown"
+#endif
 
 namespace CE::Adapters::EspFirmware
 {
@@ -21,6 +24,10 @@ namespace CE::Adapters::EspFirmware
     {
         // Stays in the binary: the update check looks for this text in an uploaded image.
         __attribute__((used)) const char kMagic[] = "WaterPumpController-firmware-image-v1";
+
+        // Read by the web page from the file the user chooses, before it is uploaded: version, build time and what it is
+        // built for, separated by "|". Nothing on the device reads it.
+        __attribute__((used)) const char kVersionMarker[] = "WPC-VERSION:" FIRMWARE_VERSION "|" FIRMWARE_BUILD_TIME "|" FIRMWARE_TARGET;
     }
 
     const char* Magic()
@@ -30,10 +37,16 @@ namespace CE::Adapters::EspFirmware
 
     Core::FirmwareInfo Read()
     {
+        // Referenced (volatile, so it cannot be optimized away) to keep the version marker in the image: the linker drops
+        // data nothing refers to.
+        static const char* volatile keepMarker = kVersionMarker;
+        (void)keepMarker;
+
         Core::FirmwareInfo info;
         info.name = "WaterPumpController";
         info.version = FIRMWARE_VERSION;
         info.buildTime = FIRMWARE_BUILD_TIME;
+        info.target = FIRMWARE_TARGET;
 
         if (const esp_app_desc_t* description = esp_ota_get_app_description()) info.idfVersion = description->idf_ver;
 
