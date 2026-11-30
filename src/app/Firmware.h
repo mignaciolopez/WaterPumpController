@@ -68,6 +68,7 @@ namespace CE::App
         void UpdateSnapshot();
         Core::DeviceInfo ReadDeviceInfo();
         bool PrepareForUpdate();
+        bool BeginNetwork();
         uint32_t StartupGraceMs();
 
         // WiFi changed from the web page: the HTTP task hands it over, the control task tries it.
@@ -78,22 +79,22 @@ namespace CE::App
 
         static constexpr const char* kTag = "Firmware";
 
+        const Profile _profile;       // what this device has (copied: it only holds numbers and string literals)
+
         Core::LogBuffer _logBuffer;   // declared before _log, which fills it
         Adapters::EspLog _log;
         Adapters::SpiffsStore _store;
-        Adapters::RelaySwitch _relay;
-        Adapters::XKC_Y23 _xkcLow;
-        Adapters::XKC_Y23 _xkcHigh;
-        Core::ConfirmedFloatSwitch _lowConfirmed;     // what the controller sees: a reading counts after xkcConfirmS
-        Core::ConfirmedFloatSwitch _highConfirmed;
 
-        // Both sensor drivers exist; the profile picks which one is started and used.
-        DistanceSensorType _distanceType;
-        Adapters::A02YYUW_PWM _distancePwm;
-        Adapters::A02YYUW_UART _distanceUart;
-        Core::IDistanceSensor& _distanceSensor;
-
-        // Optional: only built when the profile has a weather sensor.
+        // Every device is optional: it is built only when the profile has it.
+        std::optional<Adapters::RelaySwitch> _relay;
+        std::optional<Adapters::XKC_Y23> _xkcLow;
+        std::optional<Adapters::XKC_Y23> _xkcHigh;
+        std::optional<Core::ConfirmedFloatSwitch> _lowConfirmed;     // what the controller sees: a reading counts after xkcConfirmS
+        std::optional<Core::ConfirmedFloatSwitch> _highConfirmed;
+        std::optional<Adapters::A02YYUW_PWM> _distancePwm;           // at most one of the two distance drivers
+        std::optional<Adapters::A02YYUW_UART> _distanceUart;
+        Core::IDistanceSensor* _distanceSensor = nullptr;            // whichever exists; nullptr = no distance sensor
+        std::optional<Adapters::RgbLed> _led;
         std::optional<Adapters::DHTDevice> _dht;
         Core::IWeatherSensor* _weatherSensor = nullptr;
         uint32_t _weatherRetryMs = 1000;   // how often to read the weather sensor while it fails (set from the sensor type)
@@ -106,11 +107,10 @@ namespace CE::App
         Adapters::WebSocketServer _server;
         Adapters::RestApi _rest;
         Adapters::WebUi _web;
-        Adapters::RgbLed _led;
         std::atomic<bool> _systemFault{false};   // storage / sensor start failed, or memory corruption
         Adapters::OtaApi _ota;
 
-        Controller _controller;
+        std::optional<Controller> _controller;   // built once the devices exist
         Core::NetworkWatchdog _watchdog;
 
         QueueHandle_t _samples = nullptr;

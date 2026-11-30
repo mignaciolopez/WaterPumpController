@@ -128,6 +128,7 @@ error status and a body `{"ok":false,"err":"<CODE>"}`. The codes are the same as
 | 415 | `BAD_REQUEST` | `Content-Type` is not `application/json` |
 | 405 | `BAD_REQUEST` | Wrong method for an existing path (for example `GET /api/v1/pump`) |
 | 422 | `INVALID_VALUE` | Not an integer, out of range, or breaks the rule between settings |
+| 404 | `NOT_AVAILABLE` | The device has no pump |
 | 409 | `PUMP_COOLDOWN`, `PUMP_TOO_SOON`, `HIGH_LEVEL`, `PUMP_FAULT` | The pump refused the request |
 | 500 | `INTERNAL` | Device error, queue full, or no answer within 2 seconds |
 

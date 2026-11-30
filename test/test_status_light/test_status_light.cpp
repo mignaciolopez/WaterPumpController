@@ -148,6 +148,16 @@ namespace
         EXPECT_EQ(DecideLed(in), kPumpBreathing);
     }
 
+    TEST(StatusLightTest, ADeviceWithoutANetworkDoesNotWaitForWifiOrTheClock)
+    {
+        StatusInputs in;            // no WiFi, no clock
+        in.hasNetwork = false;
+        EXPECT_EQ(DecideLed(in), kSteadyGreen);
+
+        in.distanceMissing = true;
+        EXPECT_EQ(DecideLed(in), kSensorFault);
+    }
+
     TEST(StatusLightTest, NoWifiStaysYellowEvenWhenASensorIsSilent)
     {
         StatusInputs in;

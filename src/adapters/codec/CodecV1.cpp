@@ -90,15 +90,15 @@ namespace CE::Adapters::CodecV1
         return Serialize(doc);
     }
 
-    std::string EncodeStateResponse(const int32_t id, const PumpState& pump, const bool levelValid, const float levelCm,
+    std::string EncodeStateResponse(const int32_t id, const PumpState* pump, const LevelState* level,
                                     const SensorRange& sensor, const WeatherSample* weather)
     {
         JsonDocument doc;
         doc["id"] = id;
         doc["ok"] = true;
         const JsonObject data = doc["data"].to<JsonObject>();
-        Codec::FillPump(data["pump"].to<JsonObject>(), pump);
-        Codec::FillLevel(data["level"].to<JsonObject>(), levelValid, levelCm);
+        if (pump != nullptr) Codec::FillPump(data["pump"].to<JsonObject>(), *pump);
+        if (level != nullptr) Codec::FillLevel(data["level"].to<JsonObject>(), level->valid, level->cm);
         if (sensor.IsKnown()) Codec::FillSensor(data["sensor"].to<JsonObject>(), sensor);
         if (weather != nullptr) Codec::FillWeather(data["weather"].to<JsonObject>(), *weather);
         return Serialize(doc);

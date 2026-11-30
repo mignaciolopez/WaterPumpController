@@ -38,12 +38,12 @@ namespace CE::Adapters::RestCodec
         return Codec::ReadSettingsSet(doc, command);
     }
 
-    std::string EncodeState(const PumpState& pump, const bool levelValid, const float levelCm, const SensorRange& sensor,
+    std::string EncodeState(const PumpState* pump, const LevelState* level, const SensorRange& sensor,
                             const WeatherSample* weather)
     {
         JsonDocument doc;
-        Codec::FillPump(doc["pump"].to<JsonObject>(), pump);
-        Codec::FillLevel(doc["level"].to<JsonObject>(), levelValid, levelCm);
+        if (pump != nullptr) Codec::FillPump(doc["pump"].to<JsonObject>(), *pump);
+        if (level != nullptr) Codec::FillLevel(doc["level"].to<JsonObject>(), level->valid, level->cm);
         if (sensor.IsKnown()) Codec::FillSensor(doc["sensor"].to<JsonObject>(), sensor);
         if (weather != nullptr) Codec::FillWeather(doc["weather"].to<JsonObject>(), *weather);
         return Serialize(doc);
@@ -69,6 +69,13 @@ namespace CE::Adapters::RestCodec
         firmware["slotBytes"] = info.firmware.slotBytes;
         firmware["imageBytes"] = info.firmware.imageBytes;
         firmware["state"] = Codec::ImageStateName(info.firmware.state);
+
+        const JsonObject features = doc["features"].to<JsonObject>();
+        features["pump"] = info.features.pump;
+        features["pumpSensors"] = info.features.pumpSensors;
+        features["pumpAutomatic"] = info.features.pumpAutomatic;
+        features["level"] = info.features.level;
+        features["weather"] = info.features.weather;
 
         const JsonObject update = doc["update"].to<JsonObject>();
         update["last"] = Codec::UpdateResultName(info.update.last);
@@ -182,6 +189,7 @@ namespace CE::Adapters::RestCodec
             case ErrorCode::PumpTooSoon:    return 409;
             case ErrorCode::HighLevel:      return 409;
             case ErrorCode::PumpFault:      return 409;
+            case ErrorCode::NotAvailable:   return 404;
             case ErrorCode::Internal:       return 500;
         }
         return 500;

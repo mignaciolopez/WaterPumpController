@@ -39,10 +39,21 @@ namespace CE::Core
         int32_t testSecondsLeft = -1;       // while Testing: seconds until the test gives up; -1 otherwise
     };
 
+    /// What this device has, so a client shows only what exists.
+    struct Features
+    {
+        bool pump = false;            // a relay: the pump can be started and stopped
+        bool pumpSensors = false;     // both XKC level sensors: the pump can also run by itself
+        bool pumpAutomatic = false;   // the sensors really start and stop it (pumpSensors and the setting pumpAutomatic)
+        bool level = false;           // a distance sensor
+        bool weather = false;         // a temperature / humidity sensor
+    };
+
     /// What the web page and the API show about the device itself.
     struct DeviceInfo
     {
         FirmwareInfo firmware;
+        Features features;
         UpdateStatus update;
         int64_t timeUnix = 0;               // the device's clock (Unix seconds, UTC)
         bool timeSynced = false;

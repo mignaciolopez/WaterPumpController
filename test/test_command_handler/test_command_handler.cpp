@@ -21,8 +21,8 @@ namespace
         Fakes::FakeStore settingsStore;
         Fakes::FakeLog log;
         Settings settings;
-        PumpController pump{relay, low, high, clock, pumpStore, log};
-        CommandHandler handler{pump, settings, settingsStore};
+        PumpController pump{relay, &low, &high, clock, pumpStore, log};
+        CommandHandler handler{&pump, settings, settingsStore};
 
         void SetUp() override
         {
@@ -144,6 +144,26 @@ namespace
         EXPECT_EQ(outcome.error, ErrorCode::Internal);
         EXPECT_FALSE(outcome.settingsChanged);
         EXPECT_EQ(settings.pumpMaxTimeOnM, 20);
+    }
+
+    TEST_F(CommandHandlerTest, PumpCommandsFailWhenTheDeviceHasNoPump)
+    {
+        CommandHandler noPump{nullptr, settings, settingsStore};
+        Command command;
+        command.type = CommandType::PumpSet;
+        command.on = true;
+
+        EXPECT_EQ(noPump.Handle(command).error, ErrorCode::NotAvailable);
+    }
+
+    TEST_F(CommandHandlerTest, SettingsStillWorkWithoutAPump)
+    {
+        CommandHandler noPump{nullptr, settings, settingsStore};
+
+        const CommandOutcome outcome = noPump.Handle(SettingsCommand({{"pumpMaxTimeOnM", 30}}));
+
+        EXPECT_EQ(outcome.error, ErrorCode::None);
+        EXPECT_EQ(settings.pumpMaxTimeOnM, 30);
     }
 }
 

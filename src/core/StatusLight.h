@@ -28,6 +28,7 @@ namespace CE::Core
     /// What decides the status LED.
     struct StatusInputs
     {
+        bool hasNetwork = true;         // false for a device without WiFi: then WiFi and the clock are not waited for
         bool wifiUp = false;
         bool clockSynced = false;
         bool uploading = false;         // a firmware file is arriving
@@ -57,7 +58,7 @@ namespace CE::Core
         if (in.uploading) return {LedColor::Yellow, LedEffect::FastBlink};
         if (in.restarting) return {LedColor::Yellow, LedEffect::Blink};
         if (in.testingFirmware) return {LedColor::Yellow, LedEffect::Breathe};
-        if (!in.wifiUp || !in.clockSynced) return {LedColor::Yellow, LedEffect::Steady};
+        if (in.hasNetwork && (!in.wifiUp || !in.clockSynced)) return {LedColor::Yellow, LedEffect::Steady};
         if (!in.startupGrace && (in.distanceMissing || in.weatherMissing)) return {LedColor::GreenRed, LedEffect::BreatheFast};
         if (in.pumpOn) return {LedColor::GreenBlue, LedEffect::Breathe};
         return {LedColor::Green, LedEffect::Steady};

@@ -12,6 +12,8 @@ namespace CE::App
     // names in the old Pins.hpp. If your sensors are wired the other way around, the pump will report
     // a sensor fault and stay off.
     inline constexpr Profile kEspWroverKit{
+        /* name           */ "esp-wrover-kit",
+
         /* pumpRelayPin   */ 25,
         /* xkcLowPin      */ 26,  // XKC_Y23 Low
         /* xkcHighPin     */ 27,  // XKC_Y23 High
@@ -30,6 +32,7 @@ namespace CE::App
         /* ledCommonAnode */ false,  // common cathode: common pin to GND
         /* ledYellowGreen */ 110,    // yellow = full red + this much green; adjust to your LED
 
+        /* network        */ true,   // WiFi, clock, web page, WebSocket, REST, OTA: all or none
         /* wifiSsid       */ WIFI_SSID,
         /* wifiPassword   */ WIFI_PASS,
         /* ntpServer      */ "pool.ntp.org",

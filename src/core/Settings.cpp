@@ -21,6 +21,7 @@ namespace CE::Core
             {"pumpMinRestartS",           &Settings::pumpMinRestartS,          0,   600,  "Minimum seconds the pump stays off before it may start again."},
             {"pumpMaxTimeOnM",            &Settings::pumpMaxTimeOnM,           1,   240,  "Longest continuous run in minutes; then the pump is stopped and put on cooldown."},
             {"pumpCooldownTimeM",         &Settings::pumpCooldownTimeM,        1,   1440, "Minutes the pump is locked out after a maximum-run stop."},
+            {"pumpAutomatic",             &Settings::pumpAutomatic,            0,   1,    "1 = the XKC level sensors start and stop the pump by themselves; 0 = the pump is started only by hand (the high sensor and the time limits still stop it). Without both sensors the pump is manual whatever this says."},
             {"nightStartHour",            &Settings::nightStartHour,           0,   23,   "Currently unused (night mode is off). Local hour."},
             {"nightEndHour",              &Settings::nightEndHour,             0,   23,   "Currently unused (night mode is off). Local hour."},
             {"utcOffsetHours",            &Settings::utcOffsetHours,           -12, 14,   "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."},

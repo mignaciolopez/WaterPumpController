@@ -122,7 +122,7 @@
   <!-- ============================== STATUS ============================== -->
   <section id="view-status">
     <div class="grid">
-      <div class="card level-card">
+      <div class="card level-card hidden" id="levelCard">
         <div class="tank" id="tank" title="Water level"><div class="water" id="water"></div></div>
         <div>
           <h2>Water level</h2>
@@ -133,7 +133,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card hidden" id="pumpCard">
         <h2>Pump</h2>
         <div><span class="badge" id="pumpBadge">–</span></div>
         <p id="pumpText" class="muted">&nbsp;</p>
@@ -141,7 +141,7 @@
         <div class="row"><span>Switched off</span><span id="pumpOffAt">–</span></div>
       </div>
 
-      <div class="card">
+      <div class="card hidden" id="weatherCard">
         <h2>Weather at the tank</h2>
         <div id="weatherBody">
           <div class="big"><span id="temp">–</span> <span class="unit">°C</span><span class="spinner hidden" id="weatherSpin" role="status"></span></div>
@@ -166,9 +166,11 @@
   <!-- ============================== ADMIN ============================== -->
   <section id="view-admin" class="hidden">
     <div class="grid">
-      <div class="card">
+      <div class="card hidden" id="pumpControlCard">
         <h2>Pump control</h2>
         <p class="muted">The pump's safety rules still apply: it will not start during a cooldown, when the tank is full or during a fault.</p>
+        <label id="pumpAutoRow" class="hidden"><input type="checkbox" id="pumpAuto"> Automatic: the XKC level sensors start and stop the pump</label>
+        <p class="muted" id="pumpAutoNote"></p>
         <div class="actions">
           <button id="pumpOn">Switch on</button>
           <button id="pumpOff" class="secondary">Switch off</button>
@@ -273,7 +275,7 @@
   <div class="card">
     <h2>Admin page</h2>
     <ul>
-      <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply.</li>
+      <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply. With both level sensors wired, the <i>Automatic</i> box chooses whether they start and stop the pump (automatic) or it only runs when you switch it on (manual; the high sensor and the time limits still stop it). A device without a pump, a level sensor or a weather sensor simply does not show them: its cards and settings are left out.</li>
       <li><b>WiFi:</b> join another network. It is tried for 30 seconds; if it does not connect, the device goes back to the previous one. The device may get a new address: look for it in your router.</li>
       <li><b>Firmware:</b> choose the <i>firmware.bin</i> and press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. The device restarts into the new firmware and tests it for about 2 minutes (yellow, breathing); if the test fails, it goes back to the previous version by itself. Open this page again to check the version.</li>
       <li><b>Settings:</b> every adjustable value, with its allowed range. Change what you need and press <i>Save changes</i>.</li>
@@ -339,7 +341,7 @@
   <div class="card">
     <h2>Página de administración</h2>
     <ul>
-      <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes.</li>
+      <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes. Con los dos sensores de nivel conectados, la casilla <i>Automático</i> elige si ellos encienden y apagan la bomba (automático) o si solo funciona cuando usted la enciende (manual; el sensor alto y los límites de tiempo igualmente la detienen). Un dispositivo sin bomba, sin sensor de nivel o sin sensor de clima simplemente no los muestra: se omiten sus tarjetas y ajustes.</li>
       <li><b>WiFi:</b> unirse a otra red. Se prueba durante 30 segundos; si no se conecta, el dispositivo vuelve a la anterior. Puede recibir otra dirección: búsquela en su router.</li>
       <li><b>Firmware:</b> elija el <i>firmware.bin</i> y pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. El dispositivo se reinicia con el nuevo firmware y lo prueba unos 2 minutos (amarillo, respirando); si la prueba falla, vuelve solo a la versión anterior. Abra esta página otra vez para ver la versión.</li>
       <li><b>Ajustes:</b> todos los valores configurables, con su rango permitido. Cambie lo que necesite y pulse <i>Guardar cambios</i>.</li>
@@ -400,6 +402,10 @@ const ERRORS = {
 // ---------------------------------------------------------------- language
 // English text -> Spanish. {0}, {1}... are filled in by tr(). Anything missing shows in English.
 const ES = {
+  'Automatic: the XKC level sensors start and stop the pump': 'Automático: los sensores de nivel XKC encienden y apagan la bomba',
+  'This device has no level sensors for the pump: it only runs when you switch it on.': 'Este dispositivo no tiene sensores de nivel para la bomba: solo funciona cuando usted la enciende.',
+  'Automatic: the pump starts when the low sensor sees no water and stops when the high one sees water.': 'Automático: la bomba arranca cuando el sensor bajo no ve agua y se detiene cuando el alto ve agua.',
+  'Manual: the pump runs only when you switch it on. The high sensor and the time limits still stop it.': 'Manual: la bomba funciona solo cuando usted la enciende. El sensor alto y los límites de tiempo igualmente la detienen.',
   'Reading… showing the last known values': 'Leyendo… se muestran los últimos valores conocidos',
   'Reading… showing the last known level': 'Leyendo… se muestra el último nivel conocido',
   'Waiting for the first reading…': 'Esperando la primera lectura…',
@@ -738,7 +744,38 @@ function renderStatus() {
   }
 }
 
-function render() { renderStatus(); renderFirmware(); }
+// What the device has (from /api/v1/info): the page shows only that. Until the device has answered, nothing is shown.
+// A device that does not say (an older firmware) is taken to have everything.
+function features() {
+  if (!S.info) return null;
+  return S.info.features || { pump: true, pumpSensors: true, pumpAutomatic: true, level: true, weather: true };
+}
+
+// Settings that mean something only on a device with the given feature.
+const SETTING_NEEDS = {
+  pumpMinRunS: 'pump', pumpMinRestartS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
+  nightStartHour: 'pump', nightEndHour: 'pump', xkcConfirmS: 'pumpSensors',
+  heightCm: 'level', criticalLevelCm: 'level', minLevelCm: 'level', maxLevelCm: 'level',
+  filteredDistanceOffsetCm: 'level', radarDelayS: 'level', medianWindow: 'level', weatherDelayS: 'weather',
+  pumpAutomatic: 'never'                                  // has its own checkbox in the pump card
+};
+
+function applyFeatures() {
+  const f = features();
+  const show = (id, on) => $(id).classList.toggle('hidden', !on);
+  show('levelCard', f && f.level);
+  show('pumpCard', f && f.pump);
+  show('weatherCard', f && f.weather);
+  show('pumpControlCard', f && f.pump);
+  show('pumpAutoRow', f && f.pump && f.pumpSensors);
+  for (const name of Object.keys(fields)) {
+    const need = SETTING_NEEDS[name];
+    if (need) fields[name].row.classList.toggle('hidden', need === 'never' || !f || !f[need]);
+  }
+  renderPumpAuto();
+}
+
+function render() { renderStatus(); renderFirmware(); applyFeatures(); }
 setInterval(() => { if ((location.hash || '#status') === '#admin' && !wifiWatching) loadWifi(); }, 5000);
 
 // ---------------------------------------------------------------- admin: pump
@@ -751,6 +788,35 @@ async function setPump(on) {
     else show(box, errText(r), 'bad');
   } catch (e) { show(box, tr('Cannot reach the device.'), 'bad'); }
 }
+// Automatic or manual (the setting pumpAutomatic): with both XKC sensors the pump can follow them or be driven by hand only.
+let pumpAutoBusy = false;
+
+function renderPumpAuto() {
+  const f = features();
+  if (!f || !f.pump) return;
+  if (S.settings && !pumpAutoBusy) $('pumpAuto').checked = S.settings.pumpAutomatic === 1;
+  $('pumpAutoNote').textContent = !f.pumpSensors
+    ? tr('This device has no level sensors for the pump: it only runs when you switch it on.')
+    : f.pumpAutomatic ? tr('Automatic: the pump starts when the low sensor sees no water and stops when the high one sees water.')
+                      : tr('Manual: the pump runs only when you switch it on. The high sensor and the time limits still stop it.');
+}
+
+$('pumpAuto').onchange = async () => {
+  const on = $('pumpAuto').checked;
+  pumpAutoBusy = true;
+  try {
+    const r = await api('PUT', '/settings', { pumpAutomatic: on ? 1 : 0 });
+    if (r.status !== 200) throw new Error('refused');
+    if (S.settings) S.settings.pumpAutomatic = on ? 1 : 0;
+    if (S.info && S.info.features) S.info.features.pumpAutomatic = on && S.info.features.pumpSensors;
+  } catch (e) {
+    $('pumpAuto').checked = !on;                           // the device did not change: show what it really does
+    show($('pumpMsg'), tr('Could not change it on the device.'), 'bad');
+  }
+  pumpAutoBusy = false;
+  renderPumpAuto();
+};
+
 $('pumpOn').onclick = () => setPump(true);
 $('pumpOff').onclick = () => setPump(false);
 
@@ -786,9 +852,10 @@ function buildSettingsForm() {
     field.append(input, range);
     row.append(label, help, field);
     form.append(row);
-    fields[name] = { input, original: null, help, range, spec: p };
+    fields[name] = { input, original: null, help, range, spec: p, row };
   }
   fillSettingsForm(true);
+  applyFeatures();
 }
 
 // Puts the device's values into the inputs, without overwriting what the user is typing.
@@ -801,6 +868,7 @@ function fillSettingsForm(force) {
     f.original = S.settings[name];
   }
   syncLogRest();
+  renderPumpAuto();
   updateSettingsButtons();
 }
 

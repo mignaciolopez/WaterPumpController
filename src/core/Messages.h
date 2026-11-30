@@ -20,6 +20,7 @@ namespace CE::Core
         PumpTooSoon,
         HighLevel,
         PumpFault,
+        NotAvailable,    // this device does not have that feature (for example no pump)
         Internal
     };
 
@@ -27,13 +28,20 @@ namespace CE::Core
     inline constexpr ErrorCode kErrorCodes[] = {
         ErrorCode::BadRequest, ErrorCode::UnknownCommand, ErrorCode::UnknownField, ErrorCode::InvalidValue,
         ErrorCode::PumpCooldown, ErrorCode::PumpTooSoon, ErrorCode::HighLevel, ErrorCode::PumpFault,
-        ErrorCode::Internal};
+        ErrorCode::NotAvailable, ErrorCode::Internal};
 
     /// Wire name of an error code, e.g. "PUMP_COOLDOWN". "" for None.
     const char* ErrorCodeName(ErrorCode code);
 
     ErrorCode ToErrorCode(PumpResult result);
     ErrorCode ToErrorCode(SettingResult result);
+
+    /// The water level as clients see it: `valid` is false while the level is unknown.
+    struct LevelState
+    {
+        bool valid = false;
+        float cm = 0.0f;
+    };
 
     /// What the distance sensor can measure, so a client can scale its display. 0/0 = not known (left out).
     /// The level is `heightCm - distance`, so it ranges from `max(0, heightCm - maxDistanceCm)` up to

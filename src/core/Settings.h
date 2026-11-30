@@ -29,6 +29,7 @@ namespace CE::Core
         int32_t pumpMinRestartS          = 10;   // minimum time OFF before the next start
         int32_t pumpMaxTimeOnM           = 20;   // max continuous run, then forced stop + cooldown
         int32_t pumpCooldownTimeM        = 60;   // lockout after a max on-time stop
+        int32_t pumpAutomatic            = 1;    // 1 = the XKC sensors start and stop the pump; 0 = only by hand (they still stop it)
 
         // Night mode: outside the critical level, the pump is not started at night
         int32_t nightStartHour           = 22;

@@ -9,6 +9,7 @@ namespace CE::App
     /// Which distance sensor (and mode) a device uses.
     enum class DistanceSensorType : uint8_t
     {
+        None,          // no distance sensor: the device has no level
         A02YYUW_PWM,   // trigger pulse out, echo pulse in
         A02YYUW_UART   // sensor streams frames over a serial port
     };
@@ -21,14 +22,19 @@ namespace CE::App
         Dht22
     };
 
-    /// Everything that differs between devices: pins, sensor choice, credentials and network setup.
-    /// One header per device lives in app/profiles/.
+    /// Everything that differs between devices: which parts exist, their pins, credentials and network setup.
+    /// One header per device lives in app/profiles/, and each PlatformIO environment picks one (see ActiveProfile.h).
+    ///
+    /// Every device is optional: kNoPin (or None) means "this board does not have it", and everything that depends on it
+    /// is left out: no relay = no pump, no distance sensor = no level, no DHT = no weather, no LED pins = no LED.
     struct Profile
     {
-        uint8_t pumpRelayPin;
+        const char* name;           // "esp-wrover-kit": shown in the log and in /api/v1/info
 
-        uint8_t xkcLowPin;          // XKC_Y23 Low
-        uint8_t xkcHighPin;         // XKC_Y23 High
+        uint8_t pumpRelayPin;       // kNoPin = no pump (the pump is started and stopped by hand, or by the XKC sensors)
+
+        uint8_t xkcLowPin;          // XKC_Y23 Low   (kNoPin = none)
+        uint8_t xkcHighPin;         // XKC_Y23 High  (kNoPin = none)
 
         DistanceSensorType distanceSensor;
         uint8_t distanceRxPin;      // ESP32 RX pin (wired to the A02YYUW TX)
@@ -45,9 +51,20 @@ namespace CE::App
         bool    ledCommonAnode;     // true: the LED's common pin goes to 3.3 V instead of GND
         uint8_t ledYellowGreen;     // 0..255: green mixed into red to make yellow (lower it if the yellow looks green)
 
+        /// WiFi, the clock, the web page, the WebSocket, the REST API, over-the-air updates and the network watchdog:
+        /// all or none, because none of them works without WiFi.
+        bool network;
         const char* wifiSsid;
         const char* wifiPassword;
         const char* ntpServer;
-        uint16_t    httpPort;       // serves the WebSocket (/ws/v1) and the REST API (/api/v1)
+        uint16_t    httpPort;       // serves the web page, the WebSocket (/ws/v1) and the REST API (/api/v1)
     };
+
+    constexpr bool HasPump(const Profile& p) { return p.pumpRelayPin != kNoPin; }
+    constexpr bool HasXkcLow(const Profile& p) { return p.xkcLowPin != kNoPin; }
+    constexpr bool HasXkcHigh(const Profile& p) { return p.xkcHighPin != kNoPin; }
+    constexpr bool HasPumpSensors(const Profile& p) { return HasXkcLow(p) && HasXkcHigh(p); }
+    constexpr bool HasDistance(const Profile& p) { return p.distanceSensor != DistanceSensorType::None; }
+    constexpr bool HasWeather(const Profile& p) { return p.weatherSensor != WeatherSensorType::None; }
+    constexpr bool HasLed(const Profile& p) { return p.ledRedPin != kNoPin || p.ledGreenPin != kNoPin || p.ledBluePin != kNoPin; }
 }

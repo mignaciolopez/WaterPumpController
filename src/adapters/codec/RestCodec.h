@@ -27,8 +27,8 @@ namespace CE::Adapters::RestCodec
     /// Body of PUT /api/v1/settings: {"minLevelCm":90,...}
     Core::ErrorCode DecodeSettingsBody(const char* body, size_t length, Core::Command& command);
 
-    /// `weather` is left out when it is null (the device has no weather sensor).
-    std::string EncodeState(const Core::PumpState& pump, bool levelValid, float levelCm,
+    /// Each of `pump`, `level` and `weather` is left out when it is null (the device does not have it).
+    std::string EncodeState(const Core::PumpState* pump, const Core::LevelState* level,
                             const Core::SensorRange& sensor = {}, const Core::WeatherSample* weather = nullptr);
     std::string EncodeSettings(const Core::Settings& settings);
 

@@ -35,20 +35,24 @@ namespace CE::App
         }
     }
 
-    Controller::Controller(ISwitch& relay, IFloatSwitch& lowSensor, IFloatSwitch& highSensor, IClock& clock,
+    Controller::Controller(ISwitch* relay, IFloatSwitch* lowSensor, IFloatSwitch* highSensor, IClock& clock,
                            IStore& store, ILog& log, IMessageSink& sink)
         : _sink(sink), _store(store), _log(log), _clock(clock), _xkcLow(lowSensor), _xkcHigh(highSensor),
-          _pump(relay, lowSensor, highSensor, clock, store, log),
-          _tank(_pump, clock, _settings),
-          _handler(_pump, _settings, store)
+          _hasPump(relay != nullptr),
+          _pump(relay != nullptr ? *relay : _noRelay, lowSensor, highSensor, clock, store, log),
+          _tank(relay != nullptr ? &_pump : nullptr, clock, _settings),
+          _handler(relay != nullptr ? &_pump : nullptr, _settings, store)
     {
     }
 
     void Controller::Begin()
     {
         LoadSettings(_store, _settings);
-        _pump.SetConfig(PumpConfigFrom(_settings));
-        _pump.Begin();
+        if (_hasPump)
+        {
+            _pump.SetConfig(PumpConfigFrom(_settings));
+            _pump.Begin();
+        }
 
         // No rules are registered on purpose: the pump acts only on the XKC_Y23 sensors (start when the low one sees no
         // water, stop when the high one sees water) plus its own safety limits. The distance sensor only reports the
@@ -62,7 +66,7 @@ namespace CE::App
         // No echo at all. Water inside the sensor's blind zone gives exactly this, but so does a sensor that is
         // unplugged or broken. The high XKC_Y23 sensor decides: if it sees water the tank is full, so the water
         // is in the blind zone. Otherwise it is a real failure (the level becomes unknown).
-        if (!sample.valid && sample.silent && sample.blindZoneCm > 0.0f && _xkcHigh.IsDetectingWater())
+        if (!sample.valid && sample.silent && sample.blindZoneCm > 0.0f && _xkcHigh != nullptr && _xkcHigh->IsDetectingWater())
         {
             sample.valid = true;
             sample.cm = sample.blindZoneCm;
@@ -78,7 +82,7 @@ namespace CE::App
             // The sensor went silent right after reading very close, so the water is taken to be in the blind zone.
             // That is only possible if the water is at least up to the low sensor: if that one is dry, the
             // sensor has simply stopped working and "full" would be wrong (the pump would be stopped over and over).
-            if (!_xkcLow.IsDetectingWater())
+            if (_xkcLow == nullptr || !_xkcLow->IsDetectingWater())   // without the low sensor nothing confirms it
             {
                 sample.valid = false;
             }
@@ -193,9 +197,12 @@ namespace CE::App
         switch (command.type)
         {
             case CommandType::StateGet:
-                _sink.Send(clientId, Codec::EncodeStateResponse(command.id, _pump.State(), _tank.HasLevel(),
-                                                                _tank.LevelCm(), _sensorRange, WeatherOrNull()));
+            {
+                const LevelState level{_tank.HasLevel(), _tank.LevelCm()};
+                _sink.Send(clientId, Codec::EncodeStateResponse(command.id, _hasPump ? &_pump.State() : nullptr,
+                                                                _hasLevelSensor ? &level : nullptr, _sensorRange, WeatherOrNull()));
                 break;
+            }
             case CommandType::SettingsGet:
                 _sink.Send(clientId, Codec::EncodeSettingsResponse(command.id, _settings));
                 break;
@@ -242,6 +249,8 @@ namespace CE::App
 
     void Controller::LogCooldown()
     {
+        if (!_hasPump) return;
+
         const PumpState& pump = _pump.State();
         if (!pump.isOnCooldown || !_clock.IsSynced())
         {
@@ -267,25 +276,26 @@ namespace CE::App
 
     void Controller::LogXkcChanges()
     {
-        if (!_xkcLow.IsKnown() || !_xkcHigh.IsKnown()) return;   // the first confirmed states are logged when they arrive
-
-        const bool low = _xkcLow.IsDetectingWater();
-        const bool high = _xkcHigh.IsDetectingWater();
-
         // The first reading is logged; after that only changes. The tag is the name each sensor gives itself.
-        if (!_lastXkcLow || *_lastXkcLow != low)
-            _log.Log(LogLevel::Info, _xkcLow.Name(), low ? "water detected" : "no water");
-        if (!_lastXkcHigh || *_lastXkcHigh != high)
-            _log.Log(LogLevel::Info, _xkcHigh.Name(), high ? "water detected" : "no water");
-
-        _lastXkcLow = low;
-        _lastXkcHigh = high;
+        // The first confirmed states are logged when they arrive.
+        if (_xkcLow != nullptr && _xkcLow->IsKnown())
+        {
+            const bool low = _xkcLow->IsDetectingWater();
+            if (!_lastXkcLow || *_lastXkcLow != low) _log.Log(LogLevel::Info, _xkcLow->Name(), low ? "water detected" : "no water");
+            _lastXkcLow = low;
+        }
+        if (_xkcHigh != nullptr && _xkcHigh->IsKnown())
+        {
+            const bool high = _xkcHigh->IsDetectingWater();
+            if (!_lastXkcHigh || *_lastXkcHigh != high) _log.Log(LogLevel::Info, _xkcHigh->Name(), high ? "water detected" : "no water");
+            _lastXkcHigh = high;
+        }
     }
 
     void Controller::PublishChanges()
     {
         const PumpState& pump = _pump.State();
-        if (!_published || !SamePump(pump, _lastPump))
+        if (_hasPump && (!_published || !SamePump(pump, _lastPump)))
         {
             _lastPump = pump;
             ++_revision;
@@ -294,7 +304,7 @@ namespace CE::App
 
         const bool levelValid = _tank.HasLevel();
         const float levelCm = levelValid ? Rounded(_tank.LevelCm()) : 0.0f;
-        if (!_published || levelValid != _lastLevelValid || levelCm != _lastLevelCm)
+        if (_hasLevelSensor && (!_published || levelValid != _lastLevelValid || levelCm != _lastLevelCm))
         {
             _lastLevelValid = levelValid;
             _lastLevelCm = levelCm;

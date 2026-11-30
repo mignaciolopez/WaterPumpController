@@ -20,7 +20,7 @@ namespace
         Fakes::FakeStore store;
         Fakes::FakeLog log;
         PumpConfig config{10, 10, 20 * 60, 60 * 60};
-        PumpController pump{relay, low, high, clock, store, log, config};
+        PumpController pump{relay, &low, &high, clock, store, log, config};
 
         void SetUp() override
         {
@@ -250,7 +250,7 @@ namespace
         ASSERT_EQ(pump.Mode(), PumpMode::Cooldown);
 
         Fakes::FakeSwitch relay2;
-        PumpController rebooted(relay2, low, high, clock, store, log, config);
+        PumpController rebooted(relay2, &low, &high, clock, store, log, config);
         rebooted.Begin();
 
         EXPECT_EQ(rebooted.Mode(), PumpMode::Cooldown);
@@ -266,7 +266,7 @@ namespace
 
         clock.Advance(3);
         Fakes::FakeSwitch relay2;
-        PumpController rebooted(relay2, low, high, clock, store, log, config);
+        PumpController rebooted(relay2, &low, &high, clock, store, log, config);
         rebooted.Begin();
 
         EXPECT_FALSE(relay2.on);
@@ -278,7 +278,7 @@ namespace
     {
         Fakes::FakeStore empty;
         Fakes::FakeSwitch relay2;
-        PumpController fresh(relay2, low, high, clock, empty, log, config);
+        PumpController fresh(relay2, &low, &high, clock, empty, log, config);
 
         fresh.Begin();
 
@@ -361,7 +361,7 @@ namespace
 
     TEST_F(PumpControllerTest, LockoutLastsTheGivenTimeEvenWhenTheConfiguredCooldownIsShorter)
     {
-        PumpController shortCooldown{relay, low, high, clock, store, log, PumpConfig{10, 10, 1200, 60}};
+        PumpController shortCooldown{relay, &low, &high, clock, store, log, PumpConfig{10, 10, 1200, 60}};
         shortCooldown.Begin();
         shortCooldown.Lockout(300);
 
@@ -380,7 +380,7 @@ namespace
         pump.Update();
         pump.Lockout(300);
 
-        PumpController restarted{relay, low, high, clock, store, log, config};
+        PumpController restarted{relay, &low, &high, clock, store, log, config};
         restarted.Begin();
 
         EXPECT_EQ(restarted.Mode(), PumpMode::Cooldown);
@@ -389,6 +389,65 @@ namespace
         EXPECT_NE(restarted.Mode(), PumpMode::Cooldown);
     }
 
+
+    // ---- devices without level sensors
+
+    TEST_F(PumpControllerTest, WithoutSensorsThePumpNeverStartsByItselfButCanBeStartedAndStoppedByHand)
+    {
+        PumpController bare{relay, nullptr, nullptr, clock, store, log, config};
+        bare.Begin();
+
+        bare.Update();
+        EXPECT_FALSE(relay.on);                       // no sensors: nothing to start it
+
+        EXPECT_EQ(bare.Request(true), PumpResult::Ok);
+        EXPECT_TRUE(relay.on);
+
+        clock.now += 11;                              // past the minimum run time
+        EXPECT_EQ(bare.Request(false), PumpResult::Ok);
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(PumpControllerTest, WithoutSensorsTheTimeLimitStillStopsThePump)
+    {
+        PumpController bare{relay, nullptr, nullptr, clock, store, log, config};
+        bare.Begin();
+        ASSERT_EQ(bare.Request(true), PumpResult::Ok);
+
+        clock.now += 20 * 60;
+        bare.Update();
+
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(bare.Mode(), PumpMode::Cooldown);
+    }
+
+    TEST_F(PumpControllerTest, WithoutAClockThePumpStillRefusesToRun)
+    {
+        PumpController bare{relay, nullptr, nullptr, clock, store, log, config};
+        bare.Begin();
+        clock.synced = false;
+
+        EXPECT_EQ(bare.Request(true), PumpResult::Fault);
+    }
+
+    TEST_F(PumpControllerTest, OnlyTheHighSensorStopsARunningPumpAndRefusesAStart)
+    {
+        PumpController onlyHigh{relay, nullptr, &high, clock, store, log, config};
+        onlyHigh.Begin();
+
+        onlyHigh.Update();
+        EXPECT_FALSE(relay.on);                       // it never starts by itself
+
+        ASSERT_EQ(onlyHigh.Request(true), PumpResult::Ok);
+        ASSERT_TRUE(relay.on);
+
+        high.wet = true;
+        onlyHigh.Update();
+        EXPECT_FALSE(relay.on);                       // tank full: stopped
+
+        clock.now += 11;
+        EXPECT_EQ(onlyHigh.Request(true), PumpResult::HighLevel);
+    }
 }
 
 #include "../support/Main.h"

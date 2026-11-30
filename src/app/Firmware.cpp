@@ -7,6 +7,7 @@
 
 #include "adapters/codec/RestCodec.h"
 #include "adapters/platform/EspFirmware.h"
+#include "app/ProfileCheck.h"
 
 namespace CE::App
 {
@@ -46,34 +47,54 @@ namespace CE::App
     }
 
     Firmware::Firmware(const Profile& profile)
-        : _relay(profile.pumpRelayPin),
-          _xkcLow(profile.xkcLowPin, "Low", _log),
-          _xkcHigh(profile.xkcHighPin, "High", _log),
-          _lowConfirmed(_xkcLow, _log),
-          _highConfirmed(_xkcHigh, _log),
-          _distanceType(profile.distanceSensor),
-          _distancePwm(profile.distanceRxPin, profile.distanceTxPin),
-          _distanceUart(profile.distanceRxPin, profile.distanceTxPin, SerialFor(profile.distanceSerial), _log),
-          _distanceSensor(profile.distanceSensor == DistanceSensorType::A02YYUW_UART
-                              ? static_cast<Core::IDistanceSensor&>(_distanceUart)
-                              : static_cast<Core::IDistanceSensor&>(_distancePwm)),
+        : _profile(profile),
           _clock(profile.ntpServer),
           _wifi(profile.wifiSsid, profile.wifiPassword),
           _http(profile.httpPort, _log),
           _server(_http, _commands, _log),
           _rest(_http, _commands, _snapshot),
           _web(_http),
-          _led(profile.ledRedPin, profile.ledGreenPin, profile.ledBluePin, profile.ledCommonAnode, profile.ledYellowGreen),
           _ota(_http),
-          _controller(_relay, _lowConfirmed, _highConfirmed, _clock, _store, _log, _server),
           _watchdog(_wifi, _restarter, _log)
     {
-        if (profile.weatherSensor != WeatherSensorType::None)
+        // Only what this profile has is built; the controller is told which parts exist.
+        if (HasPump(profile)) _relay.emplace(profile.pumpRelayPin);
+
+        if (HasXkcLow(profile))
+        {
+            _xkcLow.emplace(profile.xkcLowPin, "Low", _log);
+            _lowConfirmed.emplace(*_xkcLow, _log);
+        }
+        if (HasXkcHigh(profile))
+        {
+            _xkcHigh.emplace(profile.xkcHighPin, "High", _log);
+            _highConfirmed.emplace(*_xkcHigh, _log);
+        }
+
+        if (profile.distanceSensor == DistanceSensorType::A02YYUW_UART)
+        {
+            _distanceUart.emplace(profile.distanceRxPin, profile.distanceTxPin, SerialFor(profile.distanceSerial), _log);
+            _distanceSensor = &*_distanceUart;
+        }
+        else if (profile.distanceSensor == DistanceSensorType::A02YYUW_PWM)
+        {
+            _distancePwm.emplace(profile.distanceRxPin, profile.distanceTxPin);
+            _distanceSensor = &*_distancePwm;
+        }
+
+        if (HasWeather(profile))
         {
             _dht.emplace(profile.weatherPin, profile.weatherSensor == WeatherSensorType::Dht22 ? DHT22 : DHT11);
             _weatherSensor = &*_dht;
             _weatherRetryMs = profile.weatherSensor == WeatherSensorType::Dht22 ? kWeatherRetryDht22Ms : kWeatherRetryDht11Ms;
         }
+
+        if (HasLed(profile))
+            _led.emplace(profile.ledRedPin, profile.ledGreenPin, profile.ledBluePin, profile.ledCommonAnode, profile.ledYellowGreen);
+
+        _controller.emplace(_relay ? static_cast<Core::ISwitch*>(&*_relay) : nullptr,
+                            _lowConfirmed ? static_cast<Core::IFloatSwitch*>(&*_lowConfirmed) : nullptr,
+                            _highConfirmed ? static_cast<Core::IFloatSwitch*>(&*_highConfirmed) : nullptr, _clock, _store, _log, _server);
     }
 
     bool Firmware::Begin()
@@ -81,18 +102,37 @@ namespace CE::App
         Serial.begin(115200);
         _log.SetBuffer(&_logBuffer);   // from the start, so the web page's log has the setup lines too
 
+        // An impossible profile (two devices on one pin, a pump without a network...) is refused before anything is touched.
+        const ProfileReport report = CheckProfile(_profile);
+        for (const std::string& warning : report.warnings) _log.Log(Core::LogLevel::Warn, kTag, warning.c_str());
+        for (const std::string& error : report.errors) _log.Log(Core::LogLevel::Error, kTag, error.c_str());
+        if (!report.errors.empty())
+        {
+            _log.Log(Core::LogLevel::Error, kTag, "The profile is not valid: the firmware does not start");
+            return false;
+        }
+
+        char summary[200];
+        snprintf(summary, sizeof summary, "Profile %s: pump %s, XKC low %s, XKC high %s, distance %s, weather %s, LED %s, network %s",
+                 _profile.name, HasPump(_profile) ? "yes" : "no", HasXkcLow(_profile) ? "yes" : "no", HasXkcHigh(_profile) ? "yes" : "no",
+                 HasDistance(_profile) ? "yes" : "no", HasWeather(_profile) ? "yes" : "no", HasLed(_profile) ? "yes" : "no",
+                 _profile.network ? "yes" : "no");
+        _log.Log(Core::LogLevel::Info, kTag, summary);
+
         // Pins first: the relay must be off before anything else can go wrong.
-        _relay.Begin();
-        _led.Begin();   // blue: starting
-        _xkcLow.Begin();
-        _xkcHigh.Begin();
+        if (_relay) _relay->Begin();
+        if (_led) _led->Begin();   // yellow: starting
+        if (_xkcLow) _xkcLow->Begin();
+        if (_xkcHigh) _xkcHigh->Begin();
 
         // The distance sensor is optional: the XKC_Y23 sensors are the primary control, so a sensor
         // that cannot start is reported and the level just stays unknown.
-        const bool distanceReady =
-            _distanceType == DistanceSensorType::A02YYUW_UART ? _distanceUart.Begin() : _distancePwm.Begin();
-        if (!distanceReady)
-            _log.Log(Core::LogLevel::Error, kTag, "Distance sensor failed to start; level will be unknown");
+        if (_distanceSensor != nullptr)
+        {
+            const bool distanceReady = _distanceUart ? _distanceUart->Begin() : _distancePwm->Begin();
+            if (!distanceReady)
+                _log.Log(Core::LogLevel::Error, kTag, "Distance sensor failed to start; level will be unknown");
+        }
 
         if (_dht) _dht->Begin();
 
@@ -102,13 +142,47 @@ namespace CE::App
             _log.Log(Core::LogLevel::Error, kTag, "Storage unavailable: settings and pump state will not persist");
         }
 
-        _controller.Begin();
-        _controller.SetWeatherSensorPresent(_weatherSensor != nullptr);
-        _controller.SetSensorRange({_distanceSensor.MinDistanceCm(), _distanceSensor.MaxDistanceCm()});
+        _controller->Begin();
+        _controller->SetWeatherSensorPresent(_weatherSensor != nullptr);
+        _controller->SetLevelSensorPresent(_distanceSensor != nullptr);
+        if (_distanceSensor != nullptr) _controller->SetSensorRange({_distanceSensor->MinDistanceCm(), _distanceSensor->MaxDistanceCm()});
         ShareSettings();
-        _lowConfirmed.Update(millis());     // the confirmation time starts now, at boot
-        _highConfirmed.Update(millis());
+        if (_lowConfirmed) _lowConfirmed->Update(millis());     // the confirmation time starts now, at boot
+        if (_highConfirmed) _highConfirmed->Update(millis());
 
+        // The network (WiFi, the clock, the web page, WebSocket, REST, updates) is all or nothing.
+        if (_profile.network && !BeginNetwork()) return false;
+
+        if (_distanceSensor != nullptr) _samples = xQueueCreate(kSampleQueueLength, sizeof(DistanceSample));
+        if (_weatherSensor != nullptr) _weatherSamples = xQueueCreate(kWeatherQueueLength, sizeof(Core::WeatherSample));
+        if ((_distanceSensor != nullptr && _samples == nullptr) || (_weatherSensor != nullptr && _weatherSamples == nullptr))
+        {
+            _log.Log(Core::LogLevel::Error, kTag, "Cannot create sample queue");
+            return false;
+        }
+
+        // The control task always runs; the others only when there is something for them to do.
+        bool started = xTaskCreate(ControlTask, "control", kControlStack, this, kControlPriority, nullptr) == pdPASS;
+        if (started && (_distanceSensor != nullptr || _weatherSensor != nullptr))
+            started = xTaskCreatePinnedToCore(SensorTask, "sensor", kSensorStack, this, kSensorPriority, nullptr, kSensorCore) == pdPASS;
+        if (started && _profile.network)
+            started = xTaskCreate(NetworkTask, "network", kNetworkStack, this, kNetworkPriority, nullptr) == pdPASS;
+
+        _loopBeatMs = millis();
+        if (started && _profile.network && Adapters::EspFirmware::Read().state == Core::ImageState::Testing)
+        {
+            _testing = true;
+            _testSecondsLeft = 120;
+            if (xTaskCreate(HealthTask, "health", 4096, this, 2, nullptr) != pdPASS)
+                _log.Log(Core::LogLevel::Error, kTag, "Cannot start the update test: the new firmware is kept as it is");
+        }
+
+        if (!started) _log.Log(Core::LogLevel::Error, kTag, "Cannot start tasks");
+        return started;
+    }
+
+    bool Firmware::BeginNetwork()
+    {
         // Network and time do not block: the pump stays in a "no time" fault until the clock syncs.
         _clock.Begin();
         Core::WifiCredentials savedWifi;
@@ -139,31 +213,7 @@ namespace CE::App
             return false;
         }
         _log.Log(Core::LogLevel::Info, kTag, "HTTP server started: WebSocket /ws/v1, REST /api/v1");
-
-        _samples = xQueueCreate(kSampleQueueLength, sizeof(DistanceSample));
-        if (_weatherSensor != nullptr) _weatherSamples = xQueueCreate(kWeatherQueueLength, sizeof(Core::WeatherSample));
-        if (_samples == nullptr || (_weatherSensor != nullptr && _weatherSamples == nullptr))
-        {
-            _log.Log(Core::LogLevel::Error, kTag, "Cannot create sample queue");
-            return false;
-        }
-
-        const bool started =
-            xTaskCreate(ControlTask, "control", kControlStack, this, kControlPriority, nullptr) == pdPASS &&
-            xTaskCreatePinnedToCore(SensorTask, "sensor", kSensorStack, this, kSensorPriority, nullptr, kSensorCore) == pdPASS &&
-            xTaskCreate(NetworkTask, "network", kNetworkStack, this, kNetworkPriority, nullptr) == pdPASS;
-
-        _loopBeatMs = millis();
-        if (started && Adapters::EspFirmware::Read().state == Core::ImageState::Testing)
-        {
-            _testing = true;
-            _testSecondsLeft = 120;
-            if (xTaskCreate(HealthTask, "health", 4096, this, 2, nullptr) != pdPASS)
-                _log.Log(Core::LogLevel::Error, kTag, "Cannot start the update test: the new firmware is kept as it is");
-        }
-
-        if (!started) _log.Log(Core::LogLevel::Error, kTag, "Cannot start tasks");
-        return started;
+        return true;
     }
 
     void Firmware::ControlTask(void* self)
@@ -183,15 +233,15 @@ namespace CE::App
 
     void Firmware::ShareSettings()
     {
-        const Core::Settings& settings = _controller.GetSettings();
+        const Core::Settings& settings = _controller->GetSettings();
 
         _clock.SetUtcOffsetHours(settings.utcOffsetHours);
         _http.SetLogRoutineRequests(settings.logRoutineRequests != 0);
         _sensorDelayMs = static_cast<uint32_t>(settings.radarDelayS) * 1000;
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;
-        _lowConfirmed.SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
-        _highConfirmed.SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
+        if (_lowConfirmed) _lowConfirmed->SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
+        if (_highConfirmed) _highConfirmed->SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
         _maxReconnects = static_cast<uint16_t>(settings.maxReconnects);
     }
 
@@ -350,7 +400,7 @@ namespace CE::App
     uint32_t Firmware::StartupGraceMs()
     {
         // The first distance reading needs a full median window; the first weather reading one weather period.
-        const uint32_t distanceMs = static_cast<uint32_t>(_controller.GetSettings().medianWindow) * _sensorDelayMs.load();
+        const uint32_t distanceMs = static_cast<uint32_t>(_controller->GetSettings().medianWindow) * _sensorDelayMs.load();
         return kStartupGraceBaseMs + std::max(distanceMs, _weatherDelayMs.load());
     }
 
@@ -373,6 +423,11 @@ namespace CE::App
         info.firmware = Adapters::EspFirmware::Read();
         Adapters::EspFirmware::FillRuntime(info);
         info.update = ReadUpdateStatus();
+        info.features.pump = _controller->HasPump();
+        info.features.pumpSensors = _lowConfirmed.has_value() && _highConfirmed.has_value();
+        info.features.pumpAutomatic = info.features.pump && info.features.pumpSensors && _controller->GetSettings().pumpAutomatic != 0;
+        info.features.level = _controller->HasLevelSensor();
+        info.features.weather = _controller->HasWeatherSensor();
         info.timeSynced = _clock.IsSynced();
         info.timeUnix = _clock.NowS();
         return info;
@@ -380,26 +435,28 @@ namespace CE::App
 
     void Firmware::UpdateSnapshot()
     {
-        if (_controller.Revision() == _snapshotRevision) return;
+        if (_controller->Revision() == _snapshotRevision) return;
 
-        _snapshotRevision = _controller.Revision();
+        _snapshotRevision = _controller->Revision();
+        const Core::LevelState level{_controller->HasLevel(), _controller->LevelCm()};
         _snapshot.Set(
-            Adapters::RestCodec::EncodeState(_controller.GetPumpState(), _controller.HasLevel(), _controller.LevelCm(),
-                                             _controller.GetSensorRange(), _controller.WeatherOrNull()),
-            Adapters::RestCodec::EncodeSettings(_controller.GetSettings()));
+            Adapters::RestCodec::EncodeState(_controller->HasPump() ? &_controller->GetPumpState() : nullptr,
+                                             _controller->HasLevelSensor() ? &level : nullptr, _controller->GetSensorRange(),
+                                             _controller->WeatherOrNull()),
+            Adapters::RestCodec::EncodeSettings(_controller->GetSettings()));
     }
 
     void Firmware::HandleIncoming(const Adapters::Incoming& incoming)
     {
         if (incoming.ticket == nullptr)
         {
-            _controller.OnCommand(incoming.clientId, incoming.command);  // WebSocket: answered by the controller
+            _controller->OnCommand(incoming.clientId, incoming.command);  // WebSocket: answered by the controller
             return;
         }
 
         // REST: run it, refresh the cache, and only then wake the HTTP handler, so a GET right after
         // the reply already sees the result.
-        const Core::CommandOutcome outcome = _controller.Execute(incoming.command);
+        const Core::CommandOutcome outcome = _controller->Execute(incoming.command);
         UpdateSnapshot();
         incoming.ticket->Complete(outcome.error);
         incoming.ticket->Release();
@@ -413,42 +470,50 @@ namespace CE::App
         for (;;)
         {
             DistanceSample sample;
-            while (xQueueReceive(_samples, &sample, 0) == pdTRUE) _controller.OnDistance(sample);
+            while (_samples != nullptr && xQueueReceive(_samples, &sample, 0) == pdTRUE) _controller->OnDistance(sample);
 
             Core::WeatherSample weather;
             while (_weatherSamples != nullptr && xQueueReceive(_weatherSamples, &weather, 0) == pdTRUE)
-                _controller.OnWeather(weather);
+                _controller->OnWeather(weather);
 
             // Waiting for a command is also this task's sleep: commands are handled right away,
             // and the logic still runs every kControlPeriodMs when nothing arrives.
-            Adapters::Incoming incoming;
-            bool received = _commands.Poll(incoming, kControlPeriodMs);
-            while (received)
+            if (_profile.network)
             {
-                HandleIncoming(incoming);
-                received = _commands.Poll(incoming, 0);
+                Adapters::Incoming incoming;
+                bool received = _commands.Poll(incoming, kControlPeriodMs);
+                while (received)
+                {
+                    HandleIncoming(incoming);
+                    received = _commands.Poll(incoming, 0);
+                }
+            }
+            else
+            {
+                vTaskDelay(pdMS_TO_TICKS(kControlPeriodMs));
             }
 
             _loopBeatMs = millis();
-            StepWifi();
+            if (_profile.network) StepWifi();
 
             Core::StatusInputs light;
-            light.wifiUp = _wifi.IsConnected();
-            light.clockSynced = _clock.IsSynced();
+            light.hasNetwork = _profile.network;
+            light.wifiUp = _profile.network && _wifi.IsConnected();
+            light.clockSynced = _profile.network && _clock.IsSynced();
             light.uploading = _ota.Busy();
             light.restarting = _restartAtMs.load() != 0;
             light.testingFirmware = _testSecondsLeft.load() >= 0;
-            light.pumpFault = _controller.GetPumpState().fault;
+            light.pumpFault = _controller->HasPump() ? _controller->GetPumpState().fault : Core::PumpFault::None;
             light.systemFault = _systemFault.load();
-            light.pumpOn = _controller.GetPumpState().isOn;
-            light.distanceMissing = !_controller.HasLevel();
-            light.weatherMissing = _weatherSensor != nullptr && !_controller.GetWeather().valid;
+            light.pumpOn = _controller->HasPump() && _controller->GetPumpState().isOn;
+            light.distanceMissing = _distanceSensor != nullptr && !_controller->HasLevel();
+            light.weatherMissing = _weatherSensor != nullptr && !_controller->GetWeather().valid;
             light.startupGrace = millis() < StartupGraceMs();
-            _led.Show(Core::DecideLed(light));
+            if (_led) _led->Show(Core::DecideLed(light));
 
             if (_lockoutRequested.exchange(false))
             {
-                _controller.LockoutPump(kUpdateLockoutS);
+                _controller->LockoutPump(kUpdateLockoutS);
                 _lockoutDone = true;
             }
 
@@ -456,9 +521,9 @@ namespace CE::App
             if (restartAt != 0 && static_cast<int32_t>(millis() - restartAt) >= 0) _restarter.Restart();
 
             ShareSettings();
-            _lowConfirmed.Update(millis());     // reads each XKC sensor and decides whether its state counts yet
-            _highConfirmed.Update(millis());
-            _controller.Update();
+            if (_lowConfirmed) _lowConfirmed->Update(millis());     // reads each XKC sensor and decides whether its state counts yet
+            if (_highConfirmed) _highConfirmed->Update(millis());
+            _controller->Update();
             UpdateSnapshot();
 
             if (kHeapCheckEveryLoops != 0 && loops % kHeapCheckEveryLoops == 0 && !heapDamaged &&
@@ -493,9 +558,9 @@ namespace CE::App
         {
             const uint32_t now = millis();
 
-            if (!distanceRead || Core::PeriodElapsed(now, lastDistanceAt, _sensorDelayMs.load()))
+            if (_distanceSensor != nullptr && (!distanceRead || Core::PeriodElapsed(now, lastDistanceAt, _sensorDelayMs.load())))
             {
-                const DistanceSample sample = ToSample(_distanceSensor.Read(), _distanceSensor.MinDistanceCm());
+                const DistanceSample sample = ToSample(_distanceSensor->Read(), _distanceSensor->MinDistanceCm());
 
                 // A full queue means the control task is behind: dropping the sample is fine.
                 (void)xQueueSend(_samples, &sample, 0);

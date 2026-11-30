@@ -17,7 +17,8 @@ namespace CE::Core
     public:
         static constexpr size_t kMaxRules = 8;
 
-        Tank(PumpController& pump, IClock& clock, const Settings& settings);
+        /// `pump` may be nullptr: a device without a pump still measures the level.
+        Tank(PumpController* pump, IClock& clock, const Settings& settings);
 
         /// Adds a rule. Returns false if the rule list is full. The rule must outlive the Tank.
         [[nodiscard]] bool AddRule(const IRule& rule);
@@ -41,7 +42,7 @@ namespace CE::Core
         float MedianDistanceCm() const { return _filter.Median(); }
 
     private:
-        PumpController& _pump;
+        PumpController* _pump;
         IClock& _clock;
         const Settings& _settings;
         LevelFilter _filter;

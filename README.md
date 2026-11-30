@@ -286,6 +286,7 @@ Rule: `criticalLevelCm < minLevelCm < maxLevelCm <= heightCm`.
 | `pumpMinRestartS` | 10 | 0..600 | Minimum seconds OFF before the next start |
 | `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run (minutes), then forced stop + cooldown |
 | `pumpCooldownTimeM` | 60 | 1..1440 | Lockout after a max-on-time stop (minutes) |
+| `pumpAutomatic` | 1 | 0..1 | 1 = the XKC sensors start and stop the pump; 0 = only by hand (they still stop it). Without both sensors the pump is manual |
 | `nightStartHour` | 22 | 0..23 | *Currently unused* (night mode is off) |
 | `nightEndHour` | 8 | 0..23 | *Currently unused* (night mode is off) |
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this (whole hours, no daylight saving) |
@@ -425,9 +426,27 @@ The unit tests cover all the pump rules, settings, the median filter, the watchd
 formats and the sensor frame parser. The stress scripts need a board and report whether it still answers afterwards.
 Run both at once for the toughest check.
 
+### Profiles: choosing what a board has
+
+A profile (`src/app/profiles/*.h`) lists every part of a board, and **every part is optional**: a pin of `kNoPin` (or a sensor type of `None`) means the board does not have it, and everything that depends on it is left out.
+
+| Not in the profile | What happens |
+|---|---|
+| Relay | No pump: no pump card, no pump buttons, `pump.set` answers `NOT_AVAILABLE`, the state has no `pump` block |
+| XKC sensors | The pump (if there is a relay) can only be started and stopped by hand. With only the high sensor it still stops the pump when the tank is full |
+| Distance sensor | No level: no level card, no `level` block |
+| DHT | No weather: no weather card, no `weather` block |
+| LED pins | No status LED |
+
+`network` is all or nothing: WiFi, the clock, the web page, the WebSocket, the REST API, updates and the network watchdog. A pump needs the network (its limits use the clock). The firmware checks the profile at start (`CheckProfile`: no two parts on one pin, a pump needs the network, a sensor needs its pins) and refuses to start with an invalid one; warnings, such as a pump without sensors, are logged. The first log line says what the board has.
+
+`GET /api/v1/info` carries a `features` object, so the web page shows only what exists. With both XKC sensors wired, the setting `pumpAutomatic` (1 or 0, also a box in Admin) chooses whether they start and stop the pump or it runs only by hand; the high sensor and the time limits still stop it.
+
+Each PlatformIO environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`): `esp-wrover-kit` (the pump controller) and `sensor-node` (sensors only, no relay). Build one with `pio run -e sensor-node`.
+
 ### Adapting it
 
-- **Another board or other pins:** add a header like `src/app/profiles/EspWroverKit.h` and use it in `main.cpp`.
+- **Another board or other pins:** add a header like `src/app/profiles/EspWroverKit.h`, add it to `src/app/ActiveProfile.h` and give it an environment in `platformio.ini`.
 - **Another sensor or actuator:** implement the matching interface in `src/core/ports/` as a new adapter. The core does
   not change.
 - **New rule:** add a class implementing `IRule` (see `src/core/rules/Rules.h`) and register it in

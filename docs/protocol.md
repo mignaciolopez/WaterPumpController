@@ -112,6 +112,7 @@ Same data object as the `settings.get` response.
 | `pumpMinRestartS` | 10 | 0..600 | Minimum seconds OFF before the next start |
 | `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run (minutes), then forced stop + cooldown |
 | `pumpCooldownTimeM` | 60 | 1..1440 | Lockout after a max-on-time stop (minutes) |
+| `pumpAutomatic` | 1 | 0..1 | 1 = the XKC sensors start and stop the pump; 0 = only by hand |
 | `nightStartHour` | 22 | 0..23 | Currently unused (night mode is off) |
 | `nightEndHour` | 8 | 0..23 | Currently unused (night mode is off) |
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset (whole hours, no daylight saving). -3 = UTC-3 |
@@ -135,6 +136,7 @@ The table in `src/core/Settings.cpp` is the source of truth; this table must mat
 | `PUMP_TOO_SOON` | Start/stop refused to avoid rapid cycling |
 | `HIGH_LEVEL` | Tank is full, the pump will not start |
 | `PUMP_FAULT` | Pump is in fault (clock not synced, or inconsistent level sensors) |
+| `NOT_AVAILABLE` | The device does not have that feature (for example no pump) |
 | `INTERNAL` | Unexpected device error |
 
 ## Clients and connections

@@ -21,12 +21,13 @@ namespace CE::Core
     class CommandHandler
     {
     public:
-        CommandHandler(PumpController& pump, Settings& settings, IStore& store);
+        /// `pump` may be nullptr (a device without a pump): pump commands then fail with NotAvailable.
+        CommandHandler(PumpController* pump, Settings& settings, IStore& store);
 
         CommandOutcome Handle(const Command& command);
 
     private:
-        PumpController& _pump;
+        PumpController* _pump;
         Settings& _settings;
         IStore& _store;
     };

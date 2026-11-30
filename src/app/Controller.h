@@ -59,6 +59,16 @@ namespace CE::App
         return sample;
     }
 
+    /// Stands in for the relay on a device that has no pump, so the pump object can exist. It is never used (HasPump() is
+    /// false) and drives nothing.
+    class NoRelay final : public Core::ISwitch
+    {
+    public:
+        const char* Name() const override { return "none"; }
+        void Set(bool) override {}
+        bool IsOn() const override { return false; }
+    };
+
     /// The application logic of one tank with one pump: wires the core pieces together and turns
     /// commands and state changes into protocol messages. Free of hardware and OS calls.
     ///
@@ -66,7 +76,8 @@ namespace CE::App
     class Controller
     {
     public:
-        Controller(Core::ISwitch& relay, Core::IFloatSwitch& lowSensor, Core::IFloatSwitch& highSensor,
+        /// The relay and the level sensors are optional (nullptr = the device does not have them).
+        Controller(Core::ISwitch* relay, Core::IFloatSwitch* lowSensor, Core::IFloatSwitch* highSensor,
                    Core::IClock& clock, Core::IStore& store, Core::ILog& log, Core::IMessageSink& sink);
 
         /// Loads the settings, forces the pump off and restores its state.
@@ -83,6 +94,7 @@ namespace CE::App
             _hasWeatherSensor = present;
             ++_revision;
         }
+        bool HasWeatherSensor() const { return _hasWeatherSensor; }
         const Core::WeatherSample& GetWeather() const { return _weather; }
         const Core::WeatherSample* WeatherOrNull() const { return _hasWeatherSensor ? &_weather : nullptr; }
 
@@ -98,6 +110,17 @@ namespace CE::App
 
         const Core::Settings& GetSettings() const { return _settings; }
 
+        /// Whether this device has a distance sensor. Without one, no level is published or reported.
+        void SetLevelSensorPresent(const bool present)
+        {
+            _hasLevelSensor = present;
+            ++_revision;
+        }
+        bool HasLevelSensor() const { return _hasLevelSensor; }
+
+        /// Whether this device has a pump (a relay).
+        bool HasPump() const { return _hasPump; }
+
         /// What the distance sensor can measure; sent to clients with the state.
         void SetSensorRange(const Core::SensorRange& range)
         {
@@ -106,7 +129,10 @@ namespace CE::App
         }
         const Core::SensorRange& GetSensorRange() const { return _sensorRange; }
         /// Switches the pump off now and keeps it off for `seconds` (before a firmware update).
-        void LockoutPump(uint32_t seconds) { _pump.Lockout(seconds); }
+        void LockoutPump(uint32_t seconds)
+        {
+            if (_hasPump) _pump.Lockout(seconds);
+        }
 
         const Core::PumpState& GetPumpState() const { return _pump.State(); }
         bool HasLevel() const { return _tank.HasLevel(); }
@@ -130,9 +156,12 @@ namespace CE::App
         Core::IStore& _store;
         Core::ILog& _log;
         Core::IClock& _clock;
-        Core::IFloatSwitch& _xkcLow;
-        Core::IFloatSwitch& _xkcHigh;
+        Core::IFloatSwitch* _xkcLow;     // nullptr: the device does not have it
+        Core::IFloatSwitch* _xkcHigh;
+        bool _hasPump;
+        bool _hasLevelSensor = false;
 
+        NoRelay _noRelay;
         Core::PumpController _pump;
         Core::Tank _tank;
         Core::CommandHandler _handler;

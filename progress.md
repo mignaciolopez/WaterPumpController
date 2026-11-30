@@ -334,6 +334,14 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `EspWroverKit.h`. `A02
 - While the last weather reading was invalid, the sensor task reads it every 1 s (DHT11) or 2 s (DHT22) instead of every `weatherDelayS`; after a good reading the configured period applies again. The stored setting is not changed. (`NextReadingPeriodMs` in core, tested.)
 - The controller logs the first invalid reading, then one line per 30 failed readings (`Weather still invalid after 30 readings`), and `Weather read ok again after N invalid readings` on recovery, so a dead sensor does not fill the log at one line per second.
 
+## Optional parts: profiles with feature flags (not committed yet)
+- Profile: `kNoPin`/`None` for relay, XKC low/high, distance sensor, weather sensor and LED; one `network` flag for WiFi + clock + web page + WebSocket + REST + OTA + watchdog; a `name`. `CheckProfile` (tested) refuses impossible profiles (pin clash, pump without network, sensor without pins) and warns about doubtful ones.
+- `Firmware` builds only what the profile has (`std::optional` devices and controller); tasks run only when needed (sensor task for distance/weather, network task with the network). Two PlatformIO environments: `esp-wrover-kit` and `sensor-node` (`PROFILE_*` flags, `ActiveProfile.h`).
+- Core: `PumpController`/`Tank`/`CommandHandler` take optional sensors and pump; with no sensors the pump is manual only; with only the high sensor it still stops it. New setting `pumpAutomatic` (1/0) and error `NOT_AVAILABLE` (404). The controller leaves out the pump / level blocks and events for a device without them.
+- `/api/v1/info` has `features`; the web page shows only the cards, buttons and settings that exist, and has an Automatic box for the pump.
+- Also fixed: a stray NUL byte in `HttpServer.cpp` (a `'\0'` that had been written as a real NUL).
+- Not tested on the board. Still to do for a master/slave setup: remote sensor adapters, the safety rule for a lost link, settings sync.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

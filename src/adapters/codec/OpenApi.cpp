@@ -103,6 +103,7 @@ namespace CE::Adapters::OpenApi
                 const JsonObject responses = post["responses"].to<JsonObject>();
                 JsonResponse(responses, "200", "Done", "Ok");
                 JsonResponse(responses, "400", "Malformed request (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "404", "The device has no pump (NOT_AVAILABLE)", "Error");
                 JsonResponse(responses, "409", "The pump refused (PUMP_COOLDOWN, PUMP_TOO_SOON, HIGH_LEVEL, PUMP_FAULT)", "Error");
                 JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
                 JsonResponse(responses, "500", "Device error, queue full or no answer within 2 seconds (INTERNAL)", "Error");
@@ -264,14 +265,12 @@ namespace CE::Adapters::OpenApi
             {
                 const JsonObject state = schemas["State"].to<JsonObject>();
                 state["type"] = "object";
-                Required(state, {"pump", "level"});
                 const JsonObject properties = state["properties"].to<JsonObject>();
                 SchemaRef(properties["pump"].to<JsonObject>(), "PumpState");
                 SchemaRef(properties["level"].to<JsonObject>(), "Level");
                 SchemaRef(properties["sensor"].to<JsonObject>(), "SensorRange");
                 SchemaRef(properties["weather"].to<JsonObject>(), "Weather");
-                state["description"] = "sensor is left out while the range is unknown; weather is only present on a device "
-                                       "that has a DHT sensor.";
+                state["description"] = "Every block is present only when the device has the matching feature (see Info.features): pump needs a relay, level a distance sensor, weather a DHT sensor. sensor is left out while the range is unknown.";
             }
             {
                 const JsonObject command = schemas["PumpCommand"].to<JsonObject>();
@@ -307,7 +306,7 @@ namespace CE::Adapters::OpenApi
         {
             const JsonObject info = schemas["Info"].to<JsonObject>();
             info["type"] = "object";
-            Required(info, {"firmware", "update", "device"});
+            Required(info, {"firmware", "features", "update", "device"});
             const JsonObject properties = info["properties"].to<JsonObject>();
 
             const JsonObject firmware = properties["firmware"].to<JsonObject>();
@@ -328,6 +327,18 @@ namespace CE::Adapters::OpenApi
             const JsonArray states = state["enum"].to<JsonArray>();
             for (const ImageState s : {ImageState::Valid, ImageState::Testing, ImageState::Unknown})
                 states.add(Codec::ImageStateName(s));
+
+            const JsonObject features = properties["features"].to<JsonObject>();
+            features["type"] = "object";
+            features["description"] = "What this device has. A client should show only what exists: the state leaves out the blocks "
+                                      "of what is missing.";
+            Required(features, {"pump", "pumpSensors", "pumpAutomatic", "level", "weather"});
+            const JsonObject ft = features["properties"].to<JsonObject>();
+            Property(ft, "pump", "boolean", "A relay is wired: the pump can be started and stopped.");
+            Property(ft, "pumpSensors", "boolean", "Both XKC level sensors are wired: the pump can run by itself.");
+            Property(ft, "pumpAutomatic", "boolean", "The sensors really start and stop the pump (pumpSensors and the setting pumpAutomatic).");
+            Property(ft, "level", "boolean", "A distance sensor measures the water level.");
+            Property(ft, "weather", "boolean", "A sensor measures temperature and humidity.");
 
             const JsonObject update = properties["update"].to<JsonObject>();
             update["type"] = "object";

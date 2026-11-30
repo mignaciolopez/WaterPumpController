@@ -12,6 +12,14 @@ using namespace CE::Adapters::RestCodec;
 
 namespace
 {
+    const PumpState kPump;
+    const LevelState kLevel{true, 80.0f};
+    const LevelState kLevel80_04{true, 80.04f};
+    const LevelState kLevelUnknown{false, 0.0f};
+}
+
+namespace
+{
     ErrorCode Pump(const std::string& body, Command& command)
     {
         return DecodePumpBody(body.data(), body.size(), command);
@@ -90,7 +98,7 @@ TEST(RestCodecEncodeTest, StateHasPumpAndLevelWithoutAnEnvelope)
     PumpState pump;
     pump.isOn = true;
 
-    const auto doc = Parse(EncodeState(pump, true, 80.04f));
+    const auto doc = Parse(EncodeState(&pump, &kLevel80_04));
 
     EXPECT_STREQ(doc["pump"]["mode"], "running");
     EXPECT_NEAR(doc["level"]["cm"].as<float>(), 80.0f, 0.001f);
@@ -100,7 +108,7 @@ TEST(RestCodecEncodeTest, StateHasPumpAndLevelWithoutAnEnvelope)
 
 TEST(RestCodecEncodeTest, StateCarriesTheSensorRangeWhenKnown)
 {
-    const auto doc = Parse(EncodeState(PumpState{}, true, 80.0f, SensorRange{3.0f, 450.0f}));
+    const auto doc = Parse(EncodeState(&kPump, &kLevel, SensorRange{3.0f, 450.0f}));
 
     EXPECT_FLOAT_EQ(doc["sensor"]["minDistanceCm"].as<float>(), 3.0f);
     EXPECT_FLOAT_EQ(doc["sensor"]["maxDistanceCm"].as<float>(), 450.0f);
@@ -108,14 +116,14 @@ TEST(RestCodecEncodeTest, StateCarriesTheSensorRangeWhenKnown)
 
 TEST(RestCodecEncodeTest, StateLeavesTheSensorOutWhenTheRangeIsUnknown)
 {
-    EXPECT_TRUE(Parse(EncodeState(PumpState{}, true, 80.0f))["sensor"].isNull());
+    EXPECT_TRUE(Parse(EncodeState(&kPump, &kLevel))["sensor"].isNull());
 }
 
 TEST(RestCodecEncodeTest, StateCarriesTheWeatherWhenThereIsASensor)
 {
     const WeatherSample weather = MakeWeatherSample(23.4f, 61.0f, 24.0f);
 
-    const auto doc = Parse(EncodeState(PumpState{}, true, 80.0f, SensorRange{}, &weather));
+    const auto doc = Parse(EncodeState(&kPump, &kLevel, SensorRange{}, &weather));
 
     EXPECT_NEAR(doc["weather"]["temperatureC"].as<float>(), 23.4f, 0.001f);
     EXPECT_NEAR(doc["weather"]["humidity"].as<float>(), 61.0f, 0.001f);
@@ -123,12 +131,12 @@ TEST(RestCodecEncodeTest, StateCarriesTheWeatherWhenThereIsASensor)
 
 TEST(RestCodecEncodeTest, StateLeavesWeatherOutWithoutASensor)
 {
-    EXPECT_TRUE(Parse(EncodeState(PumpState{}, true, 80.0f))["weather"].isNull());
+    EXPECT_TRUE(Parse(EncodeState(&kPump, &kLevel))["weather"].isNull());
 }
 
 TEST(RestCodecEncodeTest, UnknownLevelIsNull)
 {
-    EXPECT_TRUE(Parse(EncodeState(PumpState{}, false, 0.0f))["level"]["cm"].isNull());
+    EXPECT_TRUE(Parse(EncodeState(&kPump, &kLevelUnknown))["level"]["cm"].isNull());
 }
 
 TEST(RestCodecEncodeTest, SettingsAreAFlatObjectWithEveryField)

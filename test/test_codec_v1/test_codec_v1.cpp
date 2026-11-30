@@ -12,6 +12,12 @@ using namespace CE::Adapters::CodecV1;
 
 namespace
 {
+    const PumpState kPump;
+    const LevelState kLevel{true, 80.0f};
+}
+
+namespace
+{
     DecodeResult Decode(const std::string& json)
     {
         return DecodeCommand(json.data(), json.size());
@@ -229,7 +235,7 @@ TEST(CodecV1EncodeTest, UnknownLevelIsNull)
 
 TEST(CodecV1EncodeTest, StateResponseHasPumpAndLevel)
 {
-    const std::string json = EncodeStateResponse(5, PumpState{}, true, 80.0f);
+    const std::string json = EncodeStateResponse(5, &kPump, &kLevel);
 
     EXPECT_EQ(json.rfind(R"({"id":5,"ok":true,"data":)", 0), 0u) << json;
     const auto doc = Parse(json);
@@ -239,7 +245,7 @@ TEST(CodecV1EncodeTest, StateResponseHasPumpAndLevel)
 
 TEST(CodecV1EncodeTest, StateResponseCarriesTheSensorRangeWhenKnown)
 {
-    const auto doc = Parse(EncodeStateResponse(5, PumpState{}, true, 80.0f, SensorRange{3.0f, 450.0f}));
+    const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel, SensorRange{3.0f, 450.0f}));
 
     EXPECT_FLOAT_EQ(doc["data"]["sensor"]["minDistanceCm"].as<float>(), 3.0f);
     EXPECT_FLOAT_EQ(doc["data"]["sensor"]["maxDistanceCm"].as<float>(), 450.0f);
@@ -247,7 +253,7 @@ TEST(CodecV1EncodeTest, StateResponseCarriesTheSensorRangeWhenKnown)
 
 TEST(CodecV1EncodeTest, StateResponseLeavesTheSensorOutWhenTheRangeIsUnknown)
 {
-    const auto doc = Parse(EncodeStateResponse(5, PumpState{}, true, 80.0f));
+    const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel));
 
     EXPECT_TRUE(doc["data"]["sensor"].isNull());
     EXPECT_FALSE(doc["data"]["pump"].isNull());   // the rest is unchanged
@@ -257,7 +263,7 @@ TEST(CodecV1EncodeTest, StateResponseCarriesTheWeatherWhenThereIsASensor)
 {
     const WeatherSample weather = MakeWeatherSample(23.44f, 61.06f, 24.0f);
 
-    const auto doc = Parse(EncodeStateResponse(5, PumpState{}, true, 80.0f, SensorRange{}, &weather));
+    const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel, SensorRange{}, &weather));
 
     EXPECT_NEAR(doc["data"]["weather"]["temperatureC"].as<float>(), 23.4f, 0.001f);
     EXPECT_NEAR(doc["data"]["weather"]["humidity"].as<float>(), 61.1f, 0.001f);
@@ -268,7 +274,7 @@ TEST(CodecV1EncodeTest, StateResponseHasNullWeatherValuesWhileTheReadingIsUnknow
 {
     const WeatherSample unknown;
 
-    const auto doc = Parse(EncodeStateResponse(5, PumpState{}, true, 80.0f, SensorRange{}, &unknown));
+    const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel, SensorRange{}, &unknown));
 
     ASSERT_FALSE(doc["data"]["weather"].isNull());
     EXPECT_TRUE(doc["data"]["weather"]["temperatureC"].isNull());
@@ -277,7 +283,7 @@ TEST(CodecV1EncodeTest, StateResponseHasNullWeatherValuesWhileTheReadingIsUnknow
 
 TEST(CodecV1EncodeTest, StateResponseLeavesWeatherOutWithoutASensor)
 {
-    EXPECT_TRUE(Parse(EncodeStateResponse(5, PumpState{}, true, 80.0f))["data"]["weather"].isNull());
+    EXPECT_TRUE(Parse(EncodeStateResponse(5, &kPump, &kLevel))["data"]["weather"].isNull());
 }
 
 TEST(CodecV1EncodeTest, TankWeatherEvent)
