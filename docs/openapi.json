@@ -303,6 +303,59 @@
         }
       }
     },
+    "/restart": {
+      "post": {
+        "operationId": "restart",
+        "tags": [
+          "meta"
+        ],
+        "summary": "Restart the device",
+        "description": "Restarts the device (a soft restart, like its reset button) about 1.5 seconds after the answer is sent. The pump is switched off by the restart and stays off until the device is running again; the clock and WiFi start again, so allow about half a minute. The body must be an empty JSON object ({}).",
+        "requestBody": {
+          "required": true,
+          "description": "An empty JSON object",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It will restart in about 1.5 seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/remote": {
       "get": {
         "operationId": "getRemote",
@@ -1375,6 +1428,8 @@
           "connected",
           "ip",
           "rssiDbm",
+          "gateway",
+          "latencyMs",
           "saved",
           "trying",
           "lastChange"
@@ -1397,6 +1452,16 @@
             "type": "number",
             "nullable": true,
             "description": "Signal strength in dBm (about -30 excellent, -70 weak). null when not connected."
+          },
+          "gateway": {
+            "type": "string",
+            "nullable": true,
+            "description": "The default gateway (the router). null when not connected."
+          },
+          "latencyMs": {
+            "type": "number",
+            "nullable": true,
+            "description": "Round trip to the gateway in ms, measured every 5 seconds. null when it does not answer or has not been measured yet."
           },
           "saved": {
             "type": "boolean",
@@ -1437,6 +1502,11 @@
             "description": "8 to 63 characters, or empty / missing for an open network."
           }
         }
+      },
+      "Empty": {
+        "type": "object",
+        "description": "An empty JSON object: {}",
+        "additionalProperties": false
       },
       "Remote": {
         "type": "object",

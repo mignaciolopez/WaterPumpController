@@ -376,6 +376,13 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 ## The version of a file, before it is uploaded (not committed yet)
 - Every image carries a marker `WPC-VERSION:<version>|<build time>|<target>` (`EspFirmware.cpp`); `target` is the PlatformIO environment (`build_info.py` writes `FIRMWARE_TARGET`). The page reads the chosen file in the browser and shows its version, build time and target, compares it with the installed firmware (same / newer / older) and warns when the target differs from the device's. `/api/v1/info` has `firmware.target`. Files built before this have no marker: the page says so.
 
+## Tabs, restart, pump switch and the WiFi widget (not committed yet)
+- Tabs are now Status | Settings | Manual | Log | Firmware (Admin renamed Settings; `#admin` still opens Settings). The firmware card moved to the Firmware tab, with a new Restart card.
+- `POST /api/v1/restart` (body `{}`, JSON content type): the control task restarts the device 1.5 s after the answer (same path as after an update; the LED blinks). The pump is switched off by the restart. The page waits for the new run (uptime starting again) and says when the device is back.
+- The Pump card on Status has an on/off switch (same `POST /pump` as the buttons; a refused request puts the switch back and shows why).
+- WiFi widget on Status: name, address, latency to the gateway and signal. `GET /api/v1/wifi` gained `gateway` and `latencyMs`; the network task pings the gateway every 5 s (`WifiNetwork::PingGatewayMs`) and the watchdog keeps its own period (`watchdogDelayS`).
+- Checked in headless Chrome against a fake device; not tried on the boards. Flash use is now about 88% of an app slot.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

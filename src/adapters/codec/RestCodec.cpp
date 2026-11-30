@@ -148,6 +148,10 @@ namespace CE::Adapters::RestCodec
             doc["ip"] = nullptr;
             doc["rssiDbm"] = nullptr;
         }
+        if (status.gateway.empty()) doc["gateway"] = nullptr;
+        else doc["gateway"] = status.gateway;
+        if (status.latencyMs >= 0) doc["latencyMs"] = status.latencyMs;
+        else doc["latencyMs"] = nullptr;
         doc["saved"] = status.saved;
         doc["trying"] = status.trying;
         doc["lastChange"] = status.lastChange;

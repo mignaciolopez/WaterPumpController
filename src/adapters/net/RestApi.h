@@ -53,6 +53,9 @@ namespace CE::Adapters
             _remoteApply = std::move(apply);
         }
 
+        /// What POST /api/v1/restart does (the composition root restarts the device, after the answer is sent).
+        void SetRestart(std::function<Core::ErrorCode()> restart) { _restart = std::move(restart); }
+
         /// Where GET /api/v1/log reads from.
         void SetLogSource(const Core::LogBuffer* log) { _logBuffer = log; }
 
@@ -71,6 +74,7 @@ namespace CE::Adapters
         static esp_err_t OnLog(httpd_req_t* req);
         static esp_err_t OnWifiGet(httpd_req_t* req);
         static esp_err_t OnRemoteGet(httpd_req_t* req);
+        static esp_err_t OnRestart(httpd_req_t* req);
         static esp_err_t OnRemotePut(httpd_req_t* req);
         static esp_err_t OnWifiPut(httpd_req_t* req);
 
@@ -92,6 +96,7 @@ namespace CE::Adapters
         const Core::LogBuffer* _logBuffer = nullptr;
         std::function<Core::WifiStatus()> _wifiStatus;
         std::function<Core::RemoteStatus()> _remoteStatus;
+        std::function<Core::ErrorCode()> _restart;
         std::function<Core::ErrorCode(const std::string&)> _remoteApply;
         std::function<Core::ErrorCode(const Core::WifiCredentials&)> _wifiApply;
         std::string _openApi;   // built once in Begin(): it never changes while the firmware runs

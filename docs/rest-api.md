@@ -12,6 +12,7 @@ request/response calls. Nothing is pushed to the client; for live updates use th
 | `GET` | `/api/v1/settings` | - | All settings |
 | `POST` | `/api/v1/pump` | `{"on":true}` | Switch the pump on or off |
 | `PUT` | `/api/v1/settings` | `{"minLevelCm":90,...}` | Change one or more settings (atomic) |
+| `POST` | `/api/v1/restart` | `{}` | Restarts the device about 1.5 s after the answer (the pump is switched off by the restart) |
 | `GET` | `/api/v1/remote` | - | The sensor node this device takes sensor data from: address, whether it answers, last answer, last error |
 | `PUT` | `/api/v1/remote` | `{"address":"192.168.100.50"}` | Sets (or, empty, clears) the sensor node. `404 NOT_AVAILABLE` on a device that cannot have one |
 | `GET` | `/api/v1/wifi` | - | The WiFi connection (network, address, signal; never the password) |

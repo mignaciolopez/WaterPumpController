@@ -140,6 +140,21 @@ namespace CE::Adapters::OpenApi
                 JsonResponse(responses, "500", "The pump could not be switched off, or the flash write failed (INTERNAL)", "Error");
             }
             {
+                const JsonObject post = paths["/restart"]["post"].to<JsonObject>();
+                post["operationId"] = "restart";
+                post["tags"].add("meta");
+                post["summary"] = "Restart the device";
+                post["description"] = "Restarts the device (a soft restart, like its reset button) about 1.5 seconds after the answer is "
+                                      "sent. The pump is switched off by the restart and stays off until the device is running again; "
+                                      "the clock and WiFi start again, so allow about half a minute. The body must be an empty JSON "
+                                      "object ({}).";
+                RequestBody(post, "Empty", "An empty JSON object");
+                const JsonObject responses = post["responses"].to<JsonObject>();
+                JsonResponse(responses, "200", "It will restart in about 1.5 seconds", "Ok");
+                JsonResponse(responses, "400", "Malformed request (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
+            }
+            {
                 const JsonObject path = paths["/remote"].to<JsonObject>();
                 const JsonObject get = path["get"].to<JsonObject>();
                 get["operationId"] = "getRemote";
@@ -432,7 +447,7 @@ namespace CE::Adapters::OpenApi
         {
             const JsonObject wifi = schemas["Wifi"].to<JsonObject>();
             wifi["type"] = "object";
-            Required(wifi, {"ssid", "connected", "ip", "rssiDbm", "saved", "trying", "lastChange"});
+            Required(wifi, {"ssid", "connected", "ip", "rssiDbm", "gateway", "latencyMs", "saved", "trying", "lastChange"});
             const JsonObject p = wifi["properties"].to<JsonObject>();
             Property(p, "ssid", "string", "The network it is set to join.");
             Property(p, "connected", "boolean", "Connected to it now.");
@@ -441,6 +456,11 @@ namespace CE::Adapters::OpenApi
             ip["nullable"] = true;
             ip["description"] = "Its address on the network. null when not connected.";
             NullableNumber(p, "rssiDbm", "Signal strength in dBm (about -30 excellent, -70 weak). null when not connected.");
+            const JsonObject gateway = p["gateway"].to<JsonObject>();
+            gateway["type"] = "string";
+            gateway["nullable"] = true;
+            gateway["description"] = "The default gateway (the router). null when not connected.";
+            NullableNumber(p, "latencyMs", "Round trip to the gateway in ms, measured every 5 seconds. null when it does not answer or has not been measured yet.");
             Property(p, "saved", "boolean", "false: still using the network built into the firmware; true: the one set from the web page or this API.");
             Property(p, "trying", "boolean", "A change is being tried right now.");
             const JsonObject last = p["lastChange"].to<JsonObject>();
@@ -468,6 +488,11 @@ namespace CE::Adapters::OpenApi
 
         void BuildRemote(const JsonObject schemas)
         {
+            const JsonObject empty = schemas["Empty"].to<JsonObject>();
+            empty["type"] = "object";
+            empty["description"] = "An empty JSON object: {}";
+            empty["additionalProperties"] = false;
+
             const JsonObject remote = schemas["Remote"].to<JsonObject>();
             remote["type"] = "object";
             Required(remote, {"address", "linked", "everLinked", "lastContactS", "timeoutS", "error"});

@@ -254,6 +254,38 @@ namespace
         EXPECT_TRUE(sensor.IsDetectingWater());
     }
 
+    // A cold start with water on the sensor: nothing is remembered from before the restart, the first reading is the raw one.
+    TEST_F(ConfirmedFloatSwitchTest, AfterARestartWithWaterThePumpSeesWaterOnceTheTimePasses)
+    {
+        raw.wet = true;                               // water was there before the restart and still is
+        sensor.Update(600);                           // the first reading, at boot
+        EXPECT_FALSE(sensor.IsKnown());               // not confirmed yet: unknown, never "no water"
+
+        uint32_t now = 850;
+        for (; now <= 5600; now += 250) sensor.Update(now);   // 5 s after the first reading
+
+        EXPECT_TRUE(sensor.IsKnown());
+        EXPECT_TRUE(sensor.IsDetectingWater());
+        EXPECT_FALSE(sensor.IsWaterLeaving());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, ASensorThatWakesUpLateStillEndsUpSeeingTheWater)
+    {
+        raw.wet = false;                              // the sensor has not started yet: its output idles at "no water"
+        sensor.Update(600);
+        for (uint32_t now = 850; now < 2000; now += 250) sensor.Update(now);
+
+        raw.wet = true;                               // it started and sees the water
+        uint32_t now = 2000;
+        sensor.Update(now);
+        EXPECT_FALSE(sensor.IsKnown());               // the 5 s count starts again from the change
+
+        for (now += 250; now < 7100; now += 250) sensor.Update(now);
+
+        EXPECT_TRUE(sensor.IsKnown());
+        EXPECT_TRUE(sensor.IsDetectingWater());
+    }
+
     TEST_F(ConfirmedFloatSwitchTest, KeepsTheNameOfTheSensor)
     {
         EXPECT_STREQ(sensor.Name(), "XKC_Y23 Low");

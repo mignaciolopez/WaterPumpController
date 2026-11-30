@@ -48,6 +48,23 @@ namespace CE::Adapters
         return IsConnected() ? std::string(WiFi.localIP().toString().c_str()) : std::string();
     }
 
+    std::string WifiNetwork::Gateway() const
+    {
+        if (!IsConnected()) return std::string();
+        const IPAddress gateway = WiFi.gatewayIP();
+        if (gateway == IPAddress(0, 0, 0, 0)) return std::string();
+        return std::string(gateway.toString().c_str());
+    }
+
+    int WifiNetwork::PingGatewayMs()
+    {
+        if (!IsConnected()) return -1;
+        const IPAddress gateway = WiFi.gatewayIP();
+        if (gateway == IPAddress(0, 0, 0, 0)) return -1;
+        if (!Ping.ping(gateway, 1)) return -1;
+        return static_cast<int>(Ping.averageTime() + 0.5f);
+    }
+
     int WifiNetwork::RssiDbm() const
     {
         return IsConnected() ? WiFi.RSSI() : 0;

@@ -32,6 +32,8 @@ namespace CE::Core
         bool connected = false;
         std::string ip;                 // empty when not connected
         int rssiDbm = 0;                // signal strength; 0 when not connected
+        std::string gateway;            // the default gateway (the router); empty when not connected
+        int latencyMs = -1;             // round trip to the gateway; -1 = no answer or not measured yet
         bool saved = false;             // false: still using the credentials built into the firmware
         bool trying = false;            // a change is being tested
         std::string lastChange = "none";   // none | applied | reverted

@@ -28,6 +28,10 @@ namespace CE::Adapters
         /// The network it is connected to now (empty when not connected).
         std::string ConnectedSsid() const;
         std::string Ip() const;
+        std::string Gateway() const;        // the default gateway; empty when not connected
+
+        /// Pings the default gateway once (blocks for up to about a second). The round trip in ms, or -1 when it does not answer.
+        int PingGatewayMs();
         int RssiDbm() const;
 
         bool IsConnected() const override;

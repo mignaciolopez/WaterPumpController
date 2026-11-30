@@ -36,6 +36,7 @@ namespace CE::App
         constexpr uint32_t kFirstWeatherReadDelayMs = 2000;  // a DHT needs a moment after power-up
         constexpr uint32_t kWeatherRetryDht11Ms = 1000;      // while the weather sensor fails: try again this often (DHT11: 1 s)
         constexpr uint32_t kWeatherRetryDht22Ms = 2000;      // (DHT22 cannot be read more often than every 2 s)
+        constexpr uint32_t kLatencyEveryMs = 5000;           // how often the router is pinged for the latency shown on the page
         constexpr uint32_t kSensorPollMs = 100;              // how often the sensor task checks whether a reading is due
 
         // Serial 0 is the console, so anything but 1 selects UART2 (a chip with only two UARTs, like the ESP32-C3, has just Serial1).
@@ -225,6 +226,7 @@ namespace CE::App
         _rest.SetWifi([this] { return ReadWifiStatus(); },
                       [this](const Core::WifiCredentials& credentials) { return ApplyWifi(credentials); });
         _ota.SetPrepare([this] { return PrepareForUpdate(); });
+        _rest.SetRestart([this] { return RequestRestart(); });
         _ota.SetOnInstalled([this] { _restartAtMs = std::max<uint32_t>(1, millis() + kRestartAfterUpdateMs); });
         if (_remoteSensors)
             _rest.SetRemote([this] { return ReadRemoteStatus(); }, [this](const std::string& address) { return ApplyRemote(address); });
@@ -352,6 +354,14 @@ namespace CE::App
         }
     }
 
+    Core::ErrorCode Firmware::RequestRestart()
+    {
+        if (_restartAtMs.load() != 0) return Core::ErrorCode::None;   // already on its way
+        _log.Log(Core::LogLevel::Info, kTag, "Restart requested from the web page");
+        _restartAtMs = std::max<uint32_t>(1, millis() + kRestartAfterUpdateMs);   // the control task restarts it, after the answer is sent
+        return Core::ErrorCode::None;
+    }
+
     Core::ErrorCode Firmware::ApplyRemote(const std::string& address)
     {
         if (!_remoteSensors) return Core::ErrorCode::NotAvailable;
@@ -414,6 +424,8 @@ namespace CE::App
         status.connected = _wifi.IsConnected();
         status.ip = _wifi.Ip();
         status.rssiDbm = _wifi.RssiDbm();
+        status.gateway = _wifi.Gateway();
+        status.latencyMs = status.connected ? _gatewayLatencyMs.load() : -1;
 
         std::lock_guard<std::mutex> lock(_wifiMutex);
         status.saved = _wifiSaved;
@@ -687,15 +699,24 @@ namespace CE::App
 
     void Firmware::NetworkLoop()
     {
+        uint32_t lastWatchdogAt = millis();   // WiFi needs time to connect after boot: the first check comes one period later
+
         for (;;)
         {
-            // Wait first: WiFi needs time to connect after boot.
-            vTaskDelay(pdMS_TO_TICKS(_networkDelayMs.load()));
+            vTaskDelay(pdMS_TO_TICKS(kLatencyEveryMs));
+            if (_ota.Busy()) continue;        // an upload keeps the HTTP task busy: do not ping or restart in the middle of it
 
-            Core::NetworkWatchdogConfig config;
-            config.reconnectsBeforeRestart = _maxReconnects.load();
-            _watchdog.SetConfig(config);
-            if (!_ota.Busy()) _watchdog.Tick();   // an upload keeps the HTTP task busy: do not restart in the middle of it
+            _gatewayLatencyMs = _wifi.PingGatewayMs();
+
+            if (Core::PeriodElapsed(millis(), lastWatchdogAt, _networkDelayMs.load()))
+            {
+                lastWatchdogAt = millis();
+
+                Core::NetworkWatchdogConfig config;
+                config.reconnectsBeforeRestart = _maxReconnects.load();
+                _watchdog.SetConfig(config);
+                _watchdog.Tick();
+            }
         }
     }
 }

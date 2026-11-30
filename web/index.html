@@ -100,6 +100,15 @@
   .xkc-yes { color: var(--ok); font-weight: 700; } .xkc-no { color: var(--muted); font-weight: 700; } .xkc-approaching { color: var(--warn); font-weight: 700; } .xkc-leaving { color: var(--accent); font-weight: 700; }
   #xkcBody.old .row span:last-child { opacity: .6; }
   #fwFileInfo { white-space: pre-line; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .switch { position: relative; display: inline-block; width: 52px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .slider { position: absolute; inset: 0; background: var(--line); border-radius: 30px; cursor: pointer; transition: background .2s; }
+  .switch .slider::before { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; background: #fff; border-radius: 50%; transition: transform .2s; }
+  .switch input:checked + .slider { background: var(--ok); }
+  .switch input:checked + .slider::before { transform: translateX(22px); }
+  .switch input:disabled + .slider { opacity: .5; cursor: not-allowed; }
+  .switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
   .hidden { display: none; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
@@ -109,9 +118,10 @@
   <h1>Water Tank</h1>
   <nav>
     <a href="#status" data-view="status">Status</a>
-    <a href="#admin" data-view="admin">Admin</a>
+    <a href="#settings" data-view="settings">Settings</a>
     <a href="#manual" data-view="manual">Manual</a>
     <a href="#log" data-view="log">Log</a>
+    <a href="#firmware" data-view="firmware">Firmware</a>
   </nav>
   <span id="conn">offline</span>
 </header>
@@ -149,7 +159,11 @@
 
       <div class="card hidden" id="pumpCard">
         <h2>Pump</h2>
-        <div><span class="badge" id="pumpBadge">–</span></div>
+        <div class="switch-row">
+          <span class="badge" id="pumpBadge">–</span>
+          <label class="switch"><input type="checkbox" id="pumpToggle" aria-label="Pump on or off"><span class="slider"></span></label>
+        </div>
+        <div id="pumpToggleMsg" class="msg hidden"></div>
         <p id="pumpText" class="muted">&nbsp;</p>
         <div class="row"><span>Switched on</span><span id="pumpOnAt">–</span></div>
         <div class="row"><span>Switched off</span><span id="pumpOffAt">–</span></div>
@@ -175,11 +189,19 @@
         <div class="row"><span>Free memory</span><span id="heap">–</span></div>
         <div class="row"><span>Last restart</span><span id="resetReason">–</span></div>
       </div>
+
+      <div class="card" id="wifiCard">
+        <h2>WiFi</h2>
+        <div class="row"><span>Network</span><span id="swSsid">–</span></div>
+        <div class="row"><span>Address</span><span id="swIp">–</span></div>
+        <div class="row"><span>Latency to the router</span><span id="swLatency">–</span></div>
+        <div class="row"><span>Signal</span><span id="swSignal">–</span></div>
+      </div>
     </div>
   </section>
 
   <!-- ============================== ADMIN ============================== -->
-  <section id="view-admin" class="hidden">
+  <section id="view-settings" class="hidden">
     <div class="grid">
       <div class="card hidden" id="pumpControlCard">
         <h2>Pump control</h2>
@@ -218,24 +240,6 @@
       <div class="setting"><div class="name">Password</div><div class="field"><input type="password" id="wfNewPass" maxlength="63" autocomplete="new-password" style="width:14em"><span class="range">8 to 63 characters, empty for an open network</span></div></div>
       <div class="actions"><button id="wfSave">Connect to this network</button></div>
       <div id="wfMsg" class="msg hidden"></div>
-    </div>
-
-    <div class="card" style="margin-top:16px">
-      <h2>Firmware</h2>
-      <div class="row"><span>Installed</span><span><span id="fwVersion">–</span> <span class="tag" id="fwState"></span></span></div>
-      <div class="row"><span>Running from</span><span id="fwSlot">–</span></div>
-      <p class="muted">Choose the firmware.bin the build produced. The pump is switched off and stays off for 5 minutes. The device then restarts into the new firmware and tests it for about 2 minutes (WiFi, clock, no crashes); if it fails, the device goes back to the version it had before. While the file is arriving the device does not answer other requests, so this page may pause.</p>
-      <input type="file" id="fwFile" accept=".bin,application/octet-stream">
-      <div id="fwFileInfo" class="msg hidden"></div>
-      <div class="actions"><button id="fwUpload" disabled>Upload and install</button></div>
-      <progress id="fwProgress" class="hidden" max="100" value="0"></progress>
-      <ol id="fwSteps" class="steps hidden">
-        <li id="st1">Sending the file</li>
-        <li id="st2">Installing and restarting</li>
-        <li id="st3">Testing the new firmware</li>
-        <li id="st4">Result</li>
-      </ol>
-      <div id="fwMsg" class="msg hidden"></div>
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -280,7 +284,7 @@
 
   <div class="card">
     <h2>Status page</h2>
-    <p><b>Water level</b> is shown as a percentage of the tank (large) and in cm, measured from the bottom of the tank up. When the sensor has no valid reading, the last known level stays on screen, dimmed, with a spinning circle until a new reading arrives. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Level sensors (XKC)</b> shows, for the low and the high sensor, <i>Water Present</i>, <i>No Water</i>, <i>Water Approaching</i> (the sensor already sees water but is still waiting out its confirmation time, <i>xkcConfirmS</i>, before the pump reacts) or <i>Water Leaving</i> (the same wait, the other way: it no longer sees water but still counts as present); like the level, it keeps the last state with a spinner when a state is unknown. <b>Weather</b> is the temperature and humidity at the tank; like the level, when the sensor has no valid reading the last values stay dimmed with a spinning circle. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
+    <p><b>Water level</b> is shown as a percentage of the tank (large) and in cm, measured from the bottom of the tank up. When the sensor has no valid reading, the last known level stays on screen, dimmed, with a spinning circle until a new reading arrives. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Level sensors (XKC)</b> shows, for the low and the high sensor, <i>Water Present</i>, <i>No Water</i>, <i>Water Approaching</i> (the sensor already sees water but is still waiting out its confirmation time, <i>xkcConfirmS</i>, before the pump reacts) or <i>Water Leaving</i> (the same wait, the other way: it no longer sees water but still counts as present); like the level, it keeps the last state with a spinner when a state is unknown. <b>WiFi</b> shows the network the device is on, its address, the latency to the router (measured every 5 seconds) and the signal strength. The <b>Pump</b> card has an on/off switch: it sends the same request as the buttons in Settings, so the safety rules still apply and a refused request puts the switch back. <b>Weather</b> is the temperature and humidity at the tank; like the level, when the sensor has no valid reading the last values stay dimmed with a spinning circle. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
   </div>
 
   <div class="card">
@@ -301,14 +305,21 @@
   </div>
 
   <div class="card">
-    <h2>Admin page</h2>
+    <h2>Settings page</h2>
     <ul>
       <li><b>Sensor node:</b> if the sensors are on another device, enter its IP address here (only on a device set up for it). This device then takes the water level, the weather and the level-sensor states from it, once a second; the matching cards appear on the Status page as soon as the node has answered. If the node stops answering for longer than <i>remoteTimeoutS</i> (10 s by default) the pump is stopped and stays off, and the cards keep the last values with a spinning circle. Settings of the sensors cannot be changed here: they are greyed out, and the page shows where to change them.</li>
       <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply. With both level sensors wired, the <i>Automatic</i> box chooses whether they start and stop the pump (automatic) or it only runs when you switch it on (manual; the high sensor and the time limits still stop it). A device without a pump, a level sensor or a weather sensor simply does not show them: its cards and settings are left out.</li>
       <li><b>WiFi:</b> join another network. It is tried for 30 seconds; if it does not connect, the device goes back to the previous one. The device may get a new address: look for it in your router.</li>
-      <li><b>Firmware:</b> choose the <i>firmware.bin</i>: the page shows its version, when it was built and what it was built for, and compares it with the installed one (a file built for another kind of device is flagged). Then press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. The device restarts into the new firmware and tests it for about 2 minutes (yellow, breathing); if the test fails, it goes back to the previous version by itself. Open this page again to check the version.</li>
       <li><b>Settings:</b> every adjustable value, with its allowed range. Change what you need and press <i>Save changes</i>.</li>
       <li><b>Language:</b> English or Spanish, at the bottom of Settings. It is remembered in this browser.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Firmware page</h2>
+    <ul>
+      <li><b>Firmware:</b> choose the <i>firmware.bin</i>: the page shows its version, when it was built and what it was built for, and compares it with the installed one (a file built for another kind of device is flagged). Then press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. The device restarts into the new firmware and tests it for about 2 minutes (yellow, breathing); if the test fails, it goes back to the previous version by itself. Open this page again to check the version.</li>
+      <li><b>Restart:</b> restarts the device, like its reset button. The restart switches the pump off, and it stays off until the device is running again. The page reconnects by itself.</li>
     </ul>
   </div>
 
@@ -347,7 +358,7 @@
 
   <div class="card">
     <h2>Página de estado</h2>
-    <p><b>Nivel de agua</b> se muestra como porcentaje del tanque (grande) y en cm, medido desde el fondo del tanque hacia arriba. Cuando el sensor no tiene una lectura válida, el último nivel conocido queda en pantalla, atenuado, con un círculo girando hasta que llegue una lectura nueva. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Sensores de nivel (XKC)</b> muestra, para el sensor bajo y el alto, <i>Hay agua</i>, <i>Sin agua</i>, <i>Agua acercándose</i> (el sensor ya ve agua pero aún espera su tiempo de confirmación, <i>xkcConfirmS</i>, antes de que la bomba reaccione) o <i>Agua retirándose</i> (la misma espera al revés: ya no ve agua pero todavía cuenta como presente); igual que el nivel, conserva el último estado con un círculo girando cuando un estado es desconocido. <b>Clima</b> es la temperatura y la humedad en el tanque; igual que el nivel, cuando el sensor no tiene una lectura válida los últimos valores quedan atenuados con un círculo girando. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
+    <p><b>Nivel de agua</b> se muestra como porcentaje del tanque (grande) y en cm, medido desde el fondo del tanque hacia arriba. Cuando el sensor no tiene una lectura válida, el último nivel conocido queda en pantalla, atenuado, con un círculo girando hasta que llegue una lectura nueva. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Sensores de nivel (XKC)</b> muestra, para el sensor bajo y el alto, <i>Hay agua</i>, <i>Sin agua</i>, <i>Agua acercándose</i> (el sensor ya ve agua pero aún espera su tiempo de confirmación, <i>xkcConfirmS</i>, antes de que la bomba reaccione) o <i>Agua retirándose</i> (la misma espera al revés: ya no ve agua pero todavía cuenta como presente); igual que el nivel, conserva el último estado con un círculo girando cuando un estado es desconocido. <b>WiFi</b> muestra la red en la que está el dispositivo, su dirección, la latencia al router (medida cada 5 segundos) y la intensidad de la señal. La tarjeta de la <b>Bomba</b> tiene un interruptor de encendido y apagado: envía la misma solicitud que los botones de Ajustes, así que las reglas de seguridad siguen vigentes y, si se rechaza, el interruptor vuelve a su sitio. <b>Clima</b> es la temperatura y la humedad en el tanque; igual que el nivel, cuando el sensor no tiene una lectura válida los últimos valores quedan atenuados con un círculo girando. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
   </div>
 
   <div class="card">
@@ -368,14 +379,21 @@
   </div>
 
   <div class="card">
-    <h2>Página de administración</h2>
+    <h2>Página de ajustes</h2>
     <ul>
       <li><b>Nodo de sensores:</b> si los sensores están en otro dispositivo, escriba aquí su dirección IP (solo en un dispositivo preparado para eso). Este dispositivo toma de él el nivel de agua, el clima y los estados de los sensores de nivel, una vez por segundo; las tarjetas correspondientes aparecen en la página de Estado apenas el nodo responde. Si el nodo deja de responder por más de <i>remoteTimeoutS</i> (10 s por defecto) la bomba se detiene y permanece apagada, y las tarjetas conservan los últimos valores con un círculo girando. Los ajustes de los sensores no se pueden cambiar aquí: aparecen en gris y la página indica dónde cambiarlos.</li>
       <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes. Con los dos sensores de nivel conectados, la casilla <i>Automático</i> elige si ellos encienden y apagan la bomba (automático) o si solo funciona cuando usted la enciende (manual; el sensor alto y los límites de tiempo igualmente la detienen). Un dispositivo sin bomba, sin sensor de nivel o sin sensor de clima simplemente no los muestra: se omiten sus tarjetas y ajustes.</li>
       <li><b>WiFi:</b> unirse a otra red. Se prueba durante 30 segundos; si no se conecta, el dispositivo vuelve a la anterior. Puede recibir otra dirección: búsquela en su router.</li>
-      <li><b>Firmware:</b> elija el <i>firmware.bin</i>: la página muestra su versión, cuándo se compiló y para qué se compiló, y la compara con la instalada (se avisa si el archivo es para otro tipo de dispositivo). Luego pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. El dispositivo se reinicia con el nuevo firmware y lo prueba unos 2 minutos (amarillo, respirando); si la prueba falla, vuelve solo a la versión anterior. Abra esta página otra vez para ver la versión.</li>
       <li><b>Ajustes:</b> todos los valores configurables, con su rango permitido. Cambie lo que necesite y pulse <i>Guardar cambios</i>.</li>
       <li><b>Idioma:</b> inglés o español, al final de Ajustes. Se recuerda en este navegador.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Página de firmware</h2>
+    <ul>
+      <li><b>Firmware:</b> elija el <i>firmware.bin</i>: la página muestra su versión, cuándo se compiló y para qué se compiló, y la compara con la instalada (se avisa si el archivo es para otro tipo de dispositivo). Luego pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. El dispositivo se reinicia con el nuevo firmware y lo prueba unos 2 minutos (amarillo, respirando); si la prueba falla, vuelve solo a la versión anterior. Abra esta página otra vez para ver la versión.</li>
+      <li><b>Reiniciar:</b> reinicia el dispositivo, como su botón de reinicio. El reinicio apaga la bomba y permanece apagada hasta que el dispositivo vuelva a funcionar. La página se reconecta sola.</li>
     </ul>
   </div>
 
@@ -410,6 +428,33 @@
       </div>
     </div>
   </section>
+  <!-- ============================== FIRMWARE ============================== -->
+  <section id="view-firmware" class="hidden">
+    <div class="card">
+      <h2>Firmware</h2>
+      <div class="row"><span>Installed</span><span><span id="fwVersion">–</span> <span class="tag" id="fwState"></span></span></div>
+      <div class="row"><span>Running from</span><span id="fwSlot">–</span></div>
+      <p class="muted">Choose the firmware.bin the build produced. The pump is switched off and stays off for 5 minutes. The device then restarts into the new firmware and tests it for about 2 minutes (WiFi, clock, no crashes); if it fails, the device goes back to the version it had before. While the file is arriving the device does not answer other requests, so this page may pause.</p>
+      <input type="file" id="fwFile" accept=".bin,application/octet-stream">
+      <div id="fwFileInfo" class="msg hidden"></div>
+      <div class="actions"><button id="fwUpload" disabled>Upload and install</button></div>
+      <progress id="fwProgress" class="hidden" max="100" value="0"></progress>
+      <ol id="fwSteps" class="steps hidden">
+        <li id="st1">Sending the file</li>
+        <li id="st2">Installing and restarting</li>
+        <li id="st3">Testing the new firmware</li>
+        <li id="st4">Result</li>
+      </ol>
+      <div id="fwMsg" class="msg hidden"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Restart</h2>
+      <p class="muted">Restarts the device, like pressing its reset button. The restart switches the pump off, and it stays off until the device is running again (allow about half a minute). This page reconnects by itself.</p>
+      <div class="actions"><button id="restartBtn" class="secondary">Restart the device</button></div>
+      <div id="restartMsg" class="msg hidden"></div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -432,6 +477,14 @@ const ERRORS = {
 // ---------------------------------------------------------------- language
 // English text -> Spanish. {0}, {1}... are filled in by tr(). Anything missing shows in English.
 const ES = {
+  'Latency to the router': 'Latencia al router', 'no answer': 'sin respuesta',
+  'Restart': 'Reiniciar', 'Restart the device': 'Reiniciar el dispositivo',
+  'Restarts the device, like pressing its reset button. The restart switches the pump off, and it stays off until the device is running again (allow about half a minute). This page reconnects by itself.':
+    'Reinicia el dispositivo, como al pulsar su botón de reinicio. El reinicio apaga la bomba y permanece apagada hasta que el dispositivo vuelva a funcionar (calcule unos treinta segundos). Esta página se reconecta sola.',
+  'Restart the device now?\n\nThe restart switches the pump off.': '¿Reiniciar el dispositivo ahora?\n\nEl reinicio apaga la bomba.',
+  'Restarting… this page reconnects by itself.': 'Reiniciando… esta página se reconecta sola.',
+  'The device is back, running {0}.': 'El dispositivo volvió, ejecutando {0}.',
+  'The device did not come back within 3 minutes. Check it, then reload this page.': 'El dispositivo no volvió en 3 minutos. Revíselo y luego recargue esta página.',
   'Installed: version {0}, built {1}.': 'Instalado: versión {0}, compilada {1}.',
   'This is the same build as the installed one.': 'Es la misma compilación que la instalada.',
   'A newer build than the installed one.': 'Una compilación más nueva que la instalada.',
@@ -476,7 +529,7 @@ const ES = {
   'The values below are the last ones received.': 'Los valores de abajo son los últimos recibidos.',
   'A new version of this page is available.': 'Hay una versión nueva de esta página.',
   'Reload': 'Recargar',
-  'Water Tank': 'Tanque de agua', 'Status': 'Estado', 'Admin': 'Administración', 'offline': 'sin conexión', 'live': 'en vivo',
+  'Water Tank': 'Tanque de agua', 'Status': 'Estado', 'offline': 'sin conexión', 'live': 'en vivo',
   'updating every 5 s': 'actualizando cada 5 s',
   'Water level': 'Nivel de agua', 'Pump': 'Bomba', 'Switched on': 'Encendida', 'Switched off': 'Apagada',
   'Weather at the tank': 'Clima en el tanque', 'Humidity': 'Humedad', 'Feels like': 'Sensación térmica',
@@ -760,6 +813,7 @@ function renderStatus() {
   if (p) {
     badge.textContent = tr({ idle: 'Idle', running: 'Running', cooldown: 'Resting', fault: 'Fault' }[p.mode] || p.mode);
     badge.className = 'badge ' + p.mode;
+    if (!pumpToggleBusy) $('pumpToggle').checked = p.on === true;
     let text = '';
     if (p.mode === 'running') text = tr('Filling the tank.');
     else if (p.mode === 'idle') text = tr('Waiting for the level to drop.');
@@ -865,7 +919,7 @@ function applyFeatures() {
 }
 
 function render() { renderStatus(); renderFirmware(); renderXkc(); renderNode(); applyFeatures(); }
-setInterval(() => { if ((location.hash || '#status') === '#admin' && !wifiWatching) loadWifi(); }, 5000);
+setInterval(() => { if (!wifiWatching) loadWifi(); }, 5000);                 // the WiFi widget on the Status page lives on it
 
 // ---------------------------------------------------------------- status: the XKC level sensors
 // Like the level and the weather: while a sensor's state is unknown (not confirmed, or the sensor node cannot be reached) the
@@ -897,6 +951,24 @@ function renderXkc() {
   $('xkcBody').classList.toggle('old', waiting && any);
   $('xkcNote').textContent = waiting ? tr('Reading… showing the last known states') : '';
 }
+
+// ---------------------------------------------------------------- the pump: the switch on the Status page
+let pumpToggleBusy = false;
+
+$('pumpToggle').onchange = async () => {
+  const toggle = $('pumpToggle'), box = $('pumpToggleMsg'), on = toggle.checked;
+  pumpToggleBusy = true;
+  toggle.disabled = true;
+  show(box, tr('Sending…'));
+  try {
+    const r = await api('POST', '/pump', { on });
+    if (r.status === 200) { box.className = 'msg hidden'; if (S.pump) S.pump.on = on; }
+    else { toggle.checked = !on; show(box, errText(r), 'bad'); }          // refused: it shows what the pump really does
+  } catch (e) { toggle.checked = !on; show(box, tr('Cannot reach the device.'), 'bad'); }
+  toggle.disabled = false;
+  pumpToggleBusy = false;
+  render();
+};
 
 // ---------------------------------------------------------------- admin: pump
 async function setPump(on) {
@@ -1095,6 +1167,13 @@ function renderWifi(w) {
   $('wfIp').textContent = w.ip || '–';
   $('wfSignal').textContent = w.rssiDbm === null ? '–' : w.rssiDbm + ' dBm (' + tr(w.rssiDbm > -60 ? 'good' : w.rssiDbm > -75 ? 'fair' : 'weak') + ')';
   $('wfSource').textContent = tr(w.saved ? 'this page / the API' : 'the firmware (secrets.h)');
+
+  // The widget on the Status page.
+  const quality = w.rssiDbm === null ? '–' : w.rssiDbm + ' dBm (' + tr(w.rssiDbm > -60 ? 'good' : w.rssiDbm > -75 ? 'fair' : 'weak') + ')';
+  $('swSsid').textContent = w.ssid || '–';
+  $('swIp').textContent = w.ip || '–';
+  $('swLatency').textContent = !w.connected ? '–' : w.latencyMs === null ? tr('no answer') : w.latencyMs + ' ms';
+  $('swSignal').textContent = quality;
 }
 
 async function loadWifi() {
@@ -1297,6 +1376,27 @@ $('fwUpload').onclick = async () => {
   updating = false; $('fwFile').disabled = false; $('fwUpload').disabled = !$('fwFile').files.length;
 };
 
+// ---------------------------------------------------------------- restart the device
+$('restartBtn').onclick = async () => {
+  if (!confirm(tr('Restart the device now?\n\nThe restart switches the pump off.'))) return;
+  const box = $('restartMsg'), uptimeBefore = S.info ? S.info.device.uptimeS : 0;
+  show(box, tr('Sending…'));
+  try {
+    const r = await api('POST', '/restart', {});
+    if (r.status !== 200) { show(box, errText(r), 'bad'); return; }
+  } catch (e) { show(box, tr('Cannot reach the device.'), 'bad'); return; }
+
+  show(box, tr('Restarting… this page reconnects by itself.'));
+  let wentAway = false;
+  for (let t = 0; t < 90; t++) {                          // the uptime starting again from zero shows it is a new run
+    await sleep(2000);
+    const got = await readInfo();
+    if (!got) { wentAway = true; continue; }
+    if (wentAway || got.device.uptimeS < uptimeBefore) { applyInfo(got); show(box, tr('The device is back, running {0}.', got.firmware.version), 'ok'); return; }
+  }
+  show(box, tr('The device did not come back within 3 minutes. Check it, then reload this page.'), 'bad');
+};
+
 // ---------------------------------------------------------------- admin: log viewer
 let logNext = 0, logBusy = false;
 const MAX_LOG_ROWS = 400;
@@ -1458,8 +1558,9 @@ $('langSelect').onchange = () => { LANG = $('langSelect').value === 'es' ? 'es' 
 
 // ---------------------------------------------------------------- navigation
 function route() {
-  const view = (location.hash || '#status').slice(1);
-  for (const section of ['status', 'admin', 'manual', 'log']) $('view-' + section).classList.toggle('hidden', section !== view);
+  let view = (location.hash || '#status').slice(1);
+  if (view === 'admin') view = 'settings';                     // the Settings tab used to be called Admin: old links keep working
+  for (const section of ['status', 'settings', 'manual', 'log', 'firmware']) $('view-' + section).classList.toggle('hidden', section !== view);
   for (const a of document.querySelectorAll('nav a')) a.classList.toggle('active', a.dataset.view === view);
 }
 window.addEventListener('hashchange', () => { route(); pollLog(); });

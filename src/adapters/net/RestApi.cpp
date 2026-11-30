@@ -37,6 +37,7 @@ namespace CE::Adapters
             {"/api/v1/log",      HTTP_GET,  &RestApi::OnLog,         this},
             {"/api/v1/wifi",     HTTP_GET,  &RestApi::OnWifiGet,     this},
             {"/api/v1/remote",   HTTP_GET,  &RestApi::OnRemoteGet,   this},
+            {"/api/v1/restart",  HTTP_POST, &RestApi::OnRestart,     this},
             {"/api/v1/remote",   HTTP_PUT,  &RestApi::OnRemotePut,   this},
             {"/api/v1/wifi",     HTTP_PUT,  &RestApi::OnWifiPut,     this},
         };
@@ -143,6 +144,32 @@ namespace CE::Adapters
         self->_http.LogRequest(req, nullptr);
         if (!self->_remoteStatus) return self->Reply(req, Core::ErrorCode::NotAvailable);
         return self->_http.Respond(req, 200, RestCodec::EncodeRemote(self->_remoteStatus()));
+    }
+
+    esp_err_t RestApi::OnRestart(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+
+        // A body is required (an empty JSON object, {}) with the JSON content type, like every other write: a web page on
+        // another site cannot send that without the browser asking this device first.
+        std::string body;
+        const bool bodyRead = ReadBody(req, body);
+        self->_http.LogRequest(req, bodyRead ? body.c_str() : nullptr);
+
+        if (!self->HasJsonContentType(req))
+            return self->_http.Respond(req, 415, RestCodec::EncodeError(Core::ErrorCode::BadRequest));
+
+        if (!bodyRead)
+        {
+            httpd_resp_set_hdr(req, "Connection", "close");
+            return self->Reply(req, Core::ErrorCode::BadRequest);
+        }
+
+        if (!self->_restart) return self->Reply(req, Core::ErrorCode::NotAvailable);
+        const Core::ErrorCode error = self->_restart();
+        if (error != Core::ErrorCode::None) return self->Reply(req, error);
+
+        return self->_http.Respond(req, 200, RestCodec::EncodeOk());
     }
 
     esp_err_t RestApi::OnRemotePut(httpd_req_t* req)

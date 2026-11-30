@@ -252,13 +252,19 @@ TEST(RestCodecWifiTest, StatusNeverCarriesAPasswordAndHasNullsWhenOffline)
     EXPECT_FALSE(offline["connected"].as<bool>());
     EXPECT_TRUE(offline["ip"].isNull());
     EXPECT_TRUE(offline["rssiDbm"].isNull());
+    EXPECT_TRUE(offline["gateway"].isNull());
+    EXPECT_TRUE(offline["latencyMs"].isNull());
     EXPECT_FALSE(offline["password"].is<const char*>());
 
     status.connected = true;
     status.ip = "192.168.1.50";
     status.rssiDbm = -61;
+    status.gateway = "192.168.1.1";
+    status.latencyMs = 4;
     const auto online = Parse(EncodeWifi(status));
     EXPECT_STREQ(online["ip"], "192.168.1.50");
+    EXPECT_STREQ(online["gateway"], "192.168.1.1");
+    EXPECT_EQ(online["latencyMs"].as<int>(), 4);
     EXPECT_EQ(online["rssiDbm"].as<int>(), -61);
     EXPECT_STREQ(online["lastChange"], "none");
 }

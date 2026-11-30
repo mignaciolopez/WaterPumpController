@@ -320,8 +320,9 @@ reduce the noise.
 
 Open `http://<device-ip>/` in any browser (no login: keep the device on a trusted network).
 
-- **Status**: water level, pump state, temperature and humidity, firmware version and uptime. It updates live.
-- **Admin**: pump on/off, WiFi, the firmware update and every setting (the form is built from `/api/v1/openapi.json`).
+- **Status**: water level, the XKC sensors, the pump (with an **on/off switch**), temperature and humidity, the device, and the **WiFi** widget: network, address, latency to the router (every 5 s) and signal strength. It updates live.
+- **Settings**: the pump buttons and the Automatic box, the sensor node, WiFi and every setting (the form is built from `/api/v1/openapi.json`); the language is at the bottom.
+- **Firmware**: choose a firmware file and install it, and restart the device.
 - **Manual**: the LED colour reference and how to use the page, in English and Spanish.
 - **Log**: the device's latest messages (`GET /api/v1/log`), updated every 2 seconds.
 
@@ -331,11 +332,11 @@ The page checks the device every second. Without an answer it shows a large red 
 
 ### Language
 
-The page is available in English and Spanish. It starts in the browser's language; change it at the bottom of **Admin > Settings**. The choice is kept in the browser (local storage and a `lang` cookie). Log lines and the OpenAPI text stay in English. To add a language, add its texts to the `ES` table at the top of the script in `web/index.html` and a choice to the selector.
+The page is available in English and Spanish. It starts in the browser's language; change it at the bottom of the **Settings** tab. The choice is kept in the browser (local storage and a `lang` cookie). Log lines and the OpenAPI text stay in English. To add a language, add its texts to the `ES` table at the top of the script in `web/index.html` and a choice to the selector.
 
-### WiFi from the Admin page
+### WiFi from the Settings tab
 
-`include/secrets.h` holds the network the firmware starts with. **Admin > WiFi** (or `PUT /api/v1/wifi`) joins another one:
+`include/secrets.h` holds the network the firmware starts with. **Settings > WiFi** (or `PUT /api/v1/wifi`) joins another one:
 the device tries it for 30 seconds; if it connects, the new network is saved and survives restarts, otherwise the device
 returns to the previous network, so a typo cannot cut it off. The password is never shown again or written to the log.
 After changing network the device may get a new address: look for it in your router.
@@ -343,7 +344,7 @@ After changing network the device may get a new address: look for it in your rou
 ### Updating the firmware
 
 1. Build: `pio run -e esp32u-devkit`. The file is `.pio/build/esp32u-devkit/firmware.bin`.
-2. In **Admin > Firmware** choose the file: the page reads it in your browser and shows its **version, build time and target** (the PlatformIO environment it was built for), compares it with the installed firmware (same, newer or older) and flags a file built for another kind of device. Then press *Upload and install*, or run `tools/ota.ps1 -Device <ip>`.
+2. In the **Firmware** tab choose the file: the page reads it in your browser and shows its **version, build time and target** (the PlatformIO environment it was built for), compares it with the installed firmware (same, newer or older) and flags a file built for another kind of device. Then press *Upload and install*, or run `tools/ota.ps1 -Device <ip>`.
 3. The device switches the pump off and keeps it off for **5 minutes**, receives the file into the other flash slot, restarts
    into it, and **tests it for about 2 minutes**: WiFi must connect, the clock must synchronize, the control loop must keep
    running and memory must stay healthy. Then it keeps the new firmware.
@@ -428,11 +429,11 @@ Run both at once for the toughest check.
 
 ### Sensors on another device: the sensor node
 
-A board whose profile has `remoteSensors` (the ESP-32U pump controller does) can take the **water level, the weather and the XKC states** from another device, the *sensor node* (for example the ESP32-C3 SuperMini). In **Admin > Sensor node** enter the node's IPv4 address (a fixed address for now; names and automatic discovery can come later) and press Save. The address is kept in flash.
+A board whose profile has `remoteSensors` (the ESP-32U pump controller does) can take the **water level, the weather and the XKC states** from another device, the *sensor node* (for example the ESP32-C3 SuperMini). In **Settings > Sensor node** enter the node's IPv4 address (a fixed address for now; names and automatic discovery can come later) and press Save. The address is kept in flash.
 
 - The board asks the node's `GET /api/v1/state` once a second. The level, weather and XKC cards appear on its Status page as soon as the node has answered, and behave like local ones: when a value is unknown they keep the last one, dimmed, with a spinner.
 - The XKC states are the node's *confirmed* ones (the node applies `xkcConfirmS` itself), and the pump follows them in automatic mode.
-- **If the node stops answering** for longer than `remoteTimeoutS` (10 s by default, set in Admin > Settings), the pump is **stopped and kept off**, even in manual mode, and runs again by itself once the node answers. With an address set the pump needs the node's sensors: it cannot be started by hand while they are unknown. Clear the address to use the pump by hand alone.
+- **If the node stops answering** for longer than `remoteTimeoutS` (10 s by default, set in the Settings tab), the pump is **stopped and kept off**, even in manual mode, and runs again by itself once the node answers. With an address set the pump needs the node's sensors: it cannot be started by hand while they are unknown. Clear the address to use the pump by hand alone.
 - Each device keeps **its own settings**. The sensors' settings (`radarDelayS`, `medianWindow`, `xkcConfirmS`, ...) are changed on the node: on the board they are greyed out and the page links to the node. Settings that do not apply to a device (no pump, no node) are greyed out too, never hidden.
 - A sensor a board has itself is never replaced by the node's.
 
@@ -450,7 +451,7 @@ A profile (`src/app/profiles/*.h`) lists every part of a board, and **every part
 
 `network` is all or nothing: WiFi, the clock, the web page, the WebSocket, the REST API, updates and the network watchdog. A pump needs the network (its limits use the clock). The firmware checks the profile at start (`CheckProfile`: no two parts on one pin, a pump needs the network, a sensor needs its pins) and refuses to start with an invalid one; warnings, such as a pump without sensors, are logged. The first log line says what the board has.
 
-`GET /api/v1/info` carries a `features` object, so the web page shows only what exists. With both XKC sensors wired, the setting `pumpAutomatic` (1 or 0, also a box in Admin) chooses whether they start and stop the pump or it runs only by hand; the high sensor and the time limits still stop it.
+`GET /api/v1/info` carries a `features` object, so the web page shows only what exists. With both XKC sensors wired, the setting `pumpAutomatic` (1 or 0, also a box in the Settings tab) chooses whether they start and stop the pump or it runs only by hand; the high sensor and the time limits still stop it.
 
 Each PlatformIO environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`): `esp32u-devkit` (the pump controller), `esp32-c3-supermini` (a sensor node) and `example-sensor-node` (an example: sensors only, no relay, not for production). Build one with `pio run -e example-sensor-node`.
 
