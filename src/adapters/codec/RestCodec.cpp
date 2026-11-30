@@ -38,14 +38,15 @@ namespace CE::Adapters::RestCodec
         return Codec::ReadSettingsSet(doc, command);
     }
 
-    std::string EncodeState(const PumpState& pump, const bool levelValid, const float levelCm, const SensorRange& sensor,
-                            const WeatherSample* weather)
+    std::string EncodeState(const PumpState* pump, const LevelState* level, const SensorRange& sensor,
+                            const WeatherSample* weather, const XkcState* xkc)
     {
         JsonDocument doc;
-        Codec::FillPump(doc["pump"].to<JsonObject>(), pump);
-        Codec::FillLevel(doc["level"].to<JsonObject>(), levelValid, levelCm);
+        if (pump != nullptr) Codec::FillPump(doc["pump"].to<JsonObject>(), *pump);
+        if (level != nullptr) Codec::FillLevel(doc["level"].to<JsonObject>(), level->valid, level->cm, level->heightCm);
         if (sensor.IsKnown()) Codec::FillSensor(doc["sensor"].to<JsonObject>(), sensor);
         if (weather != nullptr) Codec::FillWeather(doc["weather"].to<JsonObject>(), *weather);
+        if (xkc != nullptr) Codec::FillXkc(doc["xkc"].to<JsonObject>(), *xkc);
         return Serialize(doc);
     }
 
@@ -64,11 +65,24 @@ namespace CE::Adapters::RestCodec
         firmware["name"] = info.firmware.name;
         firmware["version"] = info.firmware.version;
         firmware["buildTime"] = info.firmware.buildTime;
+        firmware["target"] = info.firmware.target;
         firmware["idfVersion"] = info.firmware.idfVersion;
         firmware["partition"] = info.firmware.partition;
         firmware["slotBytes"] = info.firmware.slotBytes;
         firmware["imageBytes"] = info.firmware.imageBytes;
         firmware["state"] = Codec::ImageStateName(info.firmware.state);
+
+        const JsonObject features = doc["features"].to<JsonObject>();
+        features["pump"] = info.features.pump;
+        features["pumpSensors"] = info.features.pumpSensors;
+        features["pumpAutomatic"] = info.features.pumpAutomatic;
+        features["level"] = info.features.level;
+        features["weather"] = info.features.weather;
+        features["xkc"] = info.features.xkc;
+        features["xkcLocal"] = info.features.xkcLocal;
+        features["levelLocal"] = info.features.levelLocal;
+        features["weatherLocal"] = info.features.weatherLocal;
+        features["remote"] = info.features.remote;
 
         const JsonObject update = doc["update"].to<JsonObject>();
         update["last"] = Codec::UpdateResultName(info.update.last);
@@ -85,6 +99,38 @@ namespace CE::Adapters::RestCodec
         device["minFreeHeap"] = info.minFreeHeap;
 
         return Serialize(doc);
+    }
+
+    std::string EncodeRemote(const RemoteStatus& status)
+    {
+        JsonDocument doc;
+        doc["address"] = status.address;
+        doc["linked"] = status.linked;
+        doc["everLinked"] = status.everLinked;
+        if (status.everLinked) doc["lastContactS"] = status.lastContactS;
+        else doc["lastContactS"] = nullptr;
+        doc["timeoutS"] = status.timeoutS;
+        if (status.error.empty()) doc["error"] = nullptr;
+        else doc["error"] = status.error;
+        return Serialize(doc);
+    }
+
+    ErrorCode DecodeRemoteBody(const char* body, const size_t length, std::string& address)
+    {
+        JsonDocument doc;
+        if (deserializeJson(doc, body, length) || !doc.is<JsonObject>()) return ErrorCode::BadRequest;
+
+        const JsonObject object = doc.as<JsonObject>();
+        for (const JsonPair pair : object)
+            if (std::string(pair.key().c_str()) != "address") return ErrorCode::UnknownField;
+
+        if (!object["address"].is<const char*>()) return ErrorCode::BadRequest;
+
+        const std::string parsed = object["address"].as<const char*>();
+        if (!IsValidRemoteAddress(parsed)) return ErrorCode::InvalidValue;
+
+        address = parsed;
+        return ErrorCode::None;
     }
 
     std::string EncodeWifi(const WifiStatus& status)
@@ -182,6 +228,7 @@ namespace CE::Adapters::RestCodec
             case ErrorCode::PumpTooSoon:    return 409;
             case ErrorCode::HighLevel:      return 409;
             case ErrorCode::PumpFault:      return 409;
+            case ErrorCode::NotAvailable:   return 404;
             case ErrorCode::Internal:       return 500;
         }
         return 500;

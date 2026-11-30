@@ -12,6 +12,12 @@ using namespace CE::Adapters::CodecV1;
 
 namespace
 {
+    const PumpState kPump;
+    const LevelState kLevel{true, 80.0f};
+}
+
+namespace
+{
     DecodeResult Decode(const std::string& json)
     {
         return DecodeCommand(json.data(), json.size());
@@ -229,7 +235,7 @@ TEST(CodecV1EncodeTest, UnknownLevelIsNull)
 
 TEST(CodecV1EncodeTest, StateResponseHasPumpAndLevel)
 {
-    const std::string json = EncodeStateResponse(5, PumpState{}, true, 80.0f);
+    const std::string json = EncodeStateResponse(5, &kPump, &kLevel);
 
     EXPECT_EQ(json.rfind(R"({"id":5,"ok":true,"data":)", 0), 0u) << json;
     const auto doc = Parse(json);
@@ -239,7 +245,7 @@ TEST(CodecV1EncodeTest, StateResponseHasPumpAndLevel)
 
 TEST(CodecV1EncodeTest, StateResponseCarriesTheSensorRangeWhenKnown)
 {
-    const auto doc = Parse(EncodeStateResponse(5, PumpState{}, true, 80.0f, SensorRange{3.0f, 450.0f}));
+    const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel, SensorRange{3.0f, 450.0f}));
 
     EXPECT_FLOAT_EQ(doc["data"]["sensor"]["minDistanceCm"].as<float>(), 3.0f);
     EXPECT_FLOAT_EQ(doc["data"]["sensor"]["maxDistanceCm"].as<float>(), 450.0f);
@@ -247,7 +253,7 @@ TEST(CodecV1EncodeTest, StateResponseCarriesTheSensorRangeWhenKnown)
 
 TEST(CodecV1EncodeTest, StateResponseLeavesTheSensorOutWhenTheRangeIsUnknown)
 {
-    const auto doc = Parse(EncodeStateResponse(5, PumpState{}, true, 80.0f));
+    const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel));
 
     EXPECT_TRUE(doc["data"]["sensor"].isNull());
     EXPECT_FALSE(doc["data"]["pump"].isNull());   // the rest is unchanged
@@ -257,7 +263,7 @@ TEST(CodecV1EncodeTest, StateResponseCarriesTheWeatherWhenThereIsASensor)
 {
     const WeatherSample weather = MakeWeatherSample(23.44f, 61.06f, 24.0f);
 
-    const auto doc = Parse(EncodeStateResponse(5, PumpState{}, true, 80.0f, SensorRange{}, &weather));
+    const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel, SensorRange{}, &weather));
 
     EXPECT_NEAR(doc["data"]["weather"]["temperatureC"].as<float>(), 23.4f, 0.001f);
     EXPECT_NEAR(doc["data"]["weather"]["humidity"].as<float>(), 61.1f, 0.001f);
@@ -268,7 +274,7 @@ TEST(CodecV1EncodeTest, StateResponseHasNullWeatherValuesWhileTheReadingIsUnknow
 {
     const WeatherSample unknown;
 
-    const auto doc = Parse(EncodeStateResponse(5, PumpState{}, true, 80.0f, SensorRange{}, &unknown));
+    const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel, SensorRange{}, &unknown));
 
     ASSERT_FALSE(doc["data"]["weather"].isNull());
     EXPECT_TRUE(doc["data"]["weather"]["temperatureC"].isNull());
@@ -277,7 +283,7 @@ TEST(CodecV1EncodeTest, StateResponseHasNullWeatherValuesWhileTheReadingIsUnknow
 
 TEST(CodecV1EncodeTest, StateResponseLeavesWeatherOutWithoutASensor)
 {
-    EXPECT_TRUE(Parse(EncodeStateResponse(5, PumpState{}, true, 80.0f))["data"]["weather"].isNull());
+    EXPECT_TRUE(Parse(EncodeStateResponse(5, &kPump, &kLevel))["data"]["weather"].isNull());
 }
 
 TEST(CodecV1EncodeTest, TankWeatherEvent)
@@ -336,6 +342,82 @@ TEST(CodecV1RoundTripTest, ResultsMapToErrorCodes)
     EXPECT_EQ(ToErrorCode(SettingResult::UnknownField), ErrorCode::UnknownField);
     EXPECT_EQ(ToErrorCode(SettingResult::OutOfRange), ErrorCode::InvalidValue);
     EXPECT_EQ(ToErrorCode(SettingResult::Inconsistent), ErrorCode::InvalidValue);
+}
+
+namespace
+{
+    TEST(CodecV1XkcTest, TheStateCarriesOnlyTheSensorsTheDeviceHas)
+    {
+        XkcState xkc;
+        xkc.low = XkcReading{true, true};      // detecting water
+        const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel, SensorRange{}, nullptr, &xkc));
+
+        EXPECT_TRUE(doc["data"]["xkc"]["low"].as<bool>());
+        EXPECT_TRUE(doc["data"]["xkc"]["high"].isNull());
+        EXPECT_FALSE(doc["data"]["xkc"].containsKey("high"));
+    }
+
+    TEST(CodecV1XkcTest, TheStateSaysWhichSensorsSeeWaterApproaching)
+    {
+        XkcState xkc;
+        xkc.low = XkcReading{true, false, true};       // no water yet, but it sees some
+        xkc.high = XkcReading{true, false, false};
+        const auto doc = Parse(EncodeTankXkcEvent(xkc));
+
+        EXPECT_FALSE(doc["data"]["low"].as<bool>());
+        EXPECT_TRUE(doc["data"]["approaching"]["low"].as<bool>());
+        EXPECT_FALSE(doc["data"]["approaching"]["high"].as<bool>());
+    }
+
+    TEST(CodecV1XkcTest, TheStateSaysWhichSensorsSeeWaterLeaving)
+    {
+        XkcState xkc;
+        xkc.low = XkcReading{true, true, false, true};   // still "water", but it no longer sees any
+        xkc.high = XkcReading{true, true, false, false};
+        const auto doc = Parse(EncodeTankXkcEvent(xkc));
+
+        EXPECT_TRUE(doc["data"]["low"].as<bool>());
+        EXPECT_TRUE(doc["data"]["leaving"]["low"].as<bool>());
+        EXPECT_FALSE(doc["data"]["leaving"]["high"].as<bool>());
+    }
+
+    TEST(CodecV1XkcTest, OnlyTheSensorsThatExistAreInTheApproachingObject)
+    {
+        XkcState xkc;
+        xkc.high = XkcReading{true, true, false};
+        const auto doc = Parse(EncodeTankXkcEvent(xkc));
+
+        EXPECT_FALSE(doc["data"]["approaching"].as<JsonObjectConst>().containsKey("low"));
+        EXPECT_FALSE(doc["data"]["approaching"]["high"].as<bool>());
+    }
+
+    TEST(CodecV1XkcTest, AnUnconfirmedSensorIsNull)
+    {
+        XkcState xkc;
+        xkc.low = XkcReading{false, false};
+        xkc.high = XkcReading{true, false};
+        const auto doc = Parse(EncodeTankXkcEvent(xkc));
+
+        EXPECT_STREQ(doc["event"], "tank.xkc");
+        EXPECT_TRUE(doc["data"].containsKey("low"));
+        EXPECT_TRUE(doc["data"]["low"].isNull());
+        EXPECT_FALSE(doc["data"]["high"].as<bool>());
+    }
+
+    TEST(CodecV1XkcTest, WithoutXkcTheStateHasNoXkcBlock)
+    {
+        const auto doc = Parse(EncodeStateResponse(5, &kPump, &kLevel));
+        EXPECT_FALSE(doc["data"].containsKey("xkc"));
+    }
+
+    TEST(CodecV1XkcTest, TheLevelCarriesTheTankHeightWhenKnown)
+    {
+        const auto with = Parse(EncodeTankLevelEvent(true, 52.34f, 140.0f));
+        EXPECT_NEAR(with["data"]["heightCm"].as<float>(), 140.0f, 0.001f);
+
+        const auto without = Parse(EncodeTankLevelEvent(true, 52.34f));
+        EXPECT_FALSE(without["data"].containsKey("heightCm"));
+    }
 }
 
 #include "../support/Main.h"

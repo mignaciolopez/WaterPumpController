@@ -12,6 +12,14 @@ using namespace CE::Adapters::RestCodec;
 
 namespace
 {
+    const PumpState kPump;
+    const LevelState kLevel{true, 80.0f};
+    const LevelState kLevel80_04{true, 80.04f};
+    const LevelState kLevelUnknown{false, 0.0f};
+}
+
+namespace
+{
     ErrorCode Pump(const std::string& body, Command& command)
     {
         return DecodePumpBody(body.data(), body.size(), command);
@@ -90,7 +98,7 @@ TEST(RestCodecEncodeTest, StateHasPumpAndLevelWithoutAnEnvelope)
     PumpState pump;
     pump.isOn = true;
 
-    const auto doc = Parse(EncodeState(pump, true, 80.04f));
+    const auto doc = Parse(EncodeState(&pump, &kLevel80_04));
 
     EXPECT_STREQ(doc["pump"]["mode"], "running");
     EXPECT_NEAR(doc["level"]["cm"].as<float>(), 80.0f, 0.001f);
@@ -100,7 +108,7 @@ TEST(RestCodecEncodeTest, StateHasPumpAndLevelWithoutAnEnvelope)
 
 TEST(RestCodecEncodeTest, StateCarriesTheSensorRangeWhenKnown)
 {
-    const auto doc = Parse(EncodeState(PumpState{}, true, 80.0f, SensorRange{3.0f, 450.0f}));
+    const auto doc = Parse(EncodeState(&kPump, &kLevel, SensorRange{3.0f, 450.0f}));
 
     EXPECT_FLOAT_EQ(doc["sensor"]["minDistanceCm"].as<float>(), 3.0f);
     EXPECT_FLOAT_EQ(doc["sensor"]["maxDistanceCm"].as<float>(), 450.0f);
@@ -108,14 +116,14 @@ TEST(RestCodecEncodeTest, StateCarriesTheSensorRangeWhenKnown)
 
 TEST(RestCodecEncodeTest, StateLeavesTheSensorOutWhenTheRangeIsUnknown)
 {
-    EXPECT_TRUE(Parse(EncodeState(PumpState{}, true, 80.0f))["sensor"].isNull());
+    EXPECT_TRUE(Parse(EncodeState(&kPump, &kLevel))["sensor"].isNull());
 }
 
 TEST(RestCodecEncodeTest, StateCarriesTheWeatherWhenThereIsASensor)
 {
     const WeatherSample weather = MakeWeatherSample(23.4f, 61.0f, 24.0f);
 
-    const auto doc = Parse(EncodeState(PumpState{}, true, 80.0f, SensorRange{}, &weather));
+    const auto doc = Parse(EncodeState(&kPump, &kLevel, SensorRange{}, &weather));
 
     EXPECT_NEAR(doc["weather"]["temperatureC"].as<float>(), 23.4f, 0.001f);
     EXPECT_NEAR(doc["weather"]["humidity"].as<float>(), 61.0f, 0.001f);
@@ -123,12 +131,12 @@ TEST(RestCodecEncodeTest, StateCarriesTheWeatherWhenThereIsASensor)
 
 TEST(RestCodecEncodeTest, StateLeavesWeatherOutWithoutASensor)
 {
-    EXPECT_TRUE(Parse(EncodeState(PumpState{}, true, 80.0f))["weather"].isNull());
+    EXPECT_TRUE(Parse(EncodeState(&kPump, &kLevel))["weather"].isNull());
 }
 
 TEST(RestCodecEncodeTest, UnknownLevelIsNull)
 {
-    EXPECT_TRUE(Parse(EncodeState(PumpState{}, false, 0.0f))["level"]["cm"].isNull());
+    EXPECT_TRUE(Parse(EncodeState(&kPump, &kLevelUnknown))["level"]["cm"].isNull());
 }
 
 TEST(RestCodecEncodeTest, SettingsAreAFlatObjectWithEveryField)
@@ -161,6 +169,7 @@ TEST(RestCodecEncodeTest, InfoCarriesTheFirmwareTheUpdateAndTheDevice)
     info.firmware.name = "WaterPumpController";
     info.firmware.version = "2ff725e";
     info.firmware.buildTime = "2026-11-28T18:02:11Z";
+    info.firmware.target = "esp32u-devkit";
     info.firmware.partition = "app1";
     info.firmware.slotBytes = 1310720;
     info.firmware.imageBytes = 918993;
@@ -178,6 +187,7 @@ TEST(RestCodecEncodeTest, InfoCarriesTheFirmwareTheUpdateAndTheDevice)
     const auto doc = Parse(EncodeInfo(info));
 
     EXPECT_STREQ(doc["firmware"]["version"], "2ff725e");
+    EXPECT_STREQ(doc["firmware"]["target"], "esp32u-devkit");
     EXPECT_STREQ(doc["firmware"]["partition"], "app1");
     EXPECT_STREQ(doc["firmware"]["state"], "testing");
     EXPECT_EQ(doc["firmware"]["slotBytes"].as<int>(), 1310720);
@@ -270,6 +280,91 @@ TEST(RestCodecEncodeTest, HttpStatusMapping)
     EXPECT_EQ(HttpStatus(ErrorCode::HighLevel), 409);
     EXPECT_EQ(HttpStatus(ErrorCode::PumpFault), 409);
     EXPECT_EQ(HttpStatus(ErrorCode::Internal), 500);
+}
+
+namespace
+{
+    TEST(RestCodecXkcTest, TheStateCarriesTheXkcSensorsAndTheTankHeight)
+    {
+        XkcState xkc;
+        xkc.low = XkcReading{true, false};
+        xkc.high = XkcReading{true, true};
+        const LevelState level{true, 52.0f, 140.0f};
+
+        const auto doc = Parse(EncodeState(&kPump, &level, SensorRange{}, nullptr, &xkc));
+
+        EXPECT_FALSE(doc["xkc"]["low"].as<bool>());
+        EXPECT_TRUE(doc["xkc"]["high"].as<bool>());
+        EXPECT_NEAR(doc["level"]["heightCm"].as<float>(), 140.0f, 0.001f);
+    }
+
+    TEST(RestCodecXkcTest, WithoutXkcTheStateHasNoXkcBlock)
+    {
+        EXPECT_FALSE(Parse(EncodeState(&kPump, &kLevel)).containsKey("xkc"));
+    }
+}
+
+namespace
+{
+    TEST(RestCodecRemoteTest, DecodesAnAddress)
+    {
+        std::string address = "keep";
+        const std::string body = R"({"address":"192.168.100.50"})";
+        ASSERT_EQ(DecodeRemoteBody(body.c_str(), body.size(), address), ErrorCode::None);
+        EXPECT_EQ(address, "192.168.100.50");
+    }
+
+    TEST(RestCodecRemoteTest, AnEmptyAddressClearsIt)
+    {
+        std::string address = "keep";
+        const std::string body = R"({"address":""})";
+        ASSERT_EQ(DecodeRemoteBody(body.c_str(), body.size(), address), ErrorCode::None);
+        EXPECT_EQ(address, "");
+    }
+
+    TEST(RestCodecRemoteTest, RejectsBadBodies)
+    {
+        std::string address = "keep";
+        auto decode = [&](const std::string& body) { return DecodeRemoteBody(body.c_str(), body.size(), address); };
+
+        EXPECT_EQ(decode("nope"), ErrorCode::BadRequest);
+        EXPECT_EQ(decode("[]"), ErrorCode::BadRequest);
+        EXPECT_EQ(decode("{}"), ErrorCode::BadRequest);
+        EXPECT_EQ(decode(R"({"address":5})"), ErrorCode::BadRequest);
+        EXPECT_EQ(decode(R"({"address":"1.2.3.4","port":80})"), ErrorCode::UnknownField);
+        EXPECT_EQ(decode(R"({"address":"node.local"})"), ErrorCode::InvalidValue);
+        EXPECT_EQ(decode(R"({"address":"1.2.3"})"), ErrorCode::InvalidValue);
+        EXPECT_EQ(address, "keep");                     // nothing changed by a refused body
+    }
+
+    TEST(RestCodecRemoteTest, TheLinkIsEncoded)
+    {
+        RemoteStatus status;
+        status.address = "192.168.100.50";
+        status.linked = true;
+        status.everLinked = true;
+        status.lastContactS = 2;
+        status.timeoutS = 10;
+
+        const auto doc = Parse(EncodeRemote(status));
+        EXPECT_STREQ(doc["address"], "192.168.100.50");
+        EXPECT_TRUE(doc["linked"].as<bool>());
+        EXPECT_EQ(doc["lastContactS"].as<int>(), 2);
+        EXPECT_EQ(doc["timeoutS"].as<int>(), 10);
+        EXPECT_TRUE(doc["error"].isNull());
+    }
+
+    TEST(RestCodecRemoteTest, WithoutAContactTheLastContactIsNullAndTheErrorIsShown)
+    {
+        RemoteStatus status;
+        status.address = "192.168.100.50";
+        status.error = "no answer";
+
+        const auto doc = Parse(EncodeRemote(status));
+        EXPECT_FALSE(doc["linked"].as<bool>());
+        EXPECT_TRUE(doc["lastContactS"].isNull());
+        EXPECT_STREQ(doc["error"], "no answer");
+    }
 }
 
 #include "../support/Main.h"

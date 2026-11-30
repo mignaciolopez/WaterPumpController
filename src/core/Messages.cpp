@@ -15,6 +15,7 @@ namespace CE::Core
             case ErrorCode::PumpTooSoon:    return "PUMP_TOO_SOON";
             case ErrorCode::HighLevel:      return "HIGH_LEVEL";
             case ErrorCode::PumpFault:      return "PUMP_FAULT";
+            case ErrorCode::NotAvailable:   return "NOT_AVAILABLE";
             case ErrorCode::Internal:       return "INTERNAL";
         }
         return "INTERNAL";

@@ -4,7 +4,7 @@ Firmware for an ESP32 that monitors water-tank level and controls a pump.
 This document is the source of truth for architecture and rules. Changes to it need explicit approval.
 
 ## Tech Stack
-- **Target:** ESP32 (`esp-wrover-kit` first; any ESP32 with FreeRTOS via a device profile)
+- **Target:** ESP32 (`esp32u-devkit` first; any ESP32 with FreeRTOS via a device profile)
 - **Build:** PlatformIO, official `espressif32` platform (Arduino core 2.x, GCC 8.4), Arduino framework.
   Language standard: **C++17** (`-std=gnu++17`), the same for the ESP32 build and the native tests.
   Moving to a newer standard requires switching platform (pioarduino) and needs approval.
@@ -41,7 +41,7 @@ src/
     Controller       wires core pieces, turns commands/state changes into protocol messages (testable)
     Firmware         builds the adapters, owns the tasks (control, sensor, network)
     Profile          per-device pins, distance sensor type (A02YYUW_PWM or A02YYUW_UART), credentials, network setup
-    profiles/        one header per device (EspWroverKit.h); pins are commented with the sensor they belong to
+    profiles/        one header per device (Esp32UDevKit.h); pins are commented with the sensor they belong to
                      (XKC_Y23 Low / High, A02YYUW RX / TX)
     (main.cpp creates Firmware with a profile)
 test/              Native tests for core/ and codec/
@@ -132,7 +132,7 @@ Full specification lives in `docs/protocol.md`.
 - `core` returns explicit results (`bool` or a small `Result`/error-code enum); exceptions are not used
 - Protocol errors use the `err` field of the response with a stable code:
   `BAD_REQUEST`, `UNKNOWN_COMMAND`, `UNKNOWN_FIELD`, `INVALID_VALUE`,
-  `PUMP_COOLDOWN`, `PUMP_TOO_SOON`, `HIGH_LEVEL`, `PUMP_FAULT`, `INTERNAL`
+  `PUMP_COOLDOWN`, `PUMP_TOO_SOON`, `HIGH_LEVEL`, `PUMP_FAULT`, `NOT_AVAILABLE`, `INTERNAL`
 - Every error is logged once, at the layer that handles it
 - A failed `Setup()` of a non-critical adapter (e.g. network) must not stop the pump logic from running safely
 
@@ -154,6 +154,6 @@ Full specification lives in `docs/protocol.md`.
 2. `LevelFilter`, `Settings` field table, rules, `Tank`
 3. Codec + `docs/protocol.md` with tests
 4. Adapters (drivers, SPIFFS, SNTP, network, WebSocket, ping watchdog rule)
-5. Composition root and `profiles/esp-wrover-kit`
+5. Composition root and `profiles/esp32u-devkit`
 6. Remove old `services/`, `os/`, `domain/` code and unused libraries
 Each step is a separate commit on a dedicated branch.

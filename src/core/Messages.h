@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "core/PumpController.h"
 #include "core/Settings.h"
@@ -20,6 +21,7 @@ namespace CE::Core
         PumpTooSoon,
         HighLevel,
         PumpFault,
+        NotAvailable,    // this device does not have that feature (for example no pump)
         Internal
     };
 
@@ -27,13 +29,47 @@ namespace CE::Core
     inline constexpr ErrorCode kErrorCodes[] = {
         ErrorCode::BadRequest, ErrorCode::UnknownCommand, ErrorCode::UnknownField, ErrorCode::InvalidValue,
         ErrorCode::PumpCooldown, ErrorCode::PumpTooSoon, ErrorCode::HighLevel, ErrorCode::PumpFault,
-        ErrorCode::Internal};
+        ErrorCode::NotAvailable, ErrorCode::Internal};
 
     /// Wire name of an error code, e.g. "PUMP_COOLDOWN". "" for None.
     const char* ErrorCodeName(ErrorCode code);
 
     ErrorCode ToErrorCode(PumpResult result);
     ErrorCode ToErrorCode(SettingResult result);
+
+    /// The water level as clients see it: `valid` is false while the level is unknown.
+    struct LevelState
+    {
+        bool valid = false;
+        float cm = 0.0f;
+        float heightCm = 0.0f;   // the height of the tank the level belongs to (0 = not known), so a client can show a percentage
+    };
+
+    /// What one XKC level sensor says. `known` is false while its state is not confirmed (or, for a sensor on another
+    /// device, while that device cannot be reached).
+    struct XkcReading
+    {
+        bool known = false;
+        bool detecting = false;   // only meaningful when `known`
+        bool approaching = false; // it sees water, but the state is still "no water" until the confirmation time passes
+        bool leaving = false;     // it no longer sees water, but the state is still "water" until the confirmation time passes
+    };
+
+    /// The XKC sensors as clients see them. An empty value means the device does not have that sensor.
+    struct XkcState
+    {
+        std::optional<XkcReading> low;
+        std::optional<XkcReading> high;
+
+        bool operator==(const XkcState& other) const
+        {
+            const auto same = [](const std::optional<XkcReading>& a, const std::optional<XkcReading>& b) {
+                if (a.has_value() != b.has_value()) return false;
+                return !a.has_value() || (a->known == b->known && a->approaching == b->approaching && a->leaving == b->leaving && (!a->known || a->detecting == b->detecting));
+            };
+            return same(low, other.low) && same(high, other.high);
+        }
+    };
 
     /// What the distance sensor can measure, so a client can scale its display. 0/0 = not known (left out).
     /// The level is `heightCm - distance`, so it ranges from `max(0, heightCm - maxDistanceCm)` up to

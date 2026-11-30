@@ -4,14 +4,14 @@
 
 .EXAMPLE
   .\tools\ota.ps1 -Device 192.168.1.50
-  .\tools\ota.ps1 -Device 192.168.1.50 -File .\.pio\build\esp-wrover-kit\firmware.bin
+  .\tools\ota.ps1 -Device 192.168.1.50 -File .\.pio\build\esp32u-devkit\firmware.bin
 
   The device switches the pump off for 5 minutes, installs the file, restarts and tests the new firmware
   for about 2 minutes. If the test fails it goes back to the previous firmware.
 #>
 param(
     [Parameter(Mandatory)] [string] $Device,
-    [string] $File = (Join-Path $PSScriptRoot '..\.pio\build\esp-wrover-kit\firmware.bin')
+    [string] $File = (Join-Path $PSScriptRoot '..\.pio\build\esp32u-devkit\firmware.bin')
 )
 
 $ErrorActionPreference = 'Stop'

@@ -25,6 +25,7 @@ namespace CE::Core
         std::string name;          // "WaterPumpController"
         std::string version;       // git describe of the source it was built from
         std::string buildTime;     // ISO 8601, UTC
+        std::string target;        // the environment it was built for, e.g. "esp32u-devkit"
         std::string idfVersion;    // the ESP-IDF version of the core
         std::string partition;     // the slot it runs from: "app0" or "app1"
         uint32_t slotBytes = 0;    // size of one firmware slot: an update must fit in it
@@ -39,10 +40,30 @@ namespace CE::Core
         int32_t testSecondsLeft = -1;       // while Testing: seconds until the test gives up; -1 otherwise
     };
 
+    /// What this device has, so a client shows only what exists.
+    struct Features
+    {
+        bool pump = false;            // a relay: the pump can be started and stopped
+        bool pumpSensors = false;     // both XKC level sensors: the pump can also run by itself
+        bool pumpAutomatic = false;   // the sensors really start and stop it (pumpSensors and the setting pumpAutomatic)
+        bool level = false;           // a water level exists (a distance sensor here, or on the sensor node)
+        bool weather = false;         // a temperature / humidity reading exists (here or on the sensor node)
+        bool xkc = false;             // at least one XKC level sensor state exists (here or on the sensor node)
+
+        // Which of those this device has itself (the rest, if any, come from the sensor node). The settings of a sensor can
+        // only be changed on the device that has it.
+        bool xkcLocal = false;
+        bool levelLocal = false;
+        bool weatherLocal = false;
+
+        bool remote = false;          // this device can take sensor data from a sensor node (an address can be set)
+    };
+
     /// What the web page and the API show about the device itself.
     struct DeviceInfo
     {
         FirmwareInfo firmware;
+        Features features;
         UpdateStatus update;
         int64_t timeUnix = 0;               // the device's clock (Unix seconds, UTC)
         bool timeSynced = false;

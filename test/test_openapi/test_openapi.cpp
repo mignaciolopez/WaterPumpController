@@ -95,7 +95,7 @@ TEST(OpenApiDocumentTest, DescribesExactlyTheEndpointsTheDeviceServes)
             operations.insert(std::string(method.key().c_str()) + " " + path.key().c_str());
 
     const std::set<std::string> expected = {"get /state", "get /settings", "put /settings", "post /pump",
-                                            "get /openapi.json", "get /info", "get /log", "post /firmware", "get /wifi", "put /wifi"};
+                                            "get /openapi.json", "get /info", "get /log", "post /firmware", "get /wifi", "put /wifi", "get /remote", "put /remote"};
     EXPECT_EQ(operations, expected);
 }
 
@@ -183,7 +183,7 @@ TEST(OpenApiDocumentTest, TheErrorCodesAreTheOnesTheDeviceSends)
     for (const ErrorCode code : kErrorCodes) expected.insert(ErrorCodeName(code));
 
     EXPECT_EQ(Strings(Schema(doc, "Error")["properties"]["err"]["enum"]), expected);
-    EXPECT_EQ(expected.size(), 9u);
+    EXPECT_EQ(expected.size(), 10u);
 }
 
 TEST(OpenApiDocumentTest, ThePumpModesAndFaultsAreTheOnesTheDeviceSends)
@@ -202,7 +202,7 @@ TEST(OpenApiDocumentTest, TheStateSchemaMakesSensorAndWeatherOptionalAndTheLevel
     const auto doc = Document();
     const JsonObjectConst state = Schema(doc, "State");
 
-    EXPECT_EQ(Strings(state["required"]), (std::set<std::string>{"pump", "level"}));
+    EXPECT_TRUE(state["required"].isNull());   // every block is there only when the device has the feature
     EXPECT_FALSE(state["properties"]["sensor"].isNull());
     EXPECT_FALSE(state["properties"]["weather"].isNull());
     EXPECT_TRUE(Schema(doc, "Level")["properties"]["cm"]["nullable"].as<bool>());
@@ -218,7 +218,7 @@ TEST(OpenApiDocumentTest, TheWriteEndpointsListTheStatusCodesTheyReallyUse)
         return out;
     };
 
-    EXPECT_EQ(codes("/pump", "post"), (std::set<std::string>{"200", "400", "409", "415", "500"}));
+    EXPECT_EQ(codes("/pump", "post"), (std::set<std::string>{"200", "400", "404", "409", "415", "500"}));
     EXPECT_EQ(codes("/settings", "put"), (std::set<std::string>{"200", "400", "415", "422", "500"}));
     EXPECT_EQ(codes("/state", "get"), (std::set<std::string>{"200"}));
 }
@@ -228,7 +228,7 @@ TEST(OpenApiDocumentTest, TheInfoSchemaListsTheStatesTheDeviceReports)
     const auto doc = Document();
     const JsonObjectConst info = Schema(doc, "Info");
 
-    EXPECT_EQ(Strings(info["required"]), (std::set<std::string>{"firmware", "update", "device"}));
+    EXPECT_EQ(Strings(info["required"]), (std::set<std::string>{"firmware", "features", "update", "device"}));
     EXPECT_EQ(Strings(info["properties"]["firmware"]["properties"]["state"]["enum"]),
               (std::set<std::string>{"valid", "testing", "unknown"}));
     EXPECT_EQ(Strings(info["properties"]["update"]["properties"]["last"]["enum"]),
@@ -240,7 +240,7 @@ TEST(OpenApiDocumentTest, StaysSmallEnoughToServeFromTheDevice)
 {
     const std::string json = OpenApi::BuildDocument();
 
-    EXPECT_LT(json.size(), 24u * 1024u) << json.size() << " bytes";
+    EXPECT_LT(json.size(), 32u * 1024u) << json.size() << " bytes";
 }
 
 TEST(OpenApiDocumentTest, TheCommittedCopyInDocsIsUpToDate)

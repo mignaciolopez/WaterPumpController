@@ -7,6 +7,7 @@
 #include "core/CommandHandler.h"
 #include "core/Messages.h"
 #include "core/PumpController.h"
+#include "core/RemoteSensors.h"
 #include "core/Settings.h"
 #include "core/Tank.h"
 #include "core/ports/IClock.h"
@@ -59,6 +60,16 @@ namespace CE::App
         return sample;
     }
 
+    /// Stands in for the relay on a device that has no pump, so the pump object can exist. It is never used (HasPump() is
+    /// false) and drives nothing.
+    class NoRelay final : public Core::ISwitch
+    {
+    public:
+        const char* Name() const override { return "none"; }
+        void Set(bool) override {}
+        bool IsOn() const override { return false; }
+    };
+
     /// The application logic of one tank with one pump: wires the core pieces together and turns
     /// commands and state changes into protocol messages. Free of hardware and OS calls.
     ///
@@ -66,7 +77,8 @@ namespace CE::App
     class Controller
     {
     public:
-        Controller(Core::ISwitch& relay, Core::IFloatSwitch& lowSensor, Core::IFloatSwitch& highSensor,
+        /// The relay and the level sensors are optional (nullptr = the device does not have them).
+        Controller(Core::ISwitch* relay, Core::IFloatSwitch* lowSensor, Core::IFloatSwitch* highSensor,
                    Core::IClock& clock, Core::IStore& store, Core::ILog& log, Core::IMessageSink& sink);
 
         /// Loads the settings, forces the pump off and restores its state.
@@ -83,8 +95,31 @@ namespace CE::App
             _hasWeatherSensor = present;
             ++_revision;
         }
+        /// A weather reading exists: this device has the sensor, or the sensor node it takes data from does.
+        bool HasWeatherSensor() const { return _hasWeatherSensor || (_remoteActive && _remoteHasWeather); }
+        bool HasLocalWeatherSensor() const { return _hasWeatherSensor; }
         const Core::WeatherSample& GetWeather() const { return _weather; }
-        const Core::WeatherSample* WeatherOrNull() const { return _hasWeatherSensor ? &_weather : nullptr; }
+        const Core::WeatherSample* WeatherOrNull() const { return HasWeatherSensor() ? &_weather : nullptr; }
+
+        /// The sensor node this device takes sensor data from, and the two XKC switches that read it. Nothing is used until
+        /// SetRemoteActive(true): that is when an address is set. A sensor the device has itself is never replaced.
+        void SetRemoteSensors(Core::RemoteSensors* remote, Core::IFloatSwitch* lowSwitch, Core::IFloatSwitch* highSwitch)
+        {
+            _remote = remote;
+            _remoteXkcLow = lowSwitch;
+            _remoteXkcHigh = highSwitch;
+        }
+        void SetRemoteActive(bool active);
+        bool RemoteActive() const { return _remoteActive; }
+
+        /// The XKC sensors as clients see them: only the ones that exist (here, or on the sensor node once it has said so).
+        Core::XkcState Xkc() const;
+        bool HasLocalXkc() const { return _localXkcLow != nullptr || _localXkcHigh != nullptr; }
+        bool PumpSensorsPresent() const { return _xkcLow != nullptr && _xkcHigh != nullptr; }
+
+        /// A value this device takes from the sensor node is missing: the node's level, weather or XKC states have no data
+        /// (not answered yet, answered without it, or the answer is too old).
+        bool RemoteDataMissing() const;
 
         /// Executes a command and answers `clientId` with a WebSocket protocol response.
         void OnCommand(uint32_t clientId, const Core::Command& command);
@@ -98,6 +133,22 @@ namespace CE::App
 
         const Core::Settings& GetSettings() const { return _settings; }
 
+        /// Whether this device has a distance sensor. Without one, no level is published or reported.
+        void SetLevelSensorPresent(const bool present)
+        {
+            _hasLevelSensor = present;
+            ++_revision;
+        }
+        /// A level exists: this device has the sensor, or the sensor node it takes data from does.
+        bool HasLevelSensor() const { return _hasLevelSensor || (_remoteActive && _remoteHasLevel); }
+        bool HasLocalLevelSensor() const { return _hasLevelSensor; }
+
+        /// The water level, from the local distance sensor or from the sensor node.
+        Core::LevelState Level() const;
+
+        /// Whether this device has a pump (a relay).
+        bool HasPump() const { return _hasPump; }
+
         /// What the distance sensor can measure; sent to clients with the state.
         void SetSensorRange(const Core::SensorRange& range)
         {
@@ -106,11 +157,14 @@ namespace CE::App
         }
         const Core::SensorRange& GetSensorRange() const { return _sensorRange; }
         /// Switches the pump off now and keeps it off for `seconds` (before a firmware update).
-        void LockoutPump(uint32_t seconds) { _pump.Lockout(seconds); }
+        void LockoutPump(uint32_t seconds)
+        {
+            if (_hasPump) _pump.Lockout(seconds);
+        }
 
         const Core::PumpState& GetPumpState() const { return _pump.State(); }
-        bool HasLevel() const { return _tank.HasLevel(); }
-        float LevelCm() const { return _tank.LevelCm(); }
+        bool HasLevel() const { return Level().valid; }
+        float LevelCm() const { return Level().cm; }
 
         /// Increases whenever the pump state, the level or the settings changed. Lets other tasks know
         /// when a cached copy of the state is out of date.
@@ -118,6 +172,8 @@ namespace CE::App
 
     private:
         void PublishChanges();
+        void ApplyRemote();
+        void UseXkc();
         void LogXkcChanges();
         void LogCooldown();
         void RecordMedian(float distanceCm);
@@ -130,9 +186,27 @@ namespace CE::App
         Core::IStore& _store;
         Core::ILog& _log;
         Core::IClock& _clock;
-        Core::IFloatSwitch& _xkcLow;
-        Core::IFloatSwitch& _xkcHigh;
+        Core::IFloatSwitch* _localXkcLow;    // the sensors this device has itself (nullptr: none)
+        Core::IFloatSwitch* _localXkcHigh;
+        Core::IFloatSwitch* _xkcLow;         // the ones in use: the local ones, or the sensor node's when there are none
+        Core::IFloatSwitch* _xkcHigh;
 
+        // The sensor node
+        Core::RemoteSensors* _remote = nullptr;
+        Core::IFloatSwitch* _remoteXkcLow = nullptr;
+        Core::IFloatSwitch* _remoteXkcHigh = nullptr;
+        bool _remoteActive = false;
+        // What is polled from the node. All of it from the moment an address is set (shown at once, as "waiting"), until an
+        // answer says the node does not have it.
+        bool _remoteHasLevel = false;
+        bool _remoteHasWeather = false;
+        bool _remoteHasLow = false;
+        bool _remoteHasHigh = false;
+        Core::LevelState _remoteLevel;
+        bool _hasPump;
+        bool _hasLevelSensor = false;
+
+        NoRelay _noRelay;
         Core::PumpController _pump;
         Core::Tank _tank;
         Core::CommandHandler _handler;
@@ -153,6 +227,9 @@ namespace CE::App
         Core::PumpState _lastPump;
         bool _lastLevelValid = false;
         float _lastLevelCm = 0.0f;
+        float _lastLevelHeightCm = 0.0f;
+        bool _xkcPublished = false;
+        Core::XkcState _lastXkc;
 
         // Distance medians: logged at most every kMedianLogIntervalS, together with the last kMedianHistory.
         static constexpr int64_t kMedianLogIntervalS = 10;

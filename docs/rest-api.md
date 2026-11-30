@@ -12,6 +12,8 @@ request/response calls. Nothing is pushed to the client; for live updates use th
 | `GET` | `/api/v1/settings` | - | All settings |
 | `POST` | `/api/v1/pump` | `{"on":true}` | Switch the pump on or off |
 | `PUT` | `/api/v1/settings` | `{"minLevelCm":90,...}` | Change one or more settings (atomic) |
+| `GET` | `/api/v1/remote` | - | The sensor node this device takes sensor data from: address, whether it answers, last answer, last error |
+| `PUT` | `/api/v1/remote` | `{"address":"192.168.100.50"}` | Sets (or, empty, clears) the sensor node. `404 NOT_AVAILABLE` on a device that cannot have one |
 | `GET` | `/api/v1/wifi` | - | The WiFi connection (network, address, signal; never the password) |
 | `PUT` | `/api/v1/wifi` | `{"ssid":"..","password":".."}` | Tries another network; kept if it connects in 30 s, otherwise reverted |
 | `GET` | `/api/v1/info` | - | Firmware version, slot, update state, uptime, memory |
@@ -128,6 +130,7 @@ error status and a body `{"ok":false,"err":"<CODE>"}`. The codes are the same as
 | 415 | `BAD_REQUEST` | `Content-Type` is not `application/json` |
 | 405 | `BAD_REQUEST` | Wrong method for an existing path (for example `GET /api/v1/pump`) |
 | 422 | `INVALID_VALUE` | Not an integer, out of range, or breaks the rule between settings |
+| 404 | `NOT_AVAILABLE` | The device has no pump |
 | 409 | `PUMP_COOLDOWN`, `PUMP_TOO_SOON`, `HIGH_LEVEL`, `PUMP_FAULT` | The pump refused the request |
 | 500 | `INTERNAL` | Device error, queue full, or no answer within 2 seconds |
 

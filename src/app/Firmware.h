@@ -15,7 +15,11 @@
 #include "adapters/net/HttpServer.h"
 #include "adapters/actuators/RgbLed.h"
 #include "adapters/net/OtaApi.h"
+#include "adapters/net/RemoteClient.h"
 #include "core/ConfirmedFloatSwitch.h"
+#include "core/RemoteConfig.h"
+#include "core/RemoteFloatSwitch.h"
+#include "core/RemoteSensors.h"
 #include "core/UpdateHealth.h"
 #include "core/WifiConfig.h"
 #include "adapters/net/RestApi.h"
@@ -68,7 +72,13 @@ namespace CE::App
         void UpdateSnapshot();
         Core::DeviceInfo ReadDeviceInfo();
         bool PrepareForUpdate();
+        bool BeginNetwork();
         uint32_t StartupGraceMs();
+
+        // The sensor node's address, changed from the web page: the HTTP task hands it over, the control task switches to it.
+        Core::ErrorCode ApplyRemote(const std::string& address);
+        Core::RemoteStatus ReadRemoteStatus();
+        void StepRemote();
 
         // WiFi changed from the web page: the HTTP task hands it over, the control task tries it.
         Core::ErrorCode ApplyWifi(const Core::WifiCredentials& credentials);
@@ -78,23 +88,33 @@ namespace CE::App
 
         static constexpr const char* kTag = "Firmware";
 
+        const Profile _profile;       // what this device has (copied: it only holds numbers and string literals)
+
         Core::LogBuffer _logBuffer;   // declared before _log, which fills it
         Adapters::EspLog _log;
         Adapters::SpiffsStore _store;
-        Adapters::RelaySwitch _relay;
-        Adapters::XKC_Y23 _xkcLow;
-        Adapters::XKC_Y23 _xkcHigh;
-        Core::ConfirmedFloatSwitch _lowConfirmed;     // what the controller sees: a reading counts after xkcConfirmS
-        Core::ConfirmedFloatSwitch _highConfirmed;
 
-        // Both sensor drivers exist; the profile picks which one is started and used.
-        DistanceSensorType _distanceType;
-        Adapters::A02YYUW_PWM _distancePwm;
-        Adapters::A02YYUW_UART _distanceUart;
-        Core::IDistanceSensor& _distanceSensor;
-
-        // Optional: only built when the profile has a weather sensor.
+        // Every device is optional: it is built only when the profile has it.
+        std::optional<Adapters::RelaySwitch> _relay;
+        std::optional<Adapters::XKC_Y23> _xkcLow;
+        std::optional<Adapters::XKC_Y23> _xkcHigh;
+        std::optional<Core::ConfirmedFloatSwitch> _lowConfirmed;     // what the controller sees: a reading counts after xkcConfirmS
+        std::optional<Core::ConfirmedFloatSwitch> _highConfirmed;
+        std::optional<Adapters::A02YYUW_PWM> _distancePwm;           // at most one of the two distance drivers
+        std::optional<Adapters::A02YYUW_UART> _distanceUart;
+        Core::IDistanceSensor* _distanceSensor = nullptr;            // whichever exists; nullptr = no distance sensor
+        std::optional<Adapters::RgbLed> _led;
         std::optional<Adapters::DHTDevice> _dht;
+
+        // The sensor node (another device that has the sensors): only built when the profile can use one.
+        std::optional<Core::RemoteSensors> _remoteSensors;
+        std::optional<Core::RemoteFloatSwitch> _remoteLow;
+        std::optional<Core::RemoteFloatSwitch> _remoteHigh;
+        std::optional<Adapters::RemoteClient> _remoteClient;
+        bool _networkWasUp = false;                     // control task only
+        std::mutex _remoteMutex;                        // guards the two below
+        std::string _remoteAddress;                     // the address in use
+        std::optional<std::string> _remotePending;      // a new one, waiting for the control task to switch to it
         Core::IWeatherSensor* _weatherSensor = nullptr;
         uint32_t _weatherRetryMs = 1000;   // how often to read the weather sensor while it fails (set from the sensor type)
         Adapters::SntpClock _clock;
@@ -106,11 +126,10 @@ namespace CE::App
         Adapters::WebSocketServer _server;
         Adapters::RestApi _rest;
         Adapters::WebUi _web;
-        Adapters::RgbLed _led;
         std::atomic<bool> _systemFault{false};   // storage / sensor start failed, or memory corruption
         Adapters::OtaApi _ota;
 
-        Controller _controller;
+        std::optional<Controller> _controller;   // built once the devices exist
         Core::NetworkWatchdog _watchdog;
 
         QueueHandle_t _samples = nullptr;

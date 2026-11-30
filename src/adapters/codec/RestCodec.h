@@ -7,6 +7,7 @@
 
 #include "core/DeviceInfo.h"
 #include "core/LogBuffer.h"
+#include "core/RemoteConfig.h"
 #include "core/WifiConfig.h"
 #include "core/Messages.h"
 #include "core/ports/IWeatherSensor.h"
@@ -27,13 +28,20 @@ namespace CE::Adapters::RestCodec
     /// Body of PUT /api/v1/settings: {"minLevelCm":90,...}
     Core::ErrorCode DecodeSettingsBody(const char* body, size_t length, Core::Command& command);
 
-    /// `weather` is left out when it is null (the device has no weather sensor).
-    std::string EncodeState(const Core::PumpState& pump, bool levelValid, float levelCm,
-                            const Core::SensorRange& sensor = {}, const Core::WeatherSample* weather = nullptr);
+    /// Each of `pump`, `level` and `weather` is left out when it is null (the device does not have it).
+    std::string EncodeState(const Core::PumpState* pump, const Core::LevelState* level,
+                            const Core::SensorRange& sensor = {}, const Core::WeatherSample* weather = nullptr,
+                            const Core::XkcState* xkc = nullptr);
     std::string EncodeSettings(const Core::Settings& settings);
 
     /// The firmware and the device: version, slot, update state, uptime, memory.
     std::string EncodeInfo(const Core::DeviceInfo& info);
+
+    /// {"address":"192.168.100.50"}: the sensor node to take sensor data from (empty = none).
+    Core::ErrorCode DecodeRemoteBody(const char* body, size_t length, std::string& address);
+
+    /// The link to the sensor node.
+    std::string EncodeRemote(const Core::RemoteStatus& status);
 
     /// The WiFi connection (never includes the password).
     std::string EncodeWifi(const Core::WifiStatus& status);

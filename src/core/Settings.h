@@ -29,6 +29,7 @@ namespace CE::Core
         int32_t pumpMinRestartS          = 10;   // minimum time OFF before the next start
         int32_t pumpMaxTimeOnM           = 20;   // max continuous run, then forced stop + cooldown
         int32_t pumpCooldownTimeM        = 60;   // lockout after a max on-time stop
+        int32_t pumpAutomatic            = 1;    // 1 = the XKC sensors start and stop the pump; 0 = only by hand (they still stop it)
 
         // Night mode: outside the critical level, the pump is not started at night
         int32_t nightStartHour           = 22;
@@ -43,6 +44,9 @@ namespace CE::Core
 
         // Level sensors (XKC_Y23): a reading must last this long before the pump reacts to it
         int32_t xkcConfirmS              = 5;
+
+        // Sensors on another device (the sensor node): how long without fresh data before they count as lost
+        int32_t remoteTimeoutS           = 10;
 
         // Logging
         int32_t logRoutineRequests       = 0;    // 1 = log the web page's routine GETs (info, state, settings, wifi)

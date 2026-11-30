@@ -29,7 +29,7 @@ namespace
         Fakes::FakeStore store;
         Fakes::FakeLog log;
         Fakes::FakeSink sink;
-        App::Controller controller{relay, low, high, clock, store, log, sink};
+        App::Controller controller{&relay, &low, &high, clock, store, log, sink};
 
         void SetUp() override
         {
@@ -37,6 +37,7 @@ namespace
             high.name = "XKC_Y23 High";
             low.wet = true;
             controller.Begin();
+            controller.SetLevelSensorPresent(true);   // these tests are about a full device
         }
 
         // Fills the median window (default 5 samples) with the same reading.
@@ -70,14 +71,17 @@ namespace
         }
     };
 
-    TEST_F(ControllerTest, FirstUpdatePublishesPumpStateAndLevel)
+    TEST_F(ControllerTest, FirstUpdatePublishesPumpStateLevelAndXkcStates)
     {
         controller.Update();
 
-        ASSERT_EQ(sink.broadcasts.size(), 2u);
+        ASSERT_EQ(sink.broadcasts.size(), 3u);
         EXPECT_STREQ(Parse(sink.broadcasts[0])["event"], "pump.state");
         EXPECT_STREQ(Parse(sink.broadcasts[1])["event"], "tank.level");
         EXPECT_TRUE(Parse(sink.broadcasts[1])["data"]["cm"].isNull());
+        EXPECT_STREQ(Parse(sink.broadcasts[2])["event"], "tank.xkc");
+        EXPECT_TRUE(Parse(sink.broadcasts[2])["data"]["low"].as<bool>());      // the fixture's low sensor sees water
+        EXPECT_FALSE(Parse(sink.broadcasts[2])["data"]["high"].as<bool>());
     }
 
     // ---- blind zone (water closer than the sensor's minimum range)
@@ -315,6 +319,87 @@ namespace
 
         const auto doc = Parse(sink.sent[0].message);
         EXPECT_NEAR(doc["data"]["weather"]["temperatureC"].as<float>(), 23.4f, 0.001f);
+    }
+
+    // ---- devices without a pump or without a level sensor
+
+    static bool Mentions(const Fakes::FakeSink& sink, const char* event)
+    {
+        for (const auto& message : sink.broadcasts)
+            if (message.find(event) != std::string::npos) return true;
+        return false;
+    }
+
+    TEST_F(ControllerTest, WithoutAPumpTheStateHasNoPumpAndNoPumpEventsAreSent)
+    {
+        Fakes::FakeSink sink2;
+        App::Controller noPump{nullptr, &low, &high, clock, store, log, sink2};
+        noPump.Begin();
+        noPump.SetLevelSensorPresent(true);
+
+        noPump.Update();
+        noPump.OnCommand(5, Cmd(CommandType::StateGet, 1));
+
+        const auto doc = Parse(sink2.sent[0].message);
+        EXPECT_TRUE(doc["data"]["pump"].isNull());
+        EXPECT_FALSE(doc["data"]["level"].isNull());
+        EXPECT_FALSE(Mentions(sink2, "pump.state"));
+        EXPECT_FALSE(noPump.HasPump());
+    }
+
+    TEST_F(ControllerTest, WithoutAPumpAPumpCommandIsNotAvailableAndNothingIsSwitched)
+    {
+        Fakes::FakeSwitch relay2;
+        Fakes::FakeSink sink2;
+        App::Controller noPump{nullptr, &low, &high, clock, store, log, sink2};
+        noPump.Begin();
+
+        noPump.OnCommand(5, PumpSet(true, 2));
+
+        EXPECT_EQ(sink2.sent[0].message, R"({"id":2,"ok":false,"err":"NOT_AVAILABLE"})");
+        EXPECT_FALSE(relay2.on);
+        EXPECT_EQ(relay2.setCount, 0);   // the relay of another device is never touched either
+    }
+
+    TEST_F(ControllerTest, WithoutAPumpNothingIsStoredAboutIt)
+    {
+        Fakes::FakeStore fresh;
+        Fakes::FakeSink sink2;
+        App::Controller noPump{nullptr, &low, &high, clock, fresh, log, sink2};
+
+        noPump.Begin();
+        noPump.Update();
+
+        EXPECT_TRUE(fresh.values.find("pump.isOn") == fresh.values.end());
+    }
+
+    TEST_F(ControllerTest, WithoutALevelSensorTheStateHasNoLevelAndNoLevelEventsAreSent)
+    {
+        controller.SetLevelSensorPresent(false);
+        sink.broadcasts.clear();
+
+        controller.Update();
+        controller.OnCommand(5, Cmd(CommandType::StateGet, 1));
+
+        const auto doc = Parse(sink.sent[0].message);
+        EXPECT_TRUE(doc["data"]["level"].isNull());
+        EXPECT_FALSE(doc["data"]["pump"].isNull());
+        EXPECT_FALSE(Mentions(sink, "tank.level"));
+    }
+
+    TEST_F(ControllerTest, WithoutSensorsThePumpStillRunsByHand)
+    {
+        Fakes::FakeSwitch relay2;
+        Fakes::FakeSink sink2;
+        App::Controller manual{&relay2, nullptr, nullptr, clock, store, log, sink2};
+        manual.Begin();
+
+        manual.Update();
+        EXPECT_FALSE(relay2.on);                 // nothing starts it by itself
+
+        manual.OnCommand(5, PumpSet(true, 3));
+        EXPECT_EQ(sink2.sent[0].message, R"({"id":3,"ok":true})");
+        EXPECT_TRUE(relay2.on);
     }
 
     TEST_F(ControllerTest, ABadReadingMakesTheWeatherUnknownAtOnce)
@@ -617,6 +702,46 @@ namespace
         EXPECT_EQ(highLogs[0], "no water");
     }
 
+    TEST_F(ControllerTest, WaterApproachingIsPublishedAndThenWaterPresent)
+    {
+        low.wet = false;
+        controller.Update();                          // the state is "no water" (the pump starts)
+        sink.broadcasts.clear();
+
+        low.approaching = true;                       // it sees water; not confirmed yet
+        controller.Update();
+
+        ASSERT_EQ(sink.broadcasts.size(), 1u);
+        const auto doc = Parse(sink.broadcasts[0]);
+        EXPECT_STREQ(doc["event"], "tank.xkc");
+        EXPECT_FALSE(doc["data"]["low"].as<bool>());
+        EXPECT_TRUE(doc["data"]["approaching"]["low"].as<bool>());
+
+        sink.broadcasts.clear();
+        low.approaching = false;
+        low.wet = true;                               // confirmed
+        controller.Update();
+
+        const auto done = Parse(sink.broadcasts.back());
+        EXPECT_TRUE(done["data"]["low"].as<bool>());
+        EXPECT_FALSE(done["data"]["approaching"]["low"].as<bool>());
+    }
+
+    TEST_F(ControllerTest, WaterLeavingIsPublished)
+    {
+        controller.Update();                          // the fixture's low sensor sees water
+        sink.broadcasts.clear();
+
+        low.leaving = true;                           // no water seen now; not confirmed yet
+        controller.Update();
+
+        ASSERT_EQ(sink.broadcasts.size(), 1u);
+        const auto doc = Parse(sink.broadcasts[0]);
+        EXPECT_STREQ(doc["event"], "tank.xkc");
+        EXPECT_TRUE(doc["data"]["low"].as<bool>());
+        EXPECT_TRUE(doc["data"]["leaving"]["low"].as<bool>());
+    }
+
     TEST_F(ControllerTest, XkcChangesAreLoggedOnceEach)
     {
         controller.Update();
@@ -763,10 +888,11 @@ namespace
         controller.Update();
 
         EXPECT_TRUE(relay.on);
-        ASSERT_EQ(sink.broadcasts.size(), 1u);
+        ASSERT_EQ(sink.broadcasts.size(), 2u);                      // the pump started, and the low sensor changed
         const auto doc = Parse(sink.broadcasts[0]);
         EXPECT_STREQ(doc["event"], "pump.state");
         EXPECT_STREQ(doc["data"]["mode"], "running");
+        EXPECT_STREQ(Parse(sink.broadcasts[1])["event"], "tank.xkc");
     }
 
     TEST_F(ControllerTest, FailedDistanceReadingMakesLevelUnknown)
@@ -879,7 +1005,7 @@ namespace
 
         Fakes::FakeSwitch relay2;
         Fakes::FakeSink sink2;
-        App::Controller rebooted(relay2, low, high, clock, store, log, sink2);
+        App::Controller rebooted(&relay2, &low, &high, clock, store, log, sink2);
         rebooted.Begin();
 
         EXPECT_EQ(rebooted.GetSettings().minLevelCm, 60);

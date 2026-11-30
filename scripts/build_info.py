@@ -1,20 +1,44 @@
 """PlatformIO pre-build script: writes include/build_info.h with the firmware version and the build time.
 
-The version is `git describe --always --dirty` (for example "2ff725e" or "2ff725e-dirty"), so the web page can tell which
-firmware is installed. Only the one source file that includes build_info.h is recompiled when it changes.
+The version is `git describe --always --dirty` (for example "2ff725e"), so the web page can tell which firmware is
+installed. With uncommitted changes it is "2ff725e-dirty.1a2b3c4": the part after the dot is a hash of those changes, so it
+changes whenever the code does. Only the one source file that includes build_info.h is recompiled when it changes.
 """
 import datetime
+import hashlib
+import os
 import subprocess
 
 Import("env")  # noqa: F821  (provided by PlatformIO)
 
 
+def git(*args):
+    return subprocess.run(["git", *args], cwd=env["PROJECT_DIR"], capture_output=True, timeout=30)  # noqa: F821
+
+
+def changes_hash():
+    """A short hash of everything not committed (changes to tracked files and the contents of new files)."""
+    digest = hashlib.sha1()
+    digest.update(git("diff", "HEAD").stdout)
+    for name in sorted(git("ls-files", "--others", "--exclude-standard").stdout.decode("utf-8", "replace").splitlines()):
+        digest.update(name.encode("utf-8"))
+        try:
+            with open(os.path.join(env["PROJECT_DIR"], name), "rb") as f:  # noqa: F821
+                digest.update(f.read())
+        except OSError:
+            pass
+    return digest.hexdigest()[:7]
+
+
 def git_version():
     try:
-        out = subprocess.run(["git", "describe", "--tags", "--always", "--dirty"], cwd=env["PROJECT_DIR"],  # noqa: F821
-                             capture_output=True, text=True, timeout=10)
-        version = out.stdout.strip()
-        return version if out.returncode == 0 and version else "unknown"
+        out = git("describe", "--tags", "--always", "--dirty")
+        version = out.stdout.decode("utf-8", "replace").strip()
+        if out.returncode != 0 or not version:
+            return "unknown"
+        # "2ff725e-dirty" stays the same however much changes after the commit: add what the changes are, so every build
+        # of different code has its own version.
+        return version + "." + changes_hash() if version.endswith("-dirty") else version
     except (OSError, subprocess.SubprocessError):
         return "unknown"
 
@@ -27,6 +51,7 @@ content = (
     "#pragma once\n"
     f'#define FIRMWARE_VERSION "{version}"\n'
     f'#define FIRMWARE_BUILD_TIME "{built}"\n'
+    f'#define FIRMWARE_TARGET "{env["PIOENV"]}"\n'  # noqa: F821  the environment, e.g. esp32u-devkit
 )
 
 path = env.subst("$PROJECT_INCLUDE_DIR") + "/build_info.h"  # noqa: F821

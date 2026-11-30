@@ -165,6 +165,16 @@
               }
             }
           },
+          "404": {
+            "description": "The device has no pump (NOT_AVAILABLE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The pump refused (PUMP_COOLDOWN, PUMP_TOO_SOON, HIGH_LEVEL, PUMP_FAULT)",
             "content": {
@@ -282,6 +292,109 @@
           },
           "500": {
             "description": "The pump could not be switched off, or the flash write failed (INTERNAL)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/remote": {
+      "get": {
+        "operationId": "getRemote",
+        "tags": [
+          "meta"
+        ],
+        "summary": "The link to the sensor node",
+        "description": "The address of the sensor node this device takes its sensor data from (empty: none), whether it answered within the timeout, and when it last did.",
+        "responses": {
+          "200": {
+            "description": "The link to the sensor node",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Remote"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setRemote",
+        "tags": [
+          "meta"
+        ],
+        "summary": "Set the sensor node",
+        "description": "Takes the level, weather and XKC states from the device at this IPv4 address (an empty address stops using one). The address is saved. While the sensor node cannot be reached the pump is stopped and kept off. Not every device can have a sensor node: see features.remote in /info.",
+        "requestBody": {
+          "required": true,
+          "description": "The address of the sensor node",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This device cannot take sensor data from a sensor node (NOT_AVAILABLE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The address is not an IPv4 address (INVALID_VALUE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The address could not be saved (INTERNAL)",
             "content": {
               "application/json": {
                 "schema": {
@@ -513,6 +626,48 @@
             "type": "number",
             "nullable": true,
             "description": "Level in cm with 0.1 resolution: heightCm minus the measured distance. null while unknown."
+          },
+          "heightCm": {
+            "type": "number",
+            "description": "The height of the tank this level belongs to, so a client can show a percentage. Left out while not known."
+          }
+        }
+      },
+      "Xkc": {
+        "type": "object",
+        "description": "The XKC level sensors (the WebSocket event tank.xkc). Only the sensors that exist appear. true: it detects water; false: it does not; null: not confirmed (just started, or the sensor node that has it cannot be reached).",
+        "properties": {
+          "low": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "high": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "approaching": {
+            "type": "object",
+            "description": "true for a sensor that sees water but has not held it for the confirmation time yet (xkcConfirmS): the water is approaching, its low / high state is still false. Only the sensors that exist appear.",
+            "properties": {
+              "low": {
+                "type": "boolean"
+              },
+              "high": {
+                "type": "boolean"
+              }
+            }
+          },
+          "leaving": {
+            "type": "object",
+            "description": "true for a sensor that no longer sees water but has not held that for the confirmation time yet (xkcConfirmS): the water is leaving, its low / high state is still true. Only the sensors that exist appear.",
+            "properties": {
+              "low": {
+                "type": "boolean"
+              },
+              "high": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },
@@ -562,10 +717,6 @@
       },
       "State": {
         "type": "object",
-        "required": [
-          "pump",
-          "level"
-        ],
         "properties": {
           "pump": {
             "$ref": "#/components/schemas/PumpState"
@@ -578,9 +729,12 @@
           },
           "weather": {
             "$ref": "#/components/schemas/Weather"
+          },
+          "xkc": {
+            "$ref": "#/components/schemas/Xkc"
           }
         },
-        "description": "sensor is left out while the range is unknown; weather is only present on a device that has a DHT sensor."
+        "description": "Every block is present only when the device has the matching feature (see Info.features): pump needs a relay, level a distance sensor, weather a DHT sensor. sensor is left out while the range is unknown."
       },
       "PumpCommand": {
         "type": "object",
@@ -633,6 +787,7 @@
               "PUMP_TOO_SOON",
               "HIGH_LEVEL",
               "PUMP_FAULT",
+              "NOT_AVAILABLE",
               "INTERNAL"
             ]
           }
@@ -654,10 +809,12 @@
           "pumpMinRestartS",
           "pumpMaxTimeOnM",
           "pumpCooldownTimeM",
+          "pumpAutomatic",
           "nightStartHour",
           "nightEndHour",
           "utcOffsetHours",
           "xkcConfirmS",
+          "remoteTimeoutS",
           "watchdogDelayS",
           "maxReconnects",
           "logRoutineRequests"
@@ -747,6 +904,13 @@
             "default": 60,
             "description": "Minutes the pump is locked out after a maximum-run stop."
           },
+          "pumpAutomatic": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1,
+            "description": "1 = the XKC level sensors start and stop the pump by themselves; 0 = the pump is started only by hand (the high sensor and the time limits still stop it). Without both sensors the pump is manual whatever this says."
+          },
           "nightStartHour": {
             "type": "integer",
             "minimum": 0,
@@ -774,6 +938,13 @@
             "maximum": 60,
             "default": 5,
             "description": "Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once."
+          },
+          "remoteTimeoutS": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 120,
+            "default": 10,
+            "description": "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner."
           },
           "watchdogDelayS": {
             "type": "integer",
@@ -888,6 +1059,13 @@
             "default": 60,
             "description": "Minutes the pump is locked out after a maximum-run stop."
           },
+          "pumpAutomatic": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1,
+            "description": "1 = the XKC level sensors start and stop the pump by themselves; 0 = the pump is started only by hand (the high sensor and the time limits still stop it). Without both sensors the pump is manual whatever this says."
+          },
           "nightStartHour": {
             "type": "integer",
             "minimum": 0,
@@ -916,6 +1094,13 @@
             "default": 5,
             "description": "Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once."
           },
+          "remoteTimeoutS": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 120,
+            "default": 10,
+            "description": "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner."
+          },
           "watchdogDelayS": {
             "type": "integer",
             "minimum": 10,
@@ -943,6 +1128,7 @@
         "type": "object",
         "required": [
           "firmware",
+          "features",
           "update",
           "device"
         ],
@@ -953,6 +1139,7 @@
               "name",
               "version",
               "buildTime",
+              "target",
               "idfVersion",
               "partition",
               "slotBytes",
@@ -971,6 +1158,10 @@
               "buildTime": {
                 "type": "string",
                 "description": "When it was built, ISO 8601 in UTC."
+              },
+              "target": {
+                "type": "string",
+                "description": "What it was built for: the PlatformIO environment, for example esp32u-devkit. A file built for another target must not be installed."
               },
               "idfVersion": {
                 "type": "string",
@@ -996,6 +1187,64 @@
                   "testing",
                   "unknown"
                 ]
+              }
+            }
+          },
+          "features": {
+            "type": "object",
+            "description": "What this device has. A client should show only what exists: the state leaves out the blocks of what is missing.",
+            "required": [
+              "pump",
+              "pumpSensors",
+              "pumpAutomatic",
+              "level",
+              "weather",
+              "xkc",
+              "xkcLocal",
+              "levelLocal",
+              "weatherLocal",
+              "remote"
+            ],
+            "properties": {
+              "pump": {
+                "type": "boolean",
+                "description": "A relay is wired: the pump can be started and stopped."
+              },
+              "pumpSensors": {
+                "type": "boolean",
+                "description": "Both XKC level sensors are wired: the pump can run by itself."
+              },
+              "pumpAutomatic": {
+                "type": "boolean",
+                "description": "The sensors really start and stop the pump (pumpSensors and the setting pumpAutomatic)."
+              },
+              "level": {
+                "type": "boolean",
+                "description": "A water level exists: a distance sensor here, or on the sensor node."
+              },
+              "weather": {
+                "type": "boolean",
+                "description": "A temperature and humidity reading exists, here or on the sensor node."
+              },
+              "xkc": {
+                "type": "boolean",
+                "description": "At least one XKC level sensor state exists, here or on the sensor node."
+              },
+              "xkcLocal": {
+                "type": "boolean",
+                "description": "The device has its own XKC sensors (their settings can be changed here)."
+              },
+              "levelLocal": {
+                "type": "boolean",
+                "description": "The device has its own distance sensor (its settings can be changed here)."
+              },
+              "weatherLocal": {
+                "type": "boolean",
+                "description": "The device has its own weather sensor (its settings can be changed here)."
+              },
+              "remote": {
+                "type": "boolean",
+                "description": "The device can take sensor data from a sensor node: an address can be set with PUT /remote."
               }
             }
           },
@@ -1186,6 +1435,59 @@
             "maxLength": 63,
             "writeOnly": true,
             "description": "8 to 63 characters, or empty / missing for an open network."
+          }
+        }
+      },
+      "Remote": {
+        "type": "object",
+        "required": [
+          "address",
+          "linked",
+          "everLinked",
+          "lastContactS",
+          "timeoutS",
+          "error"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The sensor node's IPv4 address. Empty: none set."
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "An answer arrived within timeoutS."
+          },
+          "everLinked": {
+            "type": "boolean",
+            "description": "An answer has arrived at least once since the address was set."
+          },
+          "lastContactS": {
+            "type": "number",
+            "nullable": true,
+            "description": "Seconds since the last answer. null when there never was one."
+          },
+          "timeoutS": {
+            "type": "integer",
+            "description": "The setting remoteTimeoutS: how long without an answer before the node counts as lost."
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the last attempt failed. null when it did not."
+          }
+        }
+      },
+      "RemoteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "address"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "maxLength": 15,
+            "description": "An IPv4 address such as 192.168.100.50, or empty for none."
           }
         }
       }

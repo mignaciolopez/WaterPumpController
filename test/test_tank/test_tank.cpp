@@ -19,8 +19,8 @@ namespace
         Fakes::FakeStore store;
         Fakes::FakeLog log;
         Settings settings;
-        PumpController pump{relay, low, high, clock, store, log};
-        Tank tank{pump, clock, settings};
+        PumpController pump{relay, &low, &high, clock, store, log};
+        Tank tank{&pump, clock, settings};
         LevelRule levelRule;
         NightRule nightRule;
 
@@ -191,10 +191,44 @@ namespace
 
     TEST_F(TankTest, RuleListHasALimit)
     {
-        Tank full(pump, clock, settings);
+        Tank full(&pump, clock, settings);
         for (size_t i = 0; i < Tank::kMaxRules; ++i) ASSERT_TRUE(full.AddRule(levelRule));
 
         EXPECT_FALSE(full.AddRule(levelRule));
+    }
+
+    TEST_F(TankTest, WithAutomaticOffTheSensorsNeverStartThePump)
+    {
+        settings.pumpAutomatic = 0;
+
+        StartByFloatSwitch();                         // the low sensor is dry
+
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankTest, WithAutomaticOffAStartByHandIsStillStoppedByTheHighSensor)
+    {
+        settings.pumpAutomatic = 0;
+        ASSERT_EQ(pump.Request(true), PumpResult::Ok);
+        ASSERT_TRUE(relay.on);
+
+        high.wet = true;
+        tank.Update();
+
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankTest, ATankWithoutAPumpStillKeepsTheLevel)
+    {
+        Tank noPump(nullptr, clock, settings);
+
+        noPump.OnDistanceSample(90.0f);
+        noPump.OnDistanceSample(90.0f);
+        noPump.OnDistanceSample(90.0f);
+        noPump.Update();                              // must not touch a pump that is not there
+
+        EXPECT_TRUE(noPump.HasLevel());
+        EXPECT_FLOAT_EQ(noPump.LevelCm(), 50.0f);
     }
 }
 

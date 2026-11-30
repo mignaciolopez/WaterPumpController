@@ -95,6 +95,11 @@
   .spinner { display: inline-block; width: .5em; height: .5em; margin-left: .35em; vertical-align: middle; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  .setting.disabled { opacity: .5; }
+  .setting .why { grid-column: 1 / -1; font-size: .8rem; color: var(--warn); }
+  .xkc-yes { color: var(--ok); font-weight: 700; } .xkc-no { color: var(--muted); font-weight: 700; } .xkc-approaching { color: var(--warn); font-weight: 700; } .xkc-leaving { color: var(--accent); font-weight: 700; }
+  #xkcBody.old .row span:last-child { opacity: .6; }
+  #fwFileInfo { white-space: pre-line; }
   .hidden { display: none; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
@@ -122,7 +127,7 @@
   <!-- ============================== STATUS ============================== -->
   <section id="view-status">
     <div class="grid">
-      <div class="card level-card">
+      <div class="card level-card hidden" id="levelCard">
         <div class="tank" id="tank" title="Water level"><div class="water" id="water"></div></div>
         <div>
           <h2>Water level</h2>
@@ -133,7 +138,16 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card hidden" id="xkcCard">
+        <h2>Level sensors (XKC)</h2>
+        <div id="xkcBody">
+          <div class="row hidden" id="xkcHighRow"><span>High sensor</span><span><span id="xkcHighText">–</span><span class="spinner hidden" id="xkcHighSpin" role="status"></span></span></div>
+          <div class="row hidden" id="xkcLowRow"><span>Low sensor</span><span><span id="xkcLowText">–</span><span class="spinner hidden" id="xkcLowSpin" role="status"></span></span></div>
+        </div>
+        <div class="muted" id="xkcNote"></div>
+      </div>
+
+      <div class="card hidden" id="pumpCard">
         <h2>Pump</h2>
         <div><span class="badge" id="pumpBadge">–</span></div>
         <p id="pumpText" class="muted">&nbsp;</p>
@@ -141,7 +155,7 @@
         <div class="row"><span>Switched off</span><span id="pumpOffAt">–</span></div>
       </div>
 
-      <div class="card">
+      <div class="card hidden" id="weatherCard">
         <h2>Weather at the tank</h2>
         <div id="weatherBody">
           <div class="big"><span id="temp">–</span> <span class="unit">°C</span><span class="spinner hidden" id="weatherSpin" role="status"></span></div>
@@ -157,6 +171,7 @@
         <div class="row"><span>Built</span><span id="buildTime">–</span></div>
         <div class="row"><span>Uptime</span><span id="uptime">–</span></div>
         <div class="row"><span>Device clock</span><span id="deviceTime">–</span></div>
+        <div class="row hidden" id="nodeRow"><span>Sensor node</span><span id="nodeState">–</span></div>
         <div class="row"><span>Free memory</span><span id="heap">–</span></div>
         <div class="row"><span>Last restart</span><span id="resetReason">–</span></div>
       </div>
@@ -166,15 +181,29 @@
   <!-- ============================== ADMIN ============================== -->
   <section id="view-admin" class="hidden">
     <div class="grid">
-      <div class="card">
+      <div class="card hidden" id="pumpControlCard">
         <h2>Pump control</h2>
         <p class="muted">The pump's safety rules still apply: it will not start during a cooldown, when the tank is full or during a fault.</p>
+        <label id="pumpAutoRow" class="hidden"><input type="checkbox" id="pumpAuto"> Automatic: the XKC level sensors start and stop the pump</label>
+        <p class="muted" id="pumpAutoNote"></p>
         <div class="actions">
           <button id="pumpOn">Switch on</button>
           <button id="pumpOff" class="secondary">Switch off</button>
         </div>
         <div id="pumpMsg" class="msg hidden"></div>
       </div>
+    </div>
+
+    <div class="card hidden" id="remoteCard" style="margin-top:16px">
+      <h2>Sensor node</h2>
+      <p class="muted">The device that has the sensors. This device takes the water level, the weather and the XKC states from it, once a second. If it stops answering, the pump is stopped and kept off until it does. The sensors' own settings are changed on the sensor node, not here.</p>
+      <div class="row"><span>Address</span><span id="rmAddr">–</span></div>
+      <div class="row"><span>Link</span><span id="rmState">–</span></div>
+      <div class="row"><span>Last answer</span><span id="rmAge">–</span></div>
+      <div class="row"><span>Last error</span><span id="rmErr">–</span></div>
+      <div class="setting"><div class="name">IP address</div><div class="field"><input type="text" id="rmNewAddr" maxlength="15" autocomplete="off" placeholder="192.168.100.50" style="width:14em"><span class="range">An IPv4 address; empty for none</span></div></div>
+      <div class="actions"><button id="rmSave">Save</button><a id="rmOpen" class="hidden" target="_blank" rel="noopener">Open its page</a></div>
+      <div id="rmMsg" class="msg hidden"></div>
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -197,6 +226,7 @@
       <div class="row"><span>Running from</span><span id="fwSlot">–</span></div>
       <p class="muted">Choose the firmware.bin the build produced. The pump is switched off and stays off for 5 minutes. The device then restarts into the new firmware and tests it for about 2 minutes (WiFi, clock, no crashes); if it fails, the device goes back to the version it had before. While the file is arriving the device does not answer other requests, so this page may pause.</p>
       <input type="file" id="fwFile" accept=".bin,application/octet-stream">
+      <div id="fwFileInfo" class="msg hidden"></div>
       <div class="actions"><button id="fwUpload" disabled>Upload and install</button></div>
       <progress id="fwProgress" class="hidden" max="100" value="0"></progress>
       <ol id="fwSteps" class="steps hidden">
@@ -236,12 +266,12 @@
     <h2>Status LED</h2>
     <p>The LED on the device shows its state at a glance. When two rows apply, the one higher in the list wins.</p>
 <table class="led-table">
-<tr><td class="led-cell"><span class="dot red"></span></td><th>Red, steady</th><td>A fault: the two level sensors disagree, or storage or memory failed. The pump stays off.</td></tr>
+<tr><td class="led-cell"><span class="dot red"></span></td><th>Red, steady</th><td>A fault: the two level sensors disagree, storage or memory failed, or the sensor node has not answered for longer than the timeout. The pump stays off.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow fast"></span></td><th>Yellow, blinking fast</th><td>A firmware file is being uploaded. Do not switch the device off.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Yellow, blinking</th><td>The firmware is installed and the device is restarting into it.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Yellow, breathing</th><td>The new firmware is being tested (about 2 minutes). If the test fails, the device goes back to the previous version.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow"></span></td><th>Yellow, steady</th><td>Not ready: starting up, no WiFi, or the clock is not set yet.</td></tr>
-<tr><td class="led-cell"><span class="dot greenred breathe-fast"></span></td><th>Green and red, breathing fast</th><td>A sensor has no data: the distance sensor gives no valid level, or the weather sensor gives no valid reading. Not reported right after power-up.</td></tr>
+<tr><td class="led-cell"><span class="dot greenred breathe-fast"></span></td><th>Green and red, breathing fast</th><td>A sensor has no data: the distance, weather or level sensor has no valid reading, or the sensor node has not given a value yet. Not reported right after power-up for the device's own sensors; for the sensor node's, at once.</td></tr>
 <tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Green and blue, breathing</th><td>All fine, and the pump is running: the light fades slowly from green to blue and back.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Green, steady</th><td>All fine. The pump is stopped.</td></tr>
 </table>
@@ -250,7 +280,7 @@
 
   <div class="card">
     <h2>Status page</h2>
-    <p><b>Water level</b> is shown as a percentage of the tank (large) and in cm, measured from the bottom of the tank up. When the sensor has no valid reading, the last known level stays on screen, dimmed, with a spinning circle until a new reading arrives. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Weather</b> is the temperature and humidity at the tank; like the level, when the sensor has no valid reading the last values stay dimmed with a spinning circle. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
+    <p><b>Water level</b> is shown as a percentage of the tank (large) and in cm, measured from the bottom of the tank up. When the sensor has no valid reading, the last known level stays on screen, dimmed, with a spinning circle until a new reading arrives. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Level sensors (XKC)</b> shows, for the low and the high sensor, <i>Water Present</i>, <i>No Water</i>, <i>Water Approaching</i> (the sensor already sees water but is still waiting out its confirmation time, <i>xkcConfirmS</i>, before the pump reacts) or <i>Water Leaving</i> (the same wait, the other way: it no longer sees water but still counts as present); like the level, it keeps the last state with a spinner when a state is unknown. <b>Weather</b> is the temperature and humidity at the tank; like the level, when the sensor has no valid reading the last values stay dimmed with a spinning circle. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
   </div>
 
   <div class="card">
@@ -273,9 +303,10 @@
   <div class="card">
     <h2>Admin page</h2>
     <ul>
-      <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply.</li>
+      <li><b>Sensor node:</b> if the sensors are on another device, enter its IP address here (only on a device set up for it). This device then takes the water level, the weather and the level-sensor states from it, once a second; the matching cards appear on the Status page as soon as the node has answered. If the node stops answering for longer than <i>remoteTimeoutS</i> (10 s by default) the pump is stopped and stays off, and the cards keep the last values with a spinning circle. Settings of the sensors cannot be changed here: they are greyed out, and the page shows where to change them.</li>
+      <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply. With both level sensors wired, the <i>Automatic</i> box chooses whether they start and stop the pump (automatic) or it only runs when you switch it on (manual; the high sensor and the time limits still stop it). A device without a pump, a level sensor or a weather sensor simply does not show them: its cards and settings are left out.</li>
       <li><b>WiFi:</b> join another network. It is tried for 30 seconds; if it does not connect, the device goes back to the previous one. The device may get a new address: look for it in your router.</li>
-      <li><b>Firmware:</b> choose the <i>firmware.bin</i> and press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. The device restarts into the new firmware and tests it for about 2 minutes (yellow, breathing); if the test fails, it goes back to the previous version by itself. Open this page again to check the version.</li>
+      <li><b>Firmware:</b> choose the <i>firmware.bin</i>: the page shows its version, when it was built and what it was built for, and compares it with the installed one (a file built for another kind of device is flagged). Then press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. The device restarts into the new firmware and tests it for about 2 minutes (yellow, breathing); if the test fails, it goes back to the previous version by itself. Open this page again to check the version.</li>
       <li><b>Settings:</b> every adjustable value, with its allowed range. Change what you need and press <i>Save changes</i>.</li>
       <li><b>Language:</b> English or Spanish, at the bottom of Settings. It is remembered in this browser.</li>
     </ul>
@@ -302,12 +333,12 @@
     <h2>LED de estado</h2>
     <p>El LED del dispositivo muestra su estado de un vistazo. Cuando se cumplen dos filas, gana la que está más arriba en la lista.</p>
 <table class="led-table">
-<tr><td class="led-cell"><span class="dot red"></span></td><th>Rojo, fijo</th><td>Una falla: los dos sensores de nivel no coinciden, o fallaron el almacenamiento o la memoria. La bomba permanece apagada.</td></tr>
+<tr><td class="led-cell"><span class="dot red"></span></td><th>Rojo, fijo</th><td>Una falla: los dos sensores de nivel no coinciden, fallaron el almacenamiento o la memoria, o el nodo de sensores no respondió durante más del tiempo límite. La bomba permanece apagada.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow fast"></span></td><th>Amarillo, parpadeo rápido</th><td>Se está subiendo un archivo de firmware. No apague el dispositivo.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Amarillo, parpadeando</th><td>El firmware está instalado y el dispositivo se está reiniciando con él.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Amarillo, respirando</th><td>Se está probando el nuevo firmware (unos 2 minutos). Si la prueba falla, el dispositivo vuelve a la versión anterior.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow"></span></td><th>Amarillo, fijo</th><td>No está listo: iniciando, sin WiFi, o el reloj todavía no está en hora.</td></tr>
-<tr><td class="led-cell"><span class="dot greenred breathe-fast"></span></td><th>Verde y rojo, respirando rápido</th><td>Un sensor no tiene datos: el sensor de distancia no da un nivel válido, o el sensor de clima no da una lectura válida. No se avisa justo después de encender.</td></tr>
+<tr><td class="led-cell"><span class="dot greenred breathe-fast"></span></td><th>Verde y rojo, respirando rápido</th><td>Un sensor no tiene datos: el sensor de distancia, de clima o de nivel no da una lectura válida, o el nodo de sensores todavía no entregó un valor. No se avisa justo después de encender para los sensores del propio dispositivo; para los del nodo de sensores, de inmediato.</td></tr>
 <tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Verde y azul, respirando</th><td>Todo bien, y la bomba está funcionando: la luz pasa lentamente de verde a azul y vuelve.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Verde, fijo</th><td>Todo bien. La bomba está detenida.</td></tr>
 </table>
@@ -316,7 +347,7 @@
 
   <div class="card">
     <h2>Página de estado</h2>
-    <p><b>Nivel de agua</b> se muestra como porcentaje del tanque (grande) y en cm, medido desde el fondo del tanque hacia arriba. Cuando el sensor no tiene una lectura válida, el último nivel conocido queda en pantalla, atenuado, con un círculo girando hasta que llegue una lectura nueva. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Clima</b> es la temperatura y la humedad en el tanque; igual que el nivel, cuando el sensor no tiene una lectura válida los últimos valores quedan atenuados con un círculo girando. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
+    <p><b>Nivel de agua</b> se muestra como porcentaje del tanque (grande) y en cm, medido desde el fondo del tanque hacia arriba. Cuando el sensor no tiene una lectura válida, el último nivel conocido queda en pantalla, atenuado, con un círculo girando hasta que llegue una lectura nueva. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Sensores de nivel (XKC)</b> muestra, para el sensor bajo y el alto, <i>Hay agua</i>, <i>Sin agua</i>, <i>Agua acercándose</i> (el sensor ya ve agua pero aún espera su tiempo de confirmación, <i>xkcConfirmS</i>, antes de que la bomba reaccione) o <i>Agua retirándose</i> (la misma espera al revés: ya no ve agua pero todavía cuenta como presente); igual que el nivel, conserva el último estado con un círculo girando cuando un estado es desconocido. <b>Clima</b> es la temperatura y la humedad en el tanque; igual que el nivel, cuando el sensor no tiene una lectura válida los últimos valores quedan atenuados con un círculo girando. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
   </div>
 
   <div class="card">
@@ -339,9 +370,10 @@
   <div class="card">
     <h2>Página de administración</h2>
     <ul>
-      <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes.</li>
+      <li><b>Nodo de sensores:</b> si los sensores están en otro dispositivo, escriba aquí su dirección IP (solo en un dispositivo preparado para eso). Este dispositivo toma de él el nivel de agua, el clima y los estados de los sensores de nivel, una vez por segundo; las tarjetas correspondientes aparecen en la página de Estado apenas el nodo responde. Si el nodo deja de responder por más de <i>remoteTimeoutS</i> (10 s por defecto) la bomba se detiene y permanece apagada, y las tarjetas conservan los últimos valores con un círculo girando. Los ajustes de los sensores no se pueden cambiar aquí: aparecen en gris y la página indica dónde cambiarlos.</li>
+      <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes. Con los dos sensores de nivel conectados, la casilla <i>Automático</i> elige si ellos encienden y apagan la bomba (automático) o si solo funciona cuando usted la enciende (manual; el sensor alto y los límites de tiempo igualmente la detienen). Un dispositivo sin bomba, sin sensor de nivel o sin sensor de clima simplemente no los muestra: se omiten sus tarjetas y ajustes.</li>
       <li><b>WiFi:</b> unirse a otra red. Se prueba durante 30 segundos; si no se conecta, el dispositivo vuelve a la anterior. Puede recibir otra dirección: búsquela en su router.</li>
-      <li><b>Firmware:</b> elija el <i>firmware.bin</i> y pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. El dispositivo se reinicia con el nuevo firmware y lo prueba unos 2 minutos (amarillo, respirando); si la prueba falla, vuelve solo a la versión anterior. Abra esta página otra vez para ver la versión.</li>
+      <li><b>Firmware:</b> elija el <i>firmware.bin</i>: la página muestra su versión, cuándo se compiló y para qué se compiló, y la compara con la instalada (se avisa si el archivo es para otro tipo de dispositivo). Luego pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. El dispositivo se reinicia con el nuevo firmware y lo prueba unos 2 minutos (amarillo, respirando); si la prueba falla, vuelve solo a la versión anterior. Abra esta página otra vez para ver la versión.</li>
       <li><b>Ajustes:</b> todos los valores configurables, con su rango permitido. Cambie lo que necesite y pulse <i>Guardar cambios</i>.</li>
       <li><b>Idioma:</b> inglés o español, al final de Ajustes. Se recuerda en este navegador.</li>
     </ul>
@@ -385,7 +417,7 @@
 
 // ---------------------------------------------------------------- helpers
 const $ = id => document.getElementById(id);
-const S = { lastWeather: null, lastCm: null, online: true, lastOkAt: 0, wifi: null, pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
+const S = { xkc: null, lastXkc: {}, remote: null, lastWeather: null, lastCm: null, online: true, lastOkAt: 0, wifi: null, pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
             clockOffset: 0, mode: 'offline', ws: null, editing: {} };
 
 const ERRORS = {
@@ -400,6 +432,40 @@ const ERRORS = {
 // ---------------------------------------------------------------- language
 // English text -> Spanish. {0}, {1}... are filled in by tr(). Anything missing shows in English.
 const ES = {
+  'Installed: version {0}, built {1}.': 'Instalado: versión {0}, compilada {1}.',
+  'This is the same build as the installed one.': 'Es la misma compilación que la instalada.',
+  'A newer build than the installed one.': 'Una compilación más nueva que la instalada.',
+  'An older build than the installed one.': 'Una compilación más antigua que la instalada.',
+  'A different build.': 'Una compilación distinta.',
+  'This file is built for {0} but this device is {1}: it would replace this device\'s firmware with another kind. Do not install it.': 'Este archivo está compilado para {0} pero este dispositivo es {1}: reemplazaría el firmware de este dispositivo por otro tipo. No lo instale.',
+  '{0}: no version information in this file. It was built before the version was added to the files, or it is not a firmware of this project.': '{0}: este archivo no tiene información de versión. Se compiló antes de que se agregara la versión a los archivos, o no es un firmware de este proyecto.',
+  'Selected file {0} ({1} KB): version {2}, built {3}, for {4}.': 'Archivo elegido {0} ({1} KB): versión {2}, compilada {3}, para {4}.',
+  'Install version {0} (built {1}, {2} KB)?': '¿Instalar la versión {0} (compilada {1}, {2} KB)?',
+  'Install {0} ({1} KB)?': '¿Instalar {0} ({1} KB)?',
+  'The pump will be switched off for 5 minutes.': 'La bomba se apagará durante 5 minutos.',
+  'Level sensors (XKC)': 'Sensores de nivel (XKC)', 'Low sensor': 'Sensor bajo', 'High sensor': 'Sensor alto',
+  'Water Present': 'Hay agua', 'No Water': 'Sin agua', 'Water Approaching': 'Agua acercándose', 'Water Leaving': 'Agua retirándose',
+  'Reading… showing the last known states': 'Leyendo… se muestran los últimos estados conocidos',
+  'Sensor node': 'Nodo de sensores', 'IP address': 'Dirección IP', 'Last answer': 'Última respuesta', 'Last error': 'Último error',
+  'Link': 'Enlace', 'Open its page': 'Abrir su página', 'Save': 'Guardar',
+  'An IPv4 address; empty for none': 'Una dirección IPv4; vacía para ninguna',
+  'The device that has the sensors. This device takes the water level, the weather and the XKC states from it, once a second. If it stops answering, the pump is stopped and kept off until it does. The sensors\' own settings are changed on the sensor node, not here.':
+    'El dispositivo que tiene los sensores. Este dispositivo toma de él el nivel de agua, el clima y los estados XKC, una vez por segundo. Si deja de responder, la bomba se detiene y permanece apagada hasta que responda. Los ajustes de los sensores se cambian en el nodo de sensores, no aquí.',
+  'none': 'ninguno', 'lost': 'perdido', 'waiting for the first answer': 'esperando la primera respuesta',
+  'Enter an IPv4 address such as 192.168.100.50.': 'Escriba una dirección IPv4 como 192.168.100.50.',
+  'Saved. This device now takes its sensors from {0}.': 'Guardado. Este dispositivo ahora toma sus sensores de {0}.',
+  'Saved. This device uses only its own sensors.': 'Guardado. Este dispositivo usa solo sus propios sensores.',
+  'The sensor node does not answer: the pump is stopped and stays off until it does.': 'El nodo de sensores no responde: la bomba está detenida y permanece apagada hasta que responda.',
+  'This device does not have this sensor: change it on the sensor node.': 'Este dispositivo no tiene este sensor: cámbielo en el nodo de sensores.',
+  'This device has no pump.': 'Este dispositivo no tiene bomba.',
+  'The level sensors are not on this device.': 'Los sensores de nivel no están en este dispositivo.',
+  'The distance sensor is not on this device.': 'El sensor de distancia no está en este dispositivo.',
+  'The weather sensor is not on this device.': 'El sensor de clima no está en este dispositivo.',
+  'This device does not use a sensor node.': 'Este dispositivo no usa un nodo de sensores.',
+  'Automatic: the XKC level sensors start and stop the pump': 'Automático: los sensores de nivel XKC encienden y apagan la bomba',
+  'This device has no level sensors for the pump: it only runs when you switch it on.': 'Este dispositivo no tiene sensores de nivel para la bomba: solo funciona cuando usted la enciende.',
+  'Automatic: the pump starts when the low sensor sees no water and stops when the high one sees water.': 'Automático: la bomba arranca cuando el sensor bajo no ve agua y se detiene cuando el alto ve agua.',
+  'Manual: the pump runs only when you switch it on. The high sensor and the time limits still stop it.': 'Manual: la bomba funciona solo cuando usted la enciende. El sensor alto y los límites de tiempo igualmente la detienen.',
   'Reading… showing the last known values': 'Leyendo… se muestran los últimos valores conocidos',
   'Reading… showing the last known level': 'Leyendo… se muestra el último nivel conocido',
   'Waiting for the first reading…': 'Esperando la primera lectura…',
@@ -483,7 +549,6 @@ const ES = {
   'Connected to "{0}" and saved. Address: {1}': 'Conectado a "{0}" y guardado. Dirección: {1}',
   'Could not connect to "{0}": the device went back to "{1}".': 'No se pudo conectar a "{0}": el dispositivo volvió a "{1}".',
   '{0} ({1} KB of {2} KB)': '{0} ({1} KB de {2} KB)',
-  'Install {0} ({1} KB)?\n\nThe pump will be switched off for 5 minutes.': '¿Instalar {0} ({1} KB)?\n\nLa bomba se apagará durante 5 minutos.',
   'Sending {0}…': 'Enviando {0}…', 'Sending… {0} %': 'Enviando… {0} %',
   'The connection broke while sending. Nothing was installed. See the Log tab.': 'Se cortó la conexión durante el envío. No se instaló nada. Vea la pestaña Registro.',
   'The device refused the file (HTTP {0}): it must be the firmware.bin of this project and fit the slot. See the Log tab.':
@@ -517,6 +582,7 @@ const ES_SETTINGS = {
   watchdogDelayS: 'Segundos entre comprobaciones de red (un ping al router).',
   maxReconnects: 'Rondas fallidas de reconexión seguidas antes de reiniciar la placa.',
   xkcConfirmS: 'Segundos que un sensor de nivel (XKC_Y23) debe leer lo mismo antes de que la bomba reaccione: un fallo más corto se ignora. 0 = reaccionar al instante.',
+  remoteTimeoutS: 'Segundos sin datos frescos del nodo de sensores antes de considerar perdidos sus sensores: la bomba se detiene y permanece apagada, y los widgets muestran los últimos valores con un círculo girando.',
   logRoutineRequests: '1 = escribe una línea de registro por las lecturas de rutina de la página web (GET info, state, settings, wifi y log, repetidas cada pocos segundos), por eso viene desactivado.'
 };
 
@@ -596,7 +662,7 @@ function show(box, text, kind) {
 
 // ---------------------------------------------------------------- state
 function applyState(data) {
-  S.pump = data.pump; S.level = data.level; S.sensor = data.sensor || null; S.weather = data.weather || null;
+  S.pump = data.pump; S.level = data.level; S.sensor = data.sensor || null; S.weather = data.weather || null; S.xkc = data.xkc || null;
   render();
 }
 
@@ -624,6 +690,7 @@ function handleEvent(message) {
     case 'pump.state': S.pump = message.data; break;
     case 'tank.level': S.level = message.data; break;
     case 'tank.weather': S.weather = message.data; break;
+    case 'tank.xkc': S.xkc = message.data; break;
     case 'settings.changed': S.settings = message.data; fillSettingsForm(false); break;
     default: return;
   }
@@ -665,7 +732,7 @@ const FAULTS = {
 };
 
 function renderStatus() {
-  const height = S.settings ? S.settings.heightCm : null;
+  const height = (S.level && S.level.heightCm) || (S.settings ? S.settings.heightCm : null);   // the level says which tank it belongs to
   const reading = S.level ? S.level.cm : null;
   if (reading !== null && reading !== undefined) S.lastCm = reading;      // remembered for while the sensor has no valid reading
   const waiting = reading === null || reading === undefined;
@@ -738,8 +805,98 @@ function renderStatus() {
   }
 }
 
-function render() { renderStatus(); renderFirmware(); }
+// What the device has (from /api/v1/info): the page shows only that. Until the device has answered, nothing is shown.
+// A device that does not say (an older firmware) is taken to have everything.
+function features() {
+  if (!S.info) return null;
+  return S.info.features || { pump: true, pumpSensors: true, pumpAutomatic: true, level: true, weather: true };
+}
+
+// Which capability each setting needs. A setting the device cannot use is greyed out and disabled (never hidden), with the
+// reason; the sensors' settings are changed on the device that has them.
+const SETTING_NEEDS = {
+  pumpMinRunS: 'pump', pumpMinRestartS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
+  nightStartHour: 'pump', nightEndHour: 'pump',
+  xkcConfirmS: 'xkcLocal',
+  heightCm: 'levelLocal', criticalLevelCm: 'levelLocal', minLevelCm: 'levelLocal', maxLevelCm: 'levelLocal',
+  filteredDistanceOffsetCm: 'levelLocal', radarDelayS: 'levelLocal', medianWindow: 'levelLocal',
+  weatherDelayS: 'weatherLocal',
+  remoteTimeoutS: 'remote',
+  pumpAutomatic: 'never'                                  // has its own checkbox in the pump card
+};
+const SENSOR_SETTINGS = ['xkcLocal', 'levelLocal', 'weatherLocal'];    // these live on the sensor node when there is one
+
+function whyDisabled(need) {
+  const nodeAddress = S.remote && S.remote.address;
+  if (SENSOR_SETTINGS.includes(need) && nodeAddress) return { text: tr('This device does not have this sensor: change it on the sensor node.'), link: 'http://' + nodeAddress };
+  return { text: tr({ pump: 'This device has no pump.', xkcLocal: 'The level sensors are not on this device.', levelLocal: 'The distance sensor is not on this device.',
+                      weatherLocal: 'The weather sensor is not on this device.', remote: 'This device does not use a sensor node.' }[need] || '') };
+}
+
+function applyFeatures() {
+  const f = features();
+  const show = (id, on) => $(id).classList.toggle('hidden', !on);
+  show('levelCard', f && f.level);
+  show('xkcCard', f && f.xkc);
+  show('pumpCard', f && f.pump);
+  show('weatherCard', f && f.weather);
+  show('pumpControlCard', f && f.pump);
+  show('pumpAutoRow', f && f.pump && f.pumpSensors);
+  show('remoteCard', f && f.remote);
+  show('nodeRow', f && f.remote && S.remote && S.remote.address);
+  if (f && f.remote && !S.remote) loadRemote();
+  for (const name of Object.keys(fields)) {
+    const field = fields[name], need = SETTING_NEEDS[name];
+    if (!need) continue;
+    const usable = need !== 'never' && (!f || f[need]);                  // until the device has answered, nothing is greyed
+    field.row.classList.toggle('hidden', need === 'never');
+    field.row.classList.toggle('disabled', !usable);
+    field.input.disabled = !usable;
+    const why = field.why;
+    why.textContent = '';
+    why.classList.toggle('hidden', usable);
+    if (!usable && need !== 'never') {
+      const reason = whyDisabled(need);
+      why.append(document.createTextNode(reason.text + ' '));
+      if (reason.link) { const a = document.createElement('a'); a.href = reason.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = reason.link; why.append(a); }
+    }
+  }
+  renderPumpAuto();
+}
+
+function render() { renderStatus(); renderFirmware(); renderXkc(); renderNode(); applyFeatures(); }
 setInterval(() => { if ((location.hash || '#status') === '#admin' && !wifiWatching) loadWifi(); }, 5000);
+
+// ---------------------------------------------------------------- status: the XKC level sensors
+// Like the level and the weather: while a sensor's state is unknown (not confirmed, or the sensor node cannot be reached) the
+// last known state stays, dimmed, with a spinner.
+function renderXkc() {
+  const x = S.xkc;
+  let waiting = false, any = false;
+  for (const which of ['Low', 'High']) {
+    const key = which.toLowerCase();
+    const row = $('xkc' + which + 'Row');
+    const present = x && Object.prototype.hasOwnProperty.call(x, key);
+    row.classList.toggle('hidden', !present);
+    if (!present) continue;
+    any = true;
+    const value = x[key];
+    if (value === true || value === false) S.lastXkc[key] = value;
+    const unknown = value === null || value === undefined;
+    const shown = unknown ? S.lastXkc[key] : value;
+    waiting = waiting || unknown;
+    const text = $('xkc' + which + 'Text');
+    // Water Approaching: the sensor already sees water but is still waiting out its confirmation time (xkcConfirmS).
+    // Water Leaving: the sensor no longer sees water but is still waiting out the same time before it says "No Water".
+    const approaching = !unknown && value === false && !!(x.approaching && x.approaching[key]);
+    const leaving = !unknown && value === true && !!(x.leaving && x.leaving[key]);
+    text.textContent = shown === undefined ? '–' : tr(approaching ? 'Water Approaching' : leaving ? 'Water Leaving' : shown ? 'Water Present' : 'No Water');
+    text.className = shown === undefined ? '' : approaching ? 'xkc-approaching' : leaving ? 'xkc-leaving' : shown ? 'xkc-yes' : 'xkc-no';
+    $('xkc' + which + 'Spin').classList.toggle('hidden', !unknown);
+  }
+  $('xkcBody').classList.toggle('old', waiting && any);
+  $('xkcNote').textContent = waiting ? tr('Reading… showing the last known states') : '';
+}
 
 // ---------------------------------------------------------------- admin: pump
 async function setPump(on) {
@@ -751,6 +908,37 @@ async function setPump(on) {
     else show(box, errText(r), 'bad');
   } catch (e) { show(box, tr('Cannot reach the device.'), 'bad'); }
 }
+// Automatic or manual (the setting pumpAutomatic): with both XKC sensors the pump can follow them or be driven by hand only.
+let pumpAutoBusy = false;
+
+function renderPumpAuto() {
+  const f = features();
+  if (!f || !f.pump) return;
+  if (S.settings && !pumpAutoBusy) $('pumpAuto').checked = S.settings.pumpAutomatic === 1;
+  const lost = f.remote && S.remote && S.remote.address && !S.remote.linked;
+  $('pumpAutoNote').textContent = lost ? tr('The sensor node does not answer: the pump is stopped and stays off until it does.')
+    : !f.pumpSensors
+    ? tr('This device has no level sensors for the pump: it only runs when you switch it on.')
+    : f.pumpAutomatic ? tr('Automatic: the pump starts when the low sensor sees no water and stops when the high one sees water.')
+                      : tr('Manual: the pump runs only when you switch it on. The high sensor and the time limits still stop it.');
+}
+
+$('pumpAuto').onchange = async () => {
+  const on = $('pumpAuto').checked;
+  pumpAutoBusy = true;
+  try {
+    const r = await api('PUT', '/settings', { pumpAutomatic: on ? 1 : 0 });
+    if (r.status !== 200) throw new Error('refused');
+    if (S.settings) S.settings.pumpAutomatic = on ? 1 : 0;
+    if (S.info && S.info.features) S.info.features.pumpAutomatic = on && S.info.features.pumpSensors;
+  } catch (e) {
+    $('pumpAuto').checked = !on;                           // the device did not change: show what it really does
+    show($('pumpMsg'), tr('Could not change it on the device.'), 'bad');
+  }
+  pumpAutoBusy = false;
+  renderPumpAuto();
+};
+
 $('pumpOn').onclick = () => setPump(true);
 $('pumpOff').onclick = () => setPump(false);
 
@@ -784,11 +972,13 @@ function buildSettingsForm() {
     range.textContent = tr('{0} to {1}, default {2}', p.minimum, p.maximum, p.default);
     input.oninput = updateSettingsButtons;
     field.append(input, range);
-    row.append(label, help, field);
+    const why = document.createElement('div'); why.className = 'why hidden';
+    row.append(label, help, field, why);
     form.append(row);
-    fields[name] = { input, original: null, help, range, spec: p };
+    fields[name] = { input, original: null, help, range, spec: p, row, why };
   }
   fillSettingsForm(true);
+  applyFeatures();
 }
 
 // Puts the device's values into the inputs, without overwriting what the user is typing.
@@ -801,6 +991,7 @@ function fillSettingsForm(force) {
     f.original = S.settings[name];
   }
   syncLogRest();
+  renderPumpAuto();
   updateSettingsButtons();
 }
 
@@ -808,6 +999,7 @@ function changedSettings() {
   const out = {};
   for (const name of Object.keys(fields)) {
     const f = fields[name];
+    if (f.input.disabled) continue;                                      // not this device's to change
     f.input.classList.toggle('changed', String(f.original) !== f.input.value);
     if (String(f.original) !== f.input.value && f.input.value !== '') out[name] = Number(f.input.value);
   }
@@ -848,6 +1040,50 @@ $('settingsSave').onclick = async () => {
   } catch (e) { show(box, tr('Cannot reach the device.'), 'bad'); }
 };
 $('settingsRevert').onclick = () => { fillSettingsForm(true); $('settingsMsg').className = 'msg hidden'; };
+
+// ---------------------------------------------------------------- admin: the sensor node
+async function loadRemote() {
+  try {
+    const r = await api('GET', '/remote');
+    if (r.status === 200) { S.remote = r.data; renderRemote(); renderNode(); applyFeatures(); return r.data; }
+  } catch (e) { /* the device is busy */ }
+  return null;
+}
+
+function renderRemote() {
+  const r = S.remote;
+  if (!r) return;
+  $('rmAddr').textContent = r.address || tr('none');
+  $('rmState').textContent = !r.address ? '–' : r.linked ? tr('connected') : r.everLinked ? tr('lost') : tr('waiting for the first answer');
+  $('rmAge').textContent = r.lastContactS === null ? '–' : tr('{0} ago', duration(r.lastContactS));
+  $('rmErr').textContent = r.error || '–';
+  const open = $('rmOpen');
+  open.classList.toggle('hidden', !r.address);
+  if (r.address) open.href = 'http://' + r.address;
+  if (document.activeElement !== $('rmNewAddr') && !$('rmNewAddr').dataset.touched) $('rmNewAddr').value = r.address;
+}
+
+function renderNode() {
+  const r = S.remote;
+  if (!r || !r.address) return;
+  $('nodeState').textContent = r.linked ? tr('connected') : r.everLinked ? tr('lost') : tr('waiting for the first answer');
+}
+
+$('rmNewAddr').oninput = () => { $('rmNewAddr').dataset.touched = '1'; };
+$('rmSave').onclick = async () => {
+  const address = $('rmNewAddr').value.trim(), box = $('rmMsg');
+  if (address && !/^(\d{1,3})(\.\d{1,3}){3}$/.test(address)) { show(box, tr('Enter an IPv4 address such as 192.168.100.50.'), 'bad'); return; }
+  show(box, tr('Saving…'));
+  try {
+    const r = await api('PUT', '/remote', { address });
+    if (r.status === 200) {
+      delete $('rmNewAddr').dataset.touched;
+      show(box, address ? tr('Saved. This device now takes its sensors from {0}.', address) : tr('Saved. This device uses only its own sensors.'), 'ok');
+      loadRemote();
+    } else show(box, errText(r), 'bad');
+  } catch (e) { show(box, tr('Cannot reach the device.'), 'bad'); }
+};
+setInterval(() => { const f = features(); if (f && f.remote) loadRemote(); }, 5000);
 
 // ---------------------------------------------------------------- admin: WiFi
 let wifiWatching = false;
@@ -904,6 +1140,7 @@ $('wfSave').onclick = async () => {
 let updating = false;
 
 function renderFirmware() {
+  renderFileInfo();
   const i = S.info;
   if (!i) return;
   $('fwVersion').textContent = i.firmware.version;
@@ -913,7 +1150,55 @@ function renderFirmware() {
   tag.className = 'tag ' + i.firmware.state;
 }
 
-$('fwFile').onchange = () => { $('fwUpload').disabled = updating || !$('fwFile').files.length; };
+// What the chosen file is, read from the file itself before anything is sent: the build puts a marker with its version, build
+// time and target (the PlatformIO environment) into every image. A file made before that has none.
+let fwMeta = null;                    // { name, size, found, version, buildTime, target } of the chosen file
+
+async function inspectFirmware(file) {
+  const meta = { name: file.name, size: file.size, found: false };
+  try {
+    const text = new TextDecoder('latin1').decode(new Uint8Array(await file.arrayBuffer()));
+    const needle = 'WPC-' + 'VERSION:';      // written in two pieces: this page is inside the image too, and must not match itself
+    // The first place that has the exact format (version|build time|target, then the end of the text) is the marker.
+    for (let at = text.indexOf(needle); at >= 0 && !meta.found; at = text.indexOf(needle, at + 1)) {
+      const end = text.indexOf('\0', at);
+      const parts = text.slice(at + needle.length, end < 0 ? at + 200 : end).split('|');
+      if (parts.length === 3 && /^[0-9A-Za-z._+-]+$/.test(parts[0]) && /^\d{4}-\d{2}-\d{2}T[0-9:]+Z$/.test(parts[1]) && /^[0-9A-Za-z._-]+$/.test(parts[2]))
+        { meta.found = true; meta.version = parts[0]; meta.buildTime = parts[1]; meta.target = parts[2]; }
+    }
+  } catch (e) { /* the file could not be read: the upload will say */ }
+  return meta;
+}
+
+function fwCompare(meta) {
+  const i = S.info && S.info.firmware;
+  if (!meta.found || !i) return { lines: [], warning: null };
+  const lines = [tr('Installed: version {0}, built {1}.', i.version, fmtDate(Date.parse(i.buildTime) / 1000))];
+  const a = Date.parse(meta.buildTime), b = Date.parse(i.buildTime);
+  lines.push(meta.version === i.version && a === b ? tr('This is the same build as the installed one.')
+           : a > b ? tr('A newer build than the installed one.') : a < b ? tr('An older build than the installed one.') : tr('A different build.'));
+  const warning = i.target && meta.target !== i.target ? tr('This file is built for {0} but this device is {1}: it would replace this device\'s firmware with another kind. Do not install it.', meta.target, i.target) : null;
+  return { lines, warning };
+}
+
+function renderFileInfo() {
+  const box = $('fwFileInfo');
+  if (!fwMeta) { box.className = 'msg hidden'; return; }
+  const m = fwMeta;
+  if (!m.found) {
+    show(box, tr('{0}: no version information in this file. It was built before the version was added to the files, or it is not a firmware of this project.', m.name), '');
+    return;
+  }
+  const c = fwCompare(m);
+  show(box, [tr('Selected file {0} ({1} KB): version {2}, built {3}, for {4}.', m.name, Math.round(m.size / 1024), m.version, fmtDate(Date.parse(m.buildTime) / 1000), m.target), ...c.lines, c.warning || ''].filter(Boolean).join('\n'), c.warning ? 'bad' : 'ok');
+}
+
+$('fwFile').onchange = async () => {
+  $('fwUpload').disabled = updating || !$('fwFile').files.length;
+  const file = $('fwFile').files[0];
+  fwMeta = file ? await inspectFirmware(file) : null;
+  renderFileInfo();
+};
 
 function setStep(n, bad) {
   for (let k = 1; k <= 4; k++) {
@@ -934,7 +1219,11 @@ async function readInfo() {
 $('fwUpload').onclick = async () => {
   const file = $('fwFile').files[0];
   if (!file || updating) return;
-  if (!confirm(tr('Install {0} ({1} KB)?\n\nThe pump will be switched off for 5 minutes.', file.name, Math.round(file.size / 1024)))) return;
+  const meta = fwMeta && fwMeta.found && fwMeta.name === file.name ? fwMeta : null;
+  const warning = meta ? fwCompare(meta).warning : null;
+  const question = meta ? tr('Install version {0} (built {1}, {2} KB)?', meta.version, fmtDate(Date.parse(meta.buildTime) / 1000), Math.round(file.size / 1024))
+                        : tr('Install {0} ({1} KB)?', file.name, Math.round(file.size / 1024));
+  if (!confirm((warning ? warning + '\n\n' : '') + question + '\n\n' + tr('The pump will be switched off for 5 minutes.'))) return;
 
   updating = true;
   $('fwUpload').disabled = true; $('fwFile').disabled = true;

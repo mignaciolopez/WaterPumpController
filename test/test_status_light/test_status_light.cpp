@@ -148,6 +148,52 @@ namespace
         EXPECT_EQ(DecideLed(in), kPumpBreathing);
     }
 
+    TEST(StatusLightTest, ALostSensorNodeIsASteadyRedFault)
+    {
+        StatusInputs in = AllFine();
+        in.linkLost = true;
+        EXPECT_EQ(DecideLed(in), kSteadyRed);
+    }
+
+    TEST(StatusLightTest, ALostSensorNodeWinsOverEverythingLikeAnyFault)
+    {
+        StatusInputs in = AllFine();
+        in.linkLost = true;
+        in.uploading = true;
+        in.pumpOn = true;
+        in.nodeDataMissing = true;
+        EXPECT_EQ(DecideLed(in), kSteadyRed);
+    }
+
+    TEST(StatusLightTest, NoDataFromTheSensorNodeBreathesFastAtOnce)
+    {
+        StatusInputs in = AllFine();
+        in.nodeDataMissing = true;
+        in.startupGrace = true;                        // the grace period is for the device's own sensors, not for the node
+        EXPECT_EQ(DecideLed(in), kSensorFault);
+    }
+
+    TEST(StatusLightTest, AnXkcSensorWithoutAConfirmedStateBreathesFastAfterTheStartupGrace)
+    {
+        StatusInputs in = AllFine();
+        in.xkcMissing = true;
+        in.startupGrace = true;
+        EXPECT_EQ(DecideLed(in), kSteadyGreen);
+
+        in.startupGrace = false;
+        EXPECT_EQ(DecideLed(in), kSensorFault);
+    }
+
+    TEST(StatusLightTest, ADeviceWithoutANetworkDoesNotWaitForWifiOrTheClock)
+    {
+        StatusInputs in;            // no WiFi, no clock
+        in.hasNetwork = false;
+        EXPECT_EQ(DecideLed(in), kSteadyGreen);
+
+        in.distanceMissing = true;
+        EXPECT_EQ(DecideLed(in), kSensorFault);
+    }
+
     TEST(StatusLightTest, NoWifiStaysYellowEvenWhenASensorIsSilent)
     {
         StatusInputs in;

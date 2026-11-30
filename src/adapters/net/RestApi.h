@@ -11,6 +11,7 @@
 #include "core/DeviceInfo.h"
 #include "core/LogBuffer.h"
 #include "core/Messages.h"
+#include "core/RemoteConfig.h"
 #include "core/WifiConfig.h"
 
 namespace CE::Adapters
@@ -44,6 +45,14 @@ namespace CE::Adapters
             _wifiApply = std::move(apply);
         }
 
+        /// The sensor node: what GET /api/v1/remote shows, and what PUT /api/v1/remote does with a new address (the
+        /// composition root owns the link). Without them the routes answer NOT_AVAILABLE: the device has no sensor node.
+        void SetRemote(std::function<Core::RemoteStatus()> status, std::function<Core::ErrorCode(const std::string&)> apply)
+        {
+            _remoteStatus = std::move(status);
+            _remoteApply = std::move(apply);
+        }
+
         /// Where GET /api/v1/log reads from.
         void SetLogSource(const Core::LogBuffer* log) { _logBuffer = log; }
 
@@ -61,6 +70,8 @@ namespace CE::Adapters
         static esp_err_t OnInfo(httpd_req_t* req);
         static esp_err_t OnLog(httpd_req_t* req);
         static esp_err_t OnWifiGet(httpd_req_t* req);
+        static esp_err_t OnRemoteGet(httpd_req_t* req);
+        static esp_err_t OnRemotePut(httpd_req_t* req);
         static esp_err_t OnWifiPut(httpd_req_t* req);
 
         /// Reads the request body (up to RestCodec::kMaxBodyBytes). False when it is missing or too large.
@@ -80,6 +91,8 @@ namespace CE::Adapters
         std::function<Core::DeviceInfo()> _info;
         const Core::LogBuffer* _logBuffer = nullptr;
         std::function<Core::WifiStatus()> _wifiStatus;
+        std::function<Core::RemoteStatus()> _remoteStatus;
+        std::function<Core::ErrorCode(const std::string&)> _remoteApply;
         std::function<Core::ErrorCode(const Core::WifiCredentials&)> _wifiApply;
         std::string _openApi;   // built once in Begin(): it never changes while the firmware runs
     };

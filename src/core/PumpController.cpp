@@ -11,7 +11,7 @@ namespace CE::Core
         constexpr const char* kKeyCdAt     = "pump.tCd";
     }
 
-    PumpController::PumpController(ISwitch& relay, IFloatSwitch& lowSensor, IFloatSwitch& highSensor,
+    PumpController::PumpController(ISwitch& relay, IFloatSwitch* lowSensor, IFloatSwitch* highSensor,
                                    IClock& clock, IStore& store, ILog& log, const PumpConfig config)
         : _relay(relay), _low(lowSensor), _high(highSensor), _clock(clock), _store(store), _log(log),
           _config(config)
@@ -69,12 +69,24 @@ namespace CE::Core
         }
 
         // A sensor whose state is not confirmed yet (just started): nothing happens until it is. The relay is already off.
-        if (!_low.IsKnown() || !_high.IsKnown()) return;
+        // The same when a sensor is lost later (the device that has it cannot be reached): a pump that is running is stopped,
+        // because nothing can tell any more when the tank is full. It runs again by itself once the sensors are back.
+        if ((_low != nullptr && !_low->IsKnown()) || (_high != nullptr && !_high->IsKnown()))
+        {
+            if (_state.isOn)
+            {
+                _log.Log(LogLevel::Warn, kTag, "A level sensor is not available: stopping the pump");
+                Stop(_clock.NowS());
+            }
+            return;
+        }
 
-        const bool lowWet = _low.IsDetectingWater();
-        const bool highWet = _high.IsDetectingWater();
+        // What the sensors read; empty for a sensor the device does not have (no value is invented for it).
+        std::optional<bool> lowWet, highWet;
+        if (_low != nullptr) lowWet = _low->IsDetectingWater();
+        if (_high != nullptr) highWet = _high->IsDetectingWater();
 
-        if (highWet && !lowWet)
+        if (lowWet.has_value() && highWet.has_value() && *highWet && !*lowWet)
         {
             Fail(PumpFault::SensorInconsistent);
             return;
@@ -97,7 +109,7 @@ namespace CE::Core
 
         if (_state.isOn)
         {
-            if (highWet)
+            if (highWet.has_value() && *highWet)
             {
                 _log.Log(LogLevel::Info, kTag, "High level reached, stopping");
                 Stop(now);
@@ -110,7 +122,7 @@ namespace CE::Core
                 Stop(now);
             }
         }
-        else if (autoStart == AutoStart::Allow && !_state.isOnCooldown && !lowWet)
+        else if (autoStart == AutoStart::Allow && lowWet.has_value() && highWet.has_value() && !_state.isOnCooldown && !*lowWet)
         {
             (void)Request(true); // may be refused (e.g. too soon); retried on the next Update
         }
@@ -130,9 +142,9 @@ namespace CE::Core
         }
 
         if (_state.fault != PumpFault::None || !_clock.IsSynced()) return PumpResult::Fault;
-        if (!_low.IsKnown() || !_high.IsKnown()) return PumpResult::Fault;   // sensors not confirmed yet
+        if ((_low != nullptr && !_low->IsKnown()) || (_high != nullptr && !_high->IsKnown())) return PumpResult::Fault;   // sensors not confirmed yet
         if (_state.isOnCooldown) return PumpResult::Cooldown;
-        if (_high.IsDetectingWater()) return PumpResult::HighLevel;
+        if (_high != nullptr && _high->IsDetectingWater()) return PumpResult::HighLevel;
         if (_state.isOn) return PumpResult::Ok;
 
         const int64_t now = _clock.NowS();

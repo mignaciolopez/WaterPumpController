@@ -93,6 +93,18 @@ start-up. Only sent by devices that have a DHT sensor. All three values are `nul
 {"event":"tank.weather","data":{"temperatureC":null,"humidity":null,"heatIndexC":null}}
 ```
 
+### `tank.xkc`
+The XKC level sensors: `true` when a sensor detects water, `false` when it does not, `null` while its state is not confirmed
+(just started, or the sensor node that has it cannot be reached). Only the sensors the device has (or its sensor node has) are
+in `data`. `approaching` says, for each sensor, whether it sees water that is not confirmed yet (the state is still `false` until `xkcConfirmS` seconds have passed); `leaving` the other way round (it no longer sees water, the state is still `true`). Sent when a state changes and once after start-up. The same object is `xkc` in the state.
+```json
+{"event":"tank.xkc","data":{"low":true,"high":false,"approaching":{"low":false,"high":false},"leaving":{"low":false,"high":false}}}
+{"event":"tank.xkc","data":{"low":null,"high":null}}
+```
+
+The `level` object also carries `heightCm`, the height of the tank it belongs to, so a client can show a percentage:
+`{"cm":52.3,"heightCm":140.0}`.
+
 ### `settings.changed`
 Same data object as the `settings.get` response.
 
@@ -112,6 +124,7 @@ Same data object as the `settings.get` response.
 | `pumpMinRestartS` | 10 | 0..600 | Minimum seconds OFF before the next start |
 | `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run (minutes), then forced stop + cooldown |
 | `pumpCooldownTimeM` | 60 | 1..1440 | Lockout after a max-on-time stop (minutes) |
+| `pumpAutomatic` | 1 | 0..1 | 1 = the XKC sensors start and stop the pump; 0 = only by hand |
 | `nightStartHour` | 22 | 0..23 | Currently unused (night mode is off) |
 | `nightEndHour` | 8 | 0..23 | Currently unused (night mode is off) |
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset (whole hours, no daylight saving). -3 = UTC-3 |
@@ -135,6 +148,7 @@ The table in `src/core/Settings.cpp` is the source of truth; this table must mat
 | `PUMP_TOO_SOON` | Start/stop refused to avoid rapid cycling |
 | `HIGH_LEVEL` | Tank is full, the pump will not start |
 | `PUMP_FAULT` | Pump is in fault (clock not synced, or inconsistent level sensors) |
+| `NOT_AVAILABLE` | The device does not have that feature (for example no pump) |
 | `INTERNAL` | Unexpected device error |
 
 ## Clients and connections

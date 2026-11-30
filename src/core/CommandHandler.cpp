@@ -2,7 +2,7 @@
 
 namespace CE::Core
 {
-    CommandHandler::CommandHandler(PumpController& pump, Settings& settings, IStore& store)
+    CommandHandler::CommandHandler(PumpController* pump, Settings& settings, IStore& store)
         : _pump(pump), _settings(settings), _store(store)
     {
     }
@@ -12,7 +12,8 @@ namespace CE::Core
         switch (command.type)
         {
             case CommandType::PumpSet:
-                return {ToErrorCode(_pump.Request(command.on)), false};
+                if (_pump == nullptr) return {ErrorCode::NotAvailable, false};
+                return {ToErrorCode(_pump->Request(command.on)), false};
 
             case CommandType::StateGet:
             case CommandType::SettingsGet:

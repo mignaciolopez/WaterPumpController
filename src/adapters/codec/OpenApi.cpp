@@ -103,6 +103,7 @@ namespace CE::Adapters::OpenApi
                 const JsonObject responses = post["responses"].to<JsonObject>();
                 JsonResponse(responses, "200", "Done", "Ok");
                 JsonResponse(responses, "400", "Malformed request (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "404", "The device has no pump (NOT_AVAILABLE)", "Error");
                 JsonResponse(responses, "409", "The pump refused (PUMP_COOLDOWN, PUMP_TOO_SOON, HIGH_LEVEL, PUMP_FAULT)", "Error");
                 JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
                 JsonResponse(responses, "500", "Device error, queue full or no answer within 2 seconds (INTERNAL)", "Error");
@@ -137,6 +138,32 @@ namespace CE::Adapters::OpenApi
                 JsonResponse(responses, "409", "Another update is running (BAD_REQUEST)", "Error");
                 JsonResponse(responses, "413", "Larger than the firmware slot (BAD_REQUEST)", "Error");
                 JsonResponse(responses, "500", "The pump could not be switched off, or the flash write failed (INTERNAL)", "Error");
+            }
+            {
+                const JsonObject path = paths["/remote"].to<JsonObject>();
+                const JsonObject get = path["get"].to<JsonObject>();
+                get["operationId"] = "getRemote";
+                get["tags"].add("meta");
+                get["summary"] = "The link to the sensor node";
+                get["description"] = "The address of the sensor node this device takes its sensor data from (empty: none), whether "
+                                     "it answered within the timeout, and when it last did.";
+                JsonResponse(get["responses"].to<JsonObject>(), "200", "The link to the sensor node", "Remote");
+
+                const JsonObject put = path["put"].to<JsonObject>();
+                put["operationId"] = "setRemote";
+                put["tags"].add("meta");
+                put["summary"] = "Set the sensor node";
+                put["description"] = "Takes the level, weather and XKC states from the device at this IPv4 address (an empty address "
+                                     "stops using one). The address is saved. While the sensor node cannot be reached the pump is "
+                                     "stopped and kept off. Not every device can have a sensor node: see features.remote in /info.";
+                RequestBody(put, "RemoteRequest", "The address of the sensor node");
+                const JsonObject responses = put["responses"].to<JsonObject>();
+                JsonResponse(responses, "200", "Saved", "Ok");
+                JsonResponse(responses, "400", "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)", "Error");
+                JsonResponse(responses, "404", "This device cannot take sensor data from a sensor node (NOT_AVAILABLE)", "Error");
+                JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "422", "The address is not an IPv4 address (INVALID_VALUE)", "Error");
+                JsonResponse(responses, "500", "The address could not be saved (INTERNAL)", "Error");
             }
             {
                 const JsonObject path = paths["/wifi"].to<JsonObject>();
@@ -238,8 +265,38 @@ namespace CE::Adapters::OpenApi
                 level["type"] = "object";
                 level["description"] = "Water level above the tank bottom (the WebSocket event tank.level).";
                 Required(level, {"cm"});
-                NullableNumber(level["properties"].to<JsonObject>(), "cm",
+                const JsonObject levelProperties = level["properties"].to<JsonObject>();
+                NullableNumber(levelProperties, "cm",
                                "Level in cm with 0.1 resolution: heightCm minus the measured distance. null while unknown.");
+                Property(levelProperties, "heightCm", "number",
+                         "The height of the tank this level belongs to, so a client can show a percentage. Left out while not known.");
+            }
+            {
+                const JsonObject xkc = schemas["Xkc"].to<JsonObject>();
+                xkc["type"] = "object";
+                xkc["description"] = "The XKC level sensors (the WebSocket event tank.xkc). Only the sensors that exist appear. true: "
+                                     "it detects water; false: it does not; null: not confirmed (just started, or the sensor node "
+                                     "that has it cannot be reached).";
+                const JsonObject properties = xkc["properties"].to<JsonObject>();
+                for (const char* name : {"low", "high"})
+                {
+                    const JsonObject sensor = properties[name].to<JsonObject>();
+                    sensor["type"] = "boolean";
+                    sensor["nullable"] = true;
+                }
+                const JsonObject approaching = properties["approaching"].to<JsonObject>();
+                approaching["type"] = "object";
+                approaching["description"] = "true for a sensor that sees water but has not held it for the confirmation time yet "
+                                             "(xkcConfirmS): the water is approaching, its low / high state is still false. Only the "
+                                             "sensors that exist appear.";
+                for (const char* name : {"low", "high"}) approaching["properties"][name]["type"] = "boolean";
+
+                const JsonObject leaving = properties["leaving"].to<JsonObject>();
+                leaving["type"] = "object";
+                leaving["description"] = "true for a sensor that no longer sees water but has not held that for the confirmation time "
+                                         "yet (xkcConfirmS): the water is leaving, its low / high state is still true. Only the sensors "
+                                         "that exist appear.";
+                for (const char* name : {"low", "high"}) leaving["properties"][name]["type"] = "boolean";
             }
             {
                 const JsonObject sensor = schemas["SensorRange"].to<JsonObject>();
@@ -264,14 +321,13 @@ namespace CE::Adapters::OpenApi
             {
                 const JsonObject state = schemas["State"].to<JsonObject>();
                 state["type"] = "object";
-                Required(state, {"pump", "level"});
                 const JsonObject properties = state["properties"].to<JsonObject>();
                 SchemaRef(properties["pump"].to<JsonObject>(), "PumpState");
                 SchemaRef(properties["level"].to<JsonObject>(), "Level");
                 SchemaRef(properties["sensor"].to<JsonObject>(), "SensorRange");
                 SchemaRef(properties["weather"].to<JsonObject>(), "Weather");
-                state["description"] = "sensor is left out while the range is unknown; weather is only present on a device "
-                                       "that has a DHT sensor.";
+                SchemaRef(properties["xkc"].to<JsonObject>(), "Xkc");
+                state["description"] = "Every block is present only when the device has the matching feature (see Info.features): pump needs a relay, level a distance sensor, weather a DHT sensor. sensor is left out while the range is unknown.";
             }
             {
                 const JsonObject command = schemas["PumpCommand"].to<JsonObject>();
@@ -307,16 +363,17 @@ namespace CE::Adapters::OpenApi
         {
             const JsonObject info = schemas["Info"].to<JsonObject>();
             info["type"] = "object";
-            Required(info, {"firmware", "update", "device"});
+            Required(info, {"firmware", "features", "update", "device"});
             const JsonObject properties = info["properties"].to<JsonObject>();
 
             const JsonObject firmware = properties["firmware"].to<JsonObject>();
             firmware["type"] = "object";
-            Required(firmware, {"name", "version", "buildTime", "idfVersion", "partition", "slotBytes", "imageBytes", "state"});
+            Required(firmware, {"name", "version", "buildTime", "target", "idfVersion", "partition", "slotBytes", "imageBytes", "state"});
             const JsonObject f = firmware["properties"].to<JsonObject>();
             Property(f, "name", "string", "Always WaterPumpController.");
             Property(f, "version", "string", "git describe of the source the firmware was built from, for example 2ff725e or 2ff725e-dirty.");
             Property(f, "buildTime", "string", "When it was built, ISO 8601 in UTC.");
+            Property(f, "target", "string", "What it was built for: the PlatformIO environment, for example esp32u-devkit. A file built for another target must not be installed.");
             Property(f, "idfVersion", "string", "The ESP-IDF version of the Arduino core it runs on.");
             Property(f, "partition", "string", "The slot it runs from (app0 or app1). An update goes to the other one.");
             Property(f, "slotBytes", "integer", "Size of one firmware slot in bytes: an update file must fit in it.");
@@ -328,6 +385,23 @@ namespace CE::Adapters::OpenApi
             const JsonArray states = state["enum"].to<JsonArray>();
             for (const ImageState s : {ImageState::Valid, ImageState::Testing, ImageState::Unknown})
                 states.add(Codec::ImageStateName(s));
+
+            const JsonObject features = properties["features"].to<JsonObject>();
+            features["type"] = "object";
+            features["description"] = "What this device has. A client should show only what exists: the state leaves out the blocks "
+                                      "of what is missing.";
+            Required(features, {"pump", "pumpSensors", "pumpAutomatic", "level", "weather", "xkc", "xkcLocal", "levelLocal", "weatherLocal", "remote"});
+            const JsonObject ft = features["properties"].to<JsonObject>();
+            Property(ft, "pump", "boolean", "A relay is wired: the pump can be started and stopped.");
+            Property(ft, "pumpSensors", "boolean", "Both XKC level sensors are wired: the pump can run by itself.");
+            Property(ft, "pumpAutomatic", "boolean", "The sensors really start and stop the pump (pumpSensors and the setting pumpAutomatic).");
+            Property(ft, "level", "boolean", "A water level exists: a distance sensor here, or on the sensor node.");
+            Property(ft, "weather", "boolean", "A temperature and humidity reading exists, here or on the sensor node.");
+            Property(ft, "xkc", "boolean", "At least one XKC level sensor state exists, here or on the sensor node.");
+            Property(ft, "xkcLocal", "boolean", "The device has its own XKC sensors (their settings can be changed here).");
+            Property(ft, "levelLocal", "boolean", "The device has its own distance sensor (its settings can be changed here).");
+            Property(ft, "weatherLocal", "boolean", "The device has its own weather sensor (its settings can be changed here).");
+            Property(ft, "remote", "boolean", "The device can take sensor data from a sensor node: an address can be set with PUT /remote.");
 
             const JsonObject update = properties["update"].to<JsonObject>();
             update["type"] = "object";
@@ -390,6 +464,33 @@ namespace CE::Adapters::OpenApi
             password["maxLength"] = 63;
             password["writeOnly"] = true;
             password["description"] = "8 to 63 characters, or empty / missing for an open network.";
+        }
+
+        void BuildRemote(const JsonObject schemas)
+        {
+            const JsonObject remote = schemas["Remote"].to<JsonObject>();
+            remote["type"] = "object";
+            Required(remote, {"address", "linked", "everLinked", "lastContactS", "timeoutS", "error"});
+            const JsonObject p = remote["properties"].to<JsonObject>();
+            Property(p, "address", "string", "The sensor node's IPv4 address. Empty: none set.");
+            Property(p, "linked", "boolean", "An answer arrived within timeoutS.");
+            Property(p, "everLinked", "boolean", "An answer has arrived at least once since the address was set.");
+            NullableNumber(p, "lastContactS", "Seconds since the last answer. null when there never was one.");
+            Property(p, "timeoutS", "integer", "The setting remoteTimeoutS: how long without an answer before the node counts as lost.");
+            const JsonObject error = p["error"].to<JsonObject>();
+            error["type"] = "string";
+            error["nullable"] = true;
+            error["description"] = "Why the last attempt failed. null when it did not.";
+
+            const JsonObject request = schemas["RemoteRequest"].to<JsonObject>();
+            request["type"] = "object";
+            request["additionalProperties"] = false;
+            Required(request, {"address"});
+            const JsonObject r = request["properties"].to<JsonObject>();
+            const JsonObject address = r["address"].to<JsonObject>();
+            address["type"] = "string";
+            address["maxLength"] = 15;
+            address["description"] = "An IPv4 address such as 192.168.100.50, or empty for none.";
         }
 
         void BuildLog(const JsonObject schemas)
@@ -474,6 +575,7 @@ namespace CE::Adapters::OpenApi
         BuildInfo(schemas);
         BuildLog(schemas);
         BuildWifi(schemas);
+        BuildRemote(schemas);
 
         std::string out;
         serializeJson(doc, out);

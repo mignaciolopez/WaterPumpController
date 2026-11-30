@@ -130,6 +130,130 @@ namespace
         EXPECT_FALSE(sensor.IsDetectingWater());
     }
 
+    TEST_F(ConfirmedFloatSwitchTest, WaterIsApproachingWhileTheConfirmationTimeRuns)
+    {
+        raw.wet = false;
+        Run(0, 6);                                    // confirmed: no water
+        ASSERT_FALSE(sensor.IsWaterApproaching());
+
+        raw.wet = true;
+        sensor.Update(10000);
+        EXPECT_TRUE(sensor.IsWaterApproaching());     // it sees water, not confirmed yet
+        EXPECT_FALSE(sensor.IsDetectingWater());      // the state has not changed
+
+        sensor.Update(14999);
+        EXPECT_TRUE(sensor.IsWaterApproaching());
+
+        sensor.Update(15000);                         // confirmed
+        EXPECT_TRUE(sensor.IsDetectingWater());
+        EXPECT_FALSE(sensor.IsWaterApproaching());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, AGlitchOfWaterIsApproachingOnlyWhileItLasts)
+    {
+        raw.wet = false;
+        Run(0, 6);
+
+        raw.wet = true;
+        sensor.Update(10000);
+        ASSERT_TRUE(sensor.IsWaterApproaching());
+        raw.wet = false;                              // gone again
+        sensor.Update(11000);
+
+        EXPECT_FALSE(sensor.IsWaterApproaching());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, WaterLeavingIsNotApproaching)
+    {
+        raw.wet = true;
+        Run(0, 6);                                    // confirmed: water
+
+        raw.wet = false;
+        sensor.Update(10000);                         // no water seen, not confirmed yet
+
+        EXPECT_FALSE(sensor.IsWaterApproaching());
+        EXPECT_TRUE(sensor.IsDetectingWater());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, WaterIsLeavingWhileTheNoWaterReadingIsBeingConfirmed)
+    {
+        raw.wet = true;
+        Run(0, 6);                                    // confirmed: water
+        ASSERT_FALSE(sensor.IsWaterLeaving());
+
+        raw.wet = false;
+        sensor.Update(10000);
+        EXPECT_TRUE(sensor.IsWaterLeaving());         // no water seen, not confirmed yet
+        EXPECT_TRUE(sensor.IsDetectingWater());       // the state has not changed
+
+        sensor.Update(14999);
+        EXPECT_TRUE(sensor.IsWaterLeaving());
+
+        sensor.Update(15000);                         // confirmed
+        EXPECT_FALSE(sensor.IsDetectingWater());
+        EXPECT_FALSE(sensor.IsWaterLeaving());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, AGlitchOfNoWaterIsLeavingOnlyWhileItLasts)
+    {
+        raw.wet = true;
+        Run(0, 6);
+
+        raw.wet = false;
+        sensor.Update(10000);
+        ASSERT_TRUE(sensor.IsWaterLeaving());
+        raw.wet = true;                               // back
+        sensor.Update(11000);
+
+        EXPECT_FALSE(sensor.IsWaterLeaving());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, WaterApproachingIsNotLeaving)
+    {
+        raw.wet = false;
+        Run(0, 6);
+        raw.wet = true;
+        sensor.Update(10000);
+
+        EXPECT_TRUE(sensor.IsWaterApproaching());
+        EXPECT_FALSE(sensor.IsWaterLeaving());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, NothingIsLeavingBeforeTheFirstConfirmationOrWithoutAConfirmationTime)
+    {
+        raw.wet = false;
+        sensor.Update(0);
+        EXPECT_FALSE(sensor.IsWaterLeaving());        // unknown yet
+
+        sensor.SetConfirmMs(0);
+        raw.wet = true;
+        sensor.Update(1);
+        raw.wet = false;
+        sensor.Update(2);
+        EXPECT_FALSE(sensor.IsWaterLeaving());        // every reading counts at once
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, NothingIsApproachingBeforeTheFirstConfirmation)
+    {
+        raw.wet = true;
+        sensor.Update(0);
+
+        EXPECT_FALSE(sensor.IsKnown());
+        EXPECT_FALSE(sensor.IsWaterApproaching());
+    }
+
+    TEST_F(ConfirmedFloatSwitchTest, NothingIsApproachingWithoutAConfirmationTime)
+    {
+        sensor.SetConfirmMs(0);
+        raw.wet = false;
+        sensor.Update(0);
+        raw.wet = true;
+        sensor.Update(1);
+
+        EXPECT_FALSE(sensor.IsWaterApproaching());
+        EXPECT_TRUE(sensor.IsDetectingWater());
+    }
+
     TEST_F(ConfirmedFloatSwitchTest, KeepsTheNameOfTheSensor)
     {
         EXPECT_STREQ(sensor.Name(), "XKC_Y23 Low");

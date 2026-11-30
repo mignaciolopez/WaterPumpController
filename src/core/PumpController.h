@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "core/ports/IClock.h"
 #include "core/ports/IFloatSwitch.h"
@@ -73,7 +74,9 @@ namespace CE::Core
     class PumpController
     {
     public:
-        PumpController(ISwitch& relay, IFloatSwitch& lowSensor, IFloatSwitch& highSensor,
+        /// The level sensors are optional (nullptr = the device has none). Without both of them the pump cannot start by
+        /// itself, only by request; with the high sensor alone it can still be stopped by it.
+        PumpController(ISwitch& relay, IFloatSwitch* lowSensor, IFloatSwitch* highSensor,
                        IClock& clock, IStore& store, ILog& log, PumpConfig config = {});
 
         /// Forces the relay off and restores persisted state.
@@ -93,6 +96,14 @@ namespace CE::Core
         /// whatever the configured cooldown is. Used before a firmware update. The lockout survives a restart.
         void Lockout(uint32_t seconds);
 
+        /// Changes which level sensors the pump uses (nullptr = none). For sensors that live on another device, which
+        /// can be set or cleared while running.
+        void SetSensors(IFloatSwitch* lowSensor, IFloatSwitch* highSensor)
+        {
+            _low = lowSensor;
+            _high = highSensor;
+        }
+
         void SetConfig(const PumpConfig& config);
 
         const PumpState& State() const { return _state; }
@@ -108,8 +119,8 @@ namespace CE::Core
         static constexpr const char* kTag = "PumpController";
 
         ISwitch& _relay;
-        IFloatSwitch& _low;
-        IFloatSwitch& _high;
+        IFloatSwitch* _low;     // may be nullptr
+        IFloatSwitch* _high;    // may be nullptr
         IClock& _clock;
         IStore& _store;
         ILog& _log;
