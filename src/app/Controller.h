@@ -226,11 +226,7 @@ namespace CE::App
         bool _published = false;
         uint32_t _revision = 0;
         Core::PumpState _lastPump;
-        bool _lastLevelValid = false;
-        float _lastLevelCm = 0.0f;
-        float _lastLevelHeightCm = 0.0f;
-        float _lastLevelMaxCm = 0.0f;
-        float _lastLevelDistanceCm = 0.0f;
+        Core::LevelState _lastLevel;
         bool _xkcPublished = false;
         Core::XkcState _lastXkc;
 

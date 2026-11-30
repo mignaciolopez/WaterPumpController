@@ -46,6 +46,11 @@ namespace CE::Core
         float heightCm = 0.0f;   // the height of the tank the level belongs to (0 = not known)
         float distanceCm = 0.0f; // what the sensor measured, from the sensor down to the water (0 = not known): shows a heightCm that does not fit it
         float maxCm = 0.0f;      // the highest level the sensor can show (0 = not known): 100 % of the tank, so a client can show a percentage
+        // The tank's own levels, as set on the device that has the distance sensor (0 = not known). A pump board that takes the
+        // level from a sensor node uses these, not its own: the levels belong to the tank the sensor looks into.
+        float minCm = 0.0f;          // the pump starts at or below this level by day (level modes)
+        float criticalCm = 0.0f;     // ... at night
+        float stopPercent = 0.0f;    // the pump stops at or above this percent of the full tank
     };
 
     /// What one XKC level sensor says. `known` is false while its state is not confirmed (or, for a sensor on another

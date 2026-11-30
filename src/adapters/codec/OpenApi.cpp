@@ -285,6 +285,9 @@ namespace CE::Adapters::OpenApi
                                "Level in cm with 0.1 resolution: heightCm minus the measured distance. null while unknown.");
                 Property(levelProperties, "heightCm", "number",
                          "The height of the tank this level belongs to. Left out while not known.");
+                Property(levelProperties, "minCm", "number", "The level at or below which the pump starts by day (the level modes), as set on the device that has the distance sensor. Sent with heightCm.");
+                Property(levelProperties, "criticalCm", "number", "The same at night. Sent with heightCm.");
+                Property(levelProperties, "stopPercent", "number", "The percent of the full tank (maxCm) at which the pump stops. Sent with heightCm.");
                 Property(levelProperties, "distanceCm", "number",
                          "What the sensor measured: the distance from the sensor down to the water. A value above heightCm means "
                          "heightCm does not fit the tank. Left out while the level is unknown.");

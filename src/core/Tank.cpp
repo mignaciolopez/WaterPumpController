@@ -116,13 +116,13 @@ namespace CE::Core
         if (pumpOn)
         {
             _startHeldSince = 0;
-            const float stopAt = MaxLevelCm() * static_cast<float>(_settings.levelStopPercent) / 100.0f;
+            const float stopAt = MaxLevelCm() * StopPercent() / 100.0f;
             if (held(_stopHeldSince, level >= stopAt)) (void)_pump->Request(false);
             return;
         }
 
         _stopHeldSince = 0;
-        const float startAt = static_cast<float>(night ? _settings.criticalLevelCm : _settings.minLevelCm);
+        const float startAt = night ? CriticalLevelCm() : MinLevelCm();
         const bool mayStart = !(night && _settings.pumpAtNight == 0);
         if (held(_startHeldSince, mayStart && level <= startAt)) (void)_pump->Request(true);
     }

@@ -410,6 +410,9 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 ## No polling of the sensor node while a firmware arrives (not committed yet)
 - `RemoteClient` skips its requests while `OtaApi::Busy()`, and `RemoteSensors::SetPaused` freezes the age of the data, so the update (about 25 s, longer than `remoteTimeoutS`) neither slows down because of the polling nor shows the node as lost afterwards. A USB cable that browns out during the upload was the cause of the failed updates seen before (not the firmware).
 
+## The tank's levels belong to the tank (not committed yet)
+- Two devices drew different marks for the same tank because each used its own `criticalLevelCm`/`minLevelCm`/`levelStopPercent`. The level now carries `minCm`, `criticalCm` and `stopPercent` (with `heightCm`), the sensor node says them, and a pump board that takes its level from a node uses those both for the marks and for the level modes (`Tank::SetExternalLevel`); a node that does not say them (older) leaves the board's own in use. `levelStopPercent` is greyed out on a board without the sensor, like the other tank levels.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

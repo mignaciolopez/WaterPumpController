@@ -29,6 +29,16 @@ namespace CE::App
                    tenth(a.heatIndexC) == tenth(b.heatIndexC);
         }
 
+        // The same as far as what is sent goes (a tenth of a cm).
+        float Tenth(const float value) { return std::round(value * 10.0f) / 10.0f; }
+
+        bool SameLevel(const LevelState& a, const LevelState& b)
+        {
+            return a.valid == b.valid && (!a.valid || Tenth(a.cm) == Tenth(b.cm)) && a.heightCm == b.heightCm && a.maxCm == b.maxCm &&
+                   Tenth(a.distanceCm) == Tenth(b.distanceCm) && a.minCm == b.minCm && a.criticalCm == b.criticalCm &&
+                   a.stopPercent == b.stopPercent;
+        }
+
         float Rounded(const float cm)
         {
             return std::round(cm * 10.0f) / 10.0f;  // same resolution as the protocol
@@ -89,15 +99,21 @@ namespace CE::App
             if (changed) ++_revision;
         }
 
-        if (_remoteHasLevel) _remoteLevel = LevelState{fresh && snapshot.levelValid, snapshot.levelCm, snapshot.heightCm, snapshot.distanceCm, snapshot.maxCm};
+        if (_remoteHasLevel) _remoteLevel = LevelState{fresh && snapshot.levelValid, snapshot.levelCm, snapshot.heightCm, snapshot.distanceCm, snapshot.maxCm,
+                                                      snapshot.minCm, snapshot.criticalCm, snapshot.stopPercent};
         // A device without a distance sensor drives the pump by the node's level (the level modes).
-        _tank.SetExternalLevel(!_hasLevelSensor && _remoteHasLevel, _remoteLevel.valid, _remoteLevel.cm, _remoteLevel.maxCm);
+        _tank.SetExternalLevel(!_hasLevelSensor && _remoteHasLevel, _remoteLevel.valid, _remoteLevel.cm, _remoteLevel.maxCm,
+                               _remoteLevel.minCm, _remoteLevel.criticalCm, _remoteLevel.stopPercent);
         if (_remoteHasWeather && !_hasWeatherSensor) _weather = fresh && snapshot.weather.valid ? snapshot.weather : WeatherSample{};
     }
 
     LevelState Controller::Level() const
     {
-        if (_hasLevelSensor) return LevelState{_tank.HasLevel(), _tank.LevelCm(), static_cast<float>(_settings.heightCm), _tank.HasLevel() ? _tank.MedianDistanceCm() : 0.0f, _tank.MaxLevelCm()};
+        if (_hasLevelSensor)
+            return LevelState{_tank.HasLevel(), _tank.LevelCm(), static_cast<float>(_settings.heightCm),
+                              _tank.HasLevel() ? _tank.MedianDistanceCm() : 0.0f, _tank.MaxLevelCm(),
+                              static_cast<float>(_settings.minLevelCm), static_cast<float>(_settings.criticalLevelCm),
+                              static_cast<float>(_settings.levelStopPercent)};
         if (_remoteActive && _remoteHasLevel) return _remoteLevel;
         return LevelState{};
     }
@@ -391,17 +407,14 @@ namespace CE::App
         }
 
         const LevelState level = Level();
-        const bool levelValid = level.valid;
-        const float levelCm = levelValid ? Rounded(level.cm) : 0.0f;
-        if (HasLevelSensor() && (!_published || levelValid != _lastLevelValid || levelCm != _lastLevelCm || level.heightCm != _lastLevelHeightCm || level.maxCm != _lastLevelMaxCm || Rounded(level.distanceCm) != _lastLevelDistanceCm))
+        if (HasLevelSensor() && (!_published || !SameLevel(level, _lastLevel)))
         {
-            _lastLevelValid = levelValid;
-            _lastLevelCm = levelCm;
-            _lastLevelHeightCm = level.heightCm;
-            _lastLevelMaxCm = level.maxCm;
-            _lastLevelDistanceCm = Rounded(level.distanceCm);
+            _lastLevel = level;
             ++_revision;
-            _sink.Broadcast(Codec::EncodeTankLevelEvent(levelValid, levelCm, level.heightCm, level.maxCm, levelValid ? level.distanceCm : 0.0f));
+            LevelState sent = level;                          // rounded to a tenth, and nothing of a level that is not known
+            if (sent.valid) sent.cm = Rounded(sent.cm);
+            else sent.distanceCm = 0.0f;
+            _sink.Broadcast(Codec::EncodeTankLevelEvent(sent));
         }
 
         const XkcState xkc = Xkc();

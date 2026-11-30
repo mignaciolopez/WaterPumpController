@@ -220,9 +220,23 @@ TEST(CodecV1EncodeTest, FaultAndCooldownAreReported)
     EXPECT_STREQ(doc["data"]["fault"], "noTime");
 }
 
+namespace
+{
+    LevelState Lvl(const bool valid, const float cm, const float height = 0.0f, const float max = 0.0f, const float distance = 0.0f)
+    {
+        LevelState level;
+        level.valid = valid;
+        level.cm = cm;
+        level.heightCm = height;
+        level.maxCm = max;
+        level.distanceCm = distance;
+        return level;
+    }
+}
+
 TEST(CodecV1EncodeTest, TankLevelEventRoundsToTenthOfCm)
 {
-    const auto doc = Parse(EncodeTankLevelEvent(true, 45.23f));
+    const auto doc = Parse(EncodeTankLevelEvent(Lvl(true, 45.23f)));
 
     EXPECT_STREQ(doc["event"], "tank.level");
     EXPECT_NEAR(doc["data"]["cm"].as<float>(), 45.2f, 0.001f);
@@ -230,7 +244,7 @@ TEST(CodecV1EncodeTest, TankLevelEventRoundsToTenthOfCm)
 
 TEST(CodecV1EncodeTest, UnknownLevelIsNull)
 {
-    EXPECT_EQ(EncodeTankLevelEvent(false, 0.0f), R"({"event":"tank.level","data":{"cm":null}})");
+    EXPECT_EQ(EncodeTankLevelEvent(Lvl(false, 0.0f)), R"({"event":"tank.level","data":{"cm":null}})");
 }
 
 TEST(CodecV1EncodeTest, StateResponseHasPumpAndLevel)
@@ -412,17 +426,33 @@ namespace
 
     TEST(CodecV1XkcTest, TheLevelCarriesTheTankHeightWhenKnown)
     {
-        const auto with = Parse(EncodeTankLevelEvent(true, 52.34f, 140.0f));
+        const auto with = Parse(EncodeTankLevelEvent(Lvl(true, 52.34f, 140.0f)));
         EXPECT_NEAR(with["data"]["heightCm"].as<float>(), 140.0f, 0.001f);
 
-        const auto without = Parse(EncodeTankLevelEvent(true, 52.34f));
+        const auto without = Parse(EncodeTankLevelEvent(Lvl(true, 52.34f)));
         EXPECT_FALSE(without["data"].containsKey("heightCm"));
         EXPECT_FALSE(without["data"].containsKey("maxCm"));
 
-        const auto full = Parse(EncodeTankLevelEvent(true, 52.34f, 140.0f, 135.0f, 87.66f));
+        const auto full = Parse(EncodeTankLevelEvent(Lvl(true, 52.34f, 140.0f, 135.0f, 87.66f)));
         EXPECT_NEAR(full["data"]["maxCm"].as<float>(), 135.0f, 0.001f);
         EXPECT_NEAR(full["data"]["distanceCm"].as<float>(), 87.7f, 0.001f);   // what was measured: a value above heightCm shows a misconfiguration
-        EXPECT_FALSE(Parse(EncodeTankLevelEvent(false, 0.0f, 140.0f, 135.0f, 87.66f))["data"].containsKey("distanceCm"));
+        EXPECT_FALSE(Parse(EncodeTankLevelEvent(Lvl(false, 0.0f, 140.0f, 135.0f, 87.66f)))["data"].containsKey("distanceCm"));
+    }
+
+    TEST(CodecV1XkcTest, TheLevelCarriesTheTanksOwnLevelsWithItsHeight)
+    {
+        LevelState level = Lvl(true, 9.0f, 20.0f, 15.0f);
+        level.minCm = 5.0f;
+        level.criticalCm = 2.0f;
+        level.stopPercent = 92.0f;
+
+        const auto doc = Parse(EncodeTankLevelEvent(level));
+        EXPECT_NEAR(doc["data"]["minCm"].as<float>(), 5.0f, 0.001f);
+        EXPECT_NEAR(doc["data"]["criticalCm"].as<float>(), 2.0f, 0.001f);
+        EXPECT_NEAR(doc["data"]["stopPercent"].as<float>(), 92.0f, 0.001f);
+
+        const auto without = Parse(EncodeTankLevelEvent(Lvl(true, 9.0f)));       // no height: no scale to say
+        EXPECT_FALSE(without["data"].containsKey("minCm"));
     }
 }
 

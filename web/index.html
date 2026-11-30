@@ -689,8 +689,8 @@ const ES = {
 
 const ES_SETTINGS = {
   heightCm: 'Distancia desde el sensor de distancia hasta el fondo del tanque vacío, en cm. El nivel informado es heightCm menos la distancia medida.',
-  criticalLevelCm: 'Nivel igual o inferior al cual la bomba arranca durante la noche (modos de nivel; necesita pumpAtNight = 1). Debe ser menor que minLevelCm.',
-  minLevelCm: 'Nivel igual o inferior al cual la bomba arranca de día (modos de nivel). Debe ser mayor que criticalLevelCm.',
+  criticalLevelCm: 'Nivel igual o inferior al cual la bomba arranca durante la noche (modos de nivel; necesita pumpAtNight = 1). Debe ser menor que minLevelCm. Se ajusta en el dispositivo que tiene el sensor de distancia.',
+  minLevelCm: 'Nivel igual o inferior al cual la bomba arranca de día (modos de nivel). Debe ser mayor que criticalLevelCm. Se ajusta en el dispositivo que tiene el sensor de distancia.',
   distanceMarginCm: 'Distancia que se mantiene del límite más cercano del sensor (3 cm para el A02YYUW). El tanque está al 100 % en heightCm menos eso menos este margen.',
   filteredDistanceOffsetCm: 'Se suma a la distancia medida antes de calcular el nivel, en cm.',
   radarDelayS: 'Segundos entre lecturas de distancia.',
@@ -709,7 +709,7 @@ const ES_SETTINGS = {
   remoteTimeoutS: 'Segundos sin datos frescos del nodo de sensores antes de considerar perdidos sus sensores: la bomba se detiene y permanece apagada, y los widgets muestran los últimos valores con un círculo girando.',
   pumpMode: '0 = solo a mano, 1 = sensores XKC, 2 = nivel de agua (se ignoran los XKC), 3 = sensores XKC, con el nivel como reemplazo mientras no están disponibles.',
   pumpAtNight: '1 = la bomba puede arrancar sola de noche; 0 = nunca lo hace (a mano sí puede).',
-  levelStopPercent: 'Modos de nivel: se detiene al llegar a este porcentaje del tanque lleno.',
+  levelStopPercent: 'Modos de nivel: se detiene al llegar a este porcentaje del tanque lleno. Se ajusta en el dispositivo que tiene el sensor de distancia.',
   levelLostStopS: 'Modos de nivel: segundos sin nivel antes de detener una bomba en marcha.',
   levelConfirmS: 'Modos de nivel: segundos que el nivel debe mantenerse en o bajo el nivel de arranque, o en o sobre el porcentaje de parada, antes de que la bomba arranque o se detenga. 0 = de inmediato.',
   logLibraryLines: '1 = el monitor serie y el registro web también llevan las líneas de las bibliotecas y del ESP-IDF (WiFi, cliente HTTP...); 0 = se omiten en ambos. Las líneas propias del firmware siempre aparecen.',
@@ -889,10 +889,15 @@ function renderStatus() {
   // starts by day (min), at night (critical) and where it stops (levelStopPercent).
   const st = S.settings;
   const pctOf = (levelCm) => Math.round(Math.max(0, Math.min(100, levelCm / full * 100)));
-  const marks = (st && full) ? [
-    ['markCritical', 'Critical', pctOf(st.criticalLevelCm)],
-    ['markMin', 'Min', pctOf(st.minLevelCm)],
-    ['markStop', 'Stop', Math.max(0, Math.min(100, st.levelStopPercent))]
+  // The levels belong to the tank the sensor looks into: when the level carries them (a sensor node says them), those are used,
+  // not this device's own settings, so every page shows the same marks for the same tank.
+  const own = S.level && S.level.stopPercent !== undefined;
+  const levels = own ? { critical: S.level.criticalCm, min: S.level.minCm, stop: S.level.stopPercent }
+                     : st ? { critical: st.criticalLevelCm, min: st.minLevelCm, stop: st.levelStopPercent } : null;
+  const marks = (levels && full) ? [
+    ['markCritical', 'Critical', pctOf(levels.critical)],
+    ['markMin', 'Min', pctOf(levels.min)],
+    ['markStop', 'Stop', Math.max(0, Math.min(100, Math.round(levels.stop)))]
   ] : [];
   for (const id of ['markCritical', 'markMin', 'markStop']) $(id).classList.add('hidden');
   for (const [id, name, pct] of marks) {
@@ -971,7 +976,7 @@ function features() {
 // reason; the sensors' settings are changed on the device that has them.
 const SETTING_NEEDS = {
   pumpMinRunS: 'pump', pumpMinRestartS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
-  nightStartHour: 'pump', nightEndHour: 'pump', levelStopPercent: 'level', levelLostStopS: 'level', levelConfirmS: 'level',
+  nightStartHour: 'pump', nightEndHour: 'pump', levelStopPercent: 'levelLocal', levelLostStopS: 'level', levelConfirmS: 'level',
   xkcConfirmS: 'xkcLocal',
   heightCm: 'levelLocal', criticalLevelCm: 'levelLocal', minLevelCm: 'levelLocal', distanceMarginCm: 'levelLocal',
   filteredDistanceOffsetCm: 'levelLocal', radarDelayS: 'levelLocal', medianWindow: 'levelLocal',

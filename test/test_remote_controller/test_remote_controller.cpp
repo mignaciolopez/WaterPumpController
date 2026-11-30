@@ -143,6 +143,24 @@ namespace
         EXPECT_FALSE(controller.HasLocalLevelSensor());
     }
 
+    TEST_F(RemoteControllerTest, TheLevelOfTheNodeCarriesItsOwnLevelsToTheClients)
+    {
+        controller.SetRemoteActive(true);
+        RemoteSnapshot node = NodeSays(true, false);
+        node.heightCm = 20.0f;
+        node.maxCm = 15.0f;
+        node.minCm = 5.0f;
+        node.criticalCm = 2.0f;
+        node.stopPercent = 92.0f;
+        remote.Store(node);
+        controller.Update();
+
+        const auto doc = State();
+        EXPECT_NEAR(doc["data"]["level"]["minCm"].as<float>(), 5.0f, 0.001f);        // not this device's own settings
+        EXPECT_NEAR(doc["data"]["level"]["criticalCm"].as<float>(), 2.0f, 0.001f);
+        EXPECT_NEAR(doc["data"]["level"]["stopPercent"].as<float>(), 92.0f, 0.001f);
+    }
+
     TEST_F(RemoteControllerTest, TheAutomaticPumpFollowsTheNodesSensors)
     {
         controller.SetRemoteActive(true);

@@ -684,6 +684,18 @@
             "type": "number",
             "description": "The height of the tank this level belongs to. Left out while not known."
           },
+          "minCm": {
+            "type": "number",
+            "description": "The level at or below which the pump starts by day (the level modes), as set on the device that has the distance sensor. Sent with heightCm."
+          },
+          "criticalCm": {
+            "type": "number",
+            "description": "The same at night. Sent with heightCm."
+          },
+          "stopPercent": {
+            "type": "number",
+            "description": "The percent of the full tank (maxCm) at which the pump stops. Sent with heightCm."
+          },
           "distanceCm": {
             "type": "number",
             "description": "What the sensor measured: the distance from the sensor down to the water. A value above heightCm means heightCm does not fit the tank. Left out while the level is unknown."
@@ -898,14 +910,14 @@
             "minimum": 0,
             "maximum": 450,
             "default": 50,
-            "description": "Level at or below which the pump starts by day (level modes). Must stay above criticalLevelCm."
+            "description": "Level at or below which the pump starts by day (level modes). Set on the device that has the distance sensor. Must stay above criticalLevelCm."
           },
           "criticalLevelCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 450,
             "default": 20,
-            "description": "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm."
+            "description": "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Set on the device that has the distance sensor. Must stay below minLevelCm."
           },
           "distanceMarginCm": {
             "type": "integer",
@@ -989,7 +1001,7 @@
             "minimum": 1,
             "maximum": 100,
             "default": 95,
-            "description": "Level modes: stop at or above this percent of the full tank."
+            "description": "Level modes: stop at or above this percent of the full tank. Set on the device that has the distance sensor."
           },
           "levelLostStopS": {
             "type": "integer",
@@ -1088,14 +1100,14 @@
             "minimum": 0,
             "maximum": 450,
             "default": 50,
-            "description": "Level at or below which the pump starts by day (level modes). Must stay above criticalLevelCm."
+            "description": "Level at or below which the pump starts by day (level modes). Set on the device that has the distance sensor. Must stay above criticalLevelCm."
           },
           "criticalLevelCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 450,
             "default": 20,
-            "description": "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm."
+            "description": "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Set on the device that has the distance sensor. Must stay below minLevelCm."
           },
           "distanceMarginCm": {
             "type": "integer",
@@ -1179,7 +1191,7 @@
             "minimum": 1,
             "maximum": 100,
             "default": 95,
-            "description": "Level modes: stop at or above this percent of the full tank."
+            "description": "Level modes: stop at or above this percent of the full tank. Set on the device that has the distance sensor."
           },
           "levelLostStopS": {
             "type": "integer",

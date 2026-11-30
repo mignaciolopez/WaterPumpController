@@ -17,7 +17,7 @@ namespace
     TEST(RemoteCodecTest, ReadsAFullStateOfASensorNode)
     {
         RemoteSnapshot s;
-        ASSERT_TRUE(Decode(R"({"level":{"cm":52.3,"heightCm":140,"maxCm":135,"distanceCm":88},"sensor":{"minDistanceCm":3,"maxDistanceCm":450},)"
+        ASSERT_TRUE(Decode(R"({"level":{"cm":52.3,"heightCm":140,"maxCm":135,"distanceCm":88,"minCm":50,"criticalCm":20,"stopPercent":92},"sensor":{"minDistanceCm":3,"maxDistanceCm":450},)"
                            R"("weather":{"temperatureC":23.4,"humidity":61,"heatIndexC":23.9},"xkc":{"low":true,"high":false}})", s));
 
         EXPECT_TRUE(s.hasLevel);
@@ -26,6 +26,9 @@ namespace
         EXPECT_NEAR(s.heightCm, 140.0f, 0.001f);
         EXPECT_NEAR(s.maxCm, 135.0f, 0.001f);
         EXPECT_NEAR(s.distanceCm, 88.0f, 0.001f);
+        EXPECT_NEAR(s.minCm, 50.0f, 0.001f);
+        EXPECT_NEAR(s.criticalCm, 20.0f, 0.001f);
+        EXPECT_NEAR(s.stopPercent, 92.0f, 0.001f);
         EXPECT_TRUE(s.hasWeather);
         EXPECT_TRUE(s.weather.valid);
         EXPECT_NEAR(s.weather.temperatureC, 23.4f, 0.001f);

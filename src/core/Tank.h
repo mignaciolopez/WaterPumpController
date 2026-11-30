@@ -44,10 +44,18 @@ namespace CE::Core
 
         /// A level taken from another device (the sensor node) when this one has no distance sensor. `present` false = none.
         /// `valid` false = the node does not answer: the level is unknown.
-        void SetExternalLevel(const bool present, const bool valid, const float cm, const float maxCm)
+        /// `minCm`, `criticalCm` and `stopPercent` (0 = the node did not say) are the node's levels for this tank: used instead of
+        /// the settings of this device, whose levels are for a tank it has no sensor in.
+        void SetExternalLevel(const bool present, const bool valid, const float cm, const float maxCm, const float minCm = 0.0f,
+                              const float criticalCm = 0.0f, const float stopPercent = 0.0f)
         {
-            _external = {present, valid, cm, maxCm};
+            _external = {present, valid, cm, maxCm, minCm, criticalCm, stopPercent};
         }
+
+        /// The levels the level modes work with: the sensor node's when the level comes from one, else this device's settings.
+        float MinLevelCm() const { return _external.present && _external.stopPercent > 0.0f ? _external.minCm : static_cast<float>(_settings.minLevelCm); }
+        float CriticalLevelCm() const { return _external.present && _external.stopPercent > 0.0f ? _external.criticalCm : static_cast<float>(_settings.criticalLevelCm); }
+        float StopPercent() const { return _external.present && _external.stopPercent > 0.0f ? _external.stopPercent : static_cast<float>(_settings.levelStopPercent); }
 
         /// Median of the distance readings (cm). Only valid when HasLevel().
         float MedianDistanceCm() const { return _filter.Median(); }
@@ -59,6 +67,9 @@ namespace CE::Core
             bool valid = false;
             float cm = 0.0f;
             float maxCm = 0.0f;
+            float minCm = 0.0f;
+            float criticalCm = 0.0f;
+            float stopPercent = 0.0f;
         };
 
         /// The level modes: starts and stops the pump by the level, and stops it when the level has been lost for too long.

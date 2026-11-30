@@ -36,8 +36,7 @@ namespace CE::Adapters::CodecV1
 
     // Events (pushed to clients)
     std::string EncodePumpStateEvent(const Core::PumpState& pump);
-    std::string EncodeTankLevelEvent(bool levelValid, float levelCm, float heightCm = 0.0f, float maxCm = 0.0f,
-                                     float distanceCm = 0.0f);
+    std::string EncodeTankLevelEvent(const Core::LevelState& level);
     std::string EncodeTankXkcEvent(const Core::XkcState& xkc);
     std::string EncodeTankWeatherEvent(const Core::WeatherSample& weather);
     std::string EncodeSettingsChangedEvent(const Core::Settings& settings);

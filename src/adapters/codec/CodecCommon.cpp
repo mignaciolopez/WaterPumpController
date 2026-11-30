@@ -63,14 +63,23 @@ namespace CE::Adapters::Codec
         out["cooldownAt"] = pump.timeStampCooldown;
     }
 
-    void FillLevel(const JsonObject out, const bool valid, const float cm, const float heightCm, const float maxCm,
-                   const float distanceCm)
+    void FillLevel(const JsonObject out, const LevelState& level)
     {
-        if (valid) out["cm"] = std::round(cm * 10.0f) / 10.0f;
+        const auto tenth = [](const float value) { return std::round(value * 10.0f) / 10.0f; };
+
+        if (level.valid) out["cm"] = tenth(level.cm);
         else out["cm"] = nullptr;
-        if (heightCm > 0.0f) out["heightCm"] = std::round(heightCm * 10.0f) / 10.0f;
-        if (maxCm > 0.0f) out["maxCm"] = std::round(maxCm * 10.0f) / 10.0f;
-        if (valid && distanceCm > 0.0f) out["distanceCm"] = std::round(distanceCm * 10.0f) / 10.0f;
+        if (level.heightCm > 0.0f) out["heightCm"] = tenth(level.heightCm);
+        if (level.maxCm > 0.0f) out["maxCm"] = tenth(level.maxCm);
+        if (level.valid && level.distanceCm > 0.0f) out["distanceCm"] = tenth(level.distanceCm);
+        // The levels the pump works with, in the tank's own scale (left out while not known; 0 is a level too, so they are
+        // sent together with the height).
+        if (level.heightCm > 0.0f)
+        {
+            out["minCm"] = tenth(level.minCm);
+            out["criticalCm"] = tenth(level.criticalCm);
+            out["stopPercent"] = tenth(level.stopPercent);
+        }
     }
 
     void FillXkc(const JsonObject out, const XkcState& xkc)

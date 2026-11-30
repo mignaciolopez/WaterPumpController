@@ -523,6 +523,37 @@ namespace
         EXPECT_FALSE(relay.on);
     }
 
+    TEST_F(TankModeTest, TheNodesLevelsReplaceThisDevicesOwnWhenTheLevelComesFromTheNode)
+    {
+        settings.pumpMode = PumpDrive::Level;                // this device: min 50, critical 20, stop 95 (a tank it does not look into)
+
+        // The node's tank: 15 cm full, starts at 5 cm, stops at 92 %.
+        tank.SetExternalLevel(true, true, 8.0f, 15.0f, 5.0f, 2.0f, 92.0f);
+        tank.Update();
+        EXPECT_FALSE(relay.on);                              // 8 cm is above the node's min (5): no start, though it is below this device's 50
+
+        tank.SetExternalLevel(true, true, 4.0f, 15.0f, 5.0f, 2.0f, 92.0f);
+        tank.Update();
+        EXPECT_TRUE(relay.on);
+
+        clock.Advance(20);
+        tank.SetExternalLevel(true, true, 13.0f, 15.0f, 5.0f, 2.0f, 92.0f);   // 13 / 15 = 87 %: below the node's 92
+        tank.Update();
+        EXPECT_TRUE(relay.on);
+        tank.SetExternalLevel(true, true, 14.0f, 15.0f, 5.0f, 2.0f, 92.0f);   // 93 %
+        tank.Update();
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankModeTest, ANodeThatDoesNotSayItsLevelsLeavesThisDevicesOwnInUse)
+    {
+        settings.pumpMode = PumpDrive::Level;
+
+        tank.SetExternalLevel(true, true, 40.0f, 135.0f);   // an older node: no levels in its answer
+        EXPECT_FLOAT_EQ(tank.MinLevelCm(), 50.0f);
+        EXPECT_FLOAT_EQ(tank.StopPercent(), 95.0f);
+    }
+
     TEST_F(TankModeTest, ALevelFromTheSensorNodeDrivesAPumpBoardWithoutADistanceSensor)
     {
         settings.pumpMode = PumpDrive::Level;

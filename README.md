@@ -466,6 +466,8 @@ A profile (`src/app/profiles/*.h`) lists every part of a board, and **every part
 
 `pumpAtNight` = 0 stops every automatic start between `nightStartHour` and `nightEndHour` (by hand it still works). In the level modes a level missing for more than `levelLostStopS` seconds (the distance sensor or the node does not answer) stops a running pump; the time limits stop it in every mode. A level can also come from the sensor node, so a pump board without a distance sensor can use the level modes.
 
+The level also carries the tank's own levels (`level.minCm`, `level.criticalCm`, `level.stopPercent`, with `heightCm`): the device that has the distance sensor says them, and a pump board that takes its level from a sensor node uses those, for the marks on the water level widget and for the level modes, not its own settings (which are greyed out there). A node that does not say them (an older one) leaves the board's own in use.
+
 `level.distanceCm` is what the sensor measured: when it is larger than `heightCm` the page warns that `heightCm` does not fit the tank (the level is shown as 0 %).
 
 Each PlatformIO environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`): `esp32u-devkit` (the pump controller), `esp32-c3-supermini` (a sensor node) and `example-sensor-node` (an example: sensors only, no relay, not for production). Build one with `pio run -e example-sensor-node`.

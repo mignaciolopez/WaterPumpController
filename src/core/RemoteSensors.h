@@ -28,6 +28,9 @@ namespace CE::Core
         float heightCm = 0.0f;
         float maxCm = 0.0f;
         float distanceCm = 0.0f;
+        float minCm = 0.0f;
+        float criticalCm = 0.0f;
+        float stopPercent = 0.0f;
 
         bool hasWeather = false;
         WeatherSample weather;
