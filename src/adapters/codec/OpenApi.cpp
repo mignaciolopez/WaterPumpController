@@ -168,7 +168,7 @@ namespace CE::Adapters::OpenApi
                 put["operationId"] = "setRemote";
                 put["tags"].add("meta");
                 put["summary"] = "Set the sensor node";
-                put["description"] = "Takes the level, weather and XKC states from the device at this IPv4 address (an empty address "
+                put["description"] = "Takes the level, weather and XKC states from the device at this IPv4 address or name (Tanque.local) (an empty address "
                                      "stops using one). The address is saved. While the sensor node cannot be reached the pump is "
                                      "stopped and kept off. Not every device can have a sensor node: see features.remote in /info.";
                 RequestBody(put, "RemoteRequest", "The address of the sensor node");
@@ -177,7 +177,7 @@ namespace CE::Adapters::OpenApi
                 JsonResponse(responses, "400", "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)", "Error");
                 JsonResponse(responses, "404", "This device cannot take sensor data from a sensor node (NOT_AVAILABLE)", "Error");
                 JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
-                JsonResponse(responses, "422", "The address is not an IPv4 address (INVALID_VALUE)", "Error");
+                JsonResponse(responses, "422", "The address is not an IPv4 address or a valid name (INVALID_VALUE)", "Error");
                 JsonResponse(responses, "500", "The address could not be saved (INTERNAL)", "Error");
             }
             {
@@ -505,7 +505,7 @@ namespace CE::Adapters::OpenApi
             remote["type"] = "object";
             Required(remote, {"address", "linked", "everLinked", "lastContactS", "timeoutS", "error"});
             const JsonObject p = remote["properties"].to<JsonObject>();
-            Property(p, "address", "string", "The sensor node's IPv4 address. Empty: none set.");
+            Property(p, "address", "string", "The sensor node's IPv4 address or name. Empty: none set.");
             Property(p, "linked", "boolean", "An answer arrived within timeoutS.");
             Property(p, "everLinked", "boolean", "An answer has arrived at least once since the address was set.");
             NullableNumber(p, "lastContactS", "Seconds since the last answer. null when there never was one.");
@@ -523,7 +523,7 @@ namespace CE::Adapters::OpenApi
             const JsonObject address = r["address"].to<JsonObject>();
             address["type"] = "string";
             address["maxLength"] = 15;
-            address["description"] = "An IPv4 address such as 192.168.100.50, or empty for none.";
+            address["description"] = "An IPv4 address such as 192.168.100.50, a name such as Tanque.local, or empty for none.";
         }
 
         void BuildLog(const JsonObject schemas)

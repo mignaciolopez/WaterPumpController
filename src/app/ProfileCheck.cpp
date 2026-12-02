@@ -2,6 +2,8 @@
 
 #include <map>
 
+#include "core/RemoteConfig.h"
+
 namespace CE::App
 {
     namespace
@@ -32,6 +34,9 @@ namespace CE::App
 
         if (p.network && p.httpPort == 0)
             report.errors.push_back("the network needs an HTTP port");
+
+        if (p.hostname != nullptr && p.hostname[0] != '\0' && !Core::IsValidHostname(p.hostname))
+            report.errors.push_back("the hostname must be 1 to 63 letters, digits or hyphens (not starting or ending with a hyphen)");
 
         // One pin, one job.
         std::vector<PinUse> uses;

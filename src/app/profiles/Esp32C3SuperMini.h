@@ -47,5 +47,6 @@ namespace CE::App
         /* wifiPassword   */ WIFI_PASS,
         /* ntpServer      */ "pool.ntp.org",
         /* httpPort       */ 80,
+        /* hostname       */ "Tanque",     // reachable as Tanque.local (mDNS)
     };
 }

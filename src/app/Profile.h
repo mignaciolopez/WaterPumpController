@@ -63,6 +63,7 @@ namespace CE::App
         const char* wifiPassword;
         const char* ntpServer;
         uint16_t    httpPort;       // serves the web page, the WebSocket (/ws/v1) and the REST API (/api/v1)
+        const char* hostname;       // announced on the LAN by mDNS as <hostname>.local (letters, digits, hyphen); "" = no name
     };
 
     constexpr bool HasPump(const Profile& p) { return p.pumpRelayPin != kNoPin; }

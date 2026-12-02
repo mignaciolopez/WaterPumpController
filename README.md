@@ -196,7 +196,7 @@ pio device monitor            # 115200 baud, to watch the log
   first reconnects is normal).
 - The pump stays in a `noTime` fault for about 30 seconds until the clock is synchronized. Then you see
   `Fault cleared`, and the pump may start if the low sensor is dry.
-- The board's IP address appears in the log (`STA IP: 192.168.x.y`). Everything below uses it.
+- The board's IP address appears in the log (`STA IP: 192.168.x.y`). Everything below uses it, or the board's name: each board announces itself on the LAN with mDNS (`hostname` in its profile): `Bomba.local` for the ESP-32U pump board and `Tanque.local` for the SuperMini sensor node. Windows, macOS, iOS and recent Android resolve `.local` names; if a device does not, use the IP address (reserve it in the router so it stays the same).
 - Set your time zone with `utcOffsetHours` (default -3, UTC-3) so that the clock and the logs match your day.
 
 ## Using it
@@ -277,7 +277,7 @@ Rule: `criticalLevelCm < minLevelCm < heightCm`.
 | `heightCm` | 140 | 20..450 | Tank height |
 | `criticalLevelCm` | 20 | 0..450 | *Currently unused* (night mode is off) |
 | `minLevelCm` | 50 | 0..450 | *Currently unused* |
-| `distanceMarginCm` | 2 | 0..15 | Distance kept from the closest distance the sensor reads (3 cm for the A02YYUW). The tank is 100 % full at `heightCm` - 3 - this margin (`level.maxCm`) |
+| `distanceMarginCm` | 2 | 0..50 | Distance kept from the closest distance the sensor reads (3 cm for the A02YYUW). The tank is 100 % full at `heightCm` - 3 - this margin (`level.maxCm`) |
 | `filteredDistanceOffsetCm` | 0 | 0..100 | Distance sensor offset |
 | `radarDelayS` | 1 | 1..3600 | Seconds between distance readings |
 | `medianWindow` | 5 | 1..15 | Readings used for the median |
@@ -433,7 +433,7 @@ Run both at once for the toughest check.
 
 ### Sensors on another device: the sensor node
 
-A board whose profile has `remoteSensors` (the ESP-32U pump controller does) can take the **water level, the weather and the XKC states** from another device, the *sensor node* (for example the ESP32-C3 SuperMini). In **Settings > Sensor node** enter the node's IPv4 address (a fixed address for now; names and automatic discovery can come later) and press Save. The address is kept in flash.
+A board whose profile has `remoteSensors` (the ESP-32U pump controller does) can take the **water level, the weather and the XKC states** from another device, the *sensor node* (for example the ESP32-C3 SuperMini). In **Settings > Sensor node** enter the node's IPv4 address or its name (`Tanque.local`) and press Save. The address is kept in flash.
 
 - The board asks the node's `GET /api/v1/state` once a second. The level, weather and XKC cards appear on its Status page as soon as the node has answered, and behave like local ones: when a value is unknown they keep the last one, dimmed, with a spinner.
 - The XKC states are the node's *confirmed* ones (the node applies `xkcConfirmS` itself), and the pump follows them in automatic mode.

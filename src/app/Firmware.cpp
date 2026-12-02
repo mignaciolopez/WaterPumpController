@@ -216,6 +216,7 @@ namespace CE::App
             _wifi.SetCredentials(savedWifi);
             _wifiSaved = true;
         }
+        _wifi.SetHostname(_profile.hostname != nullptr ? _profile.hostname : "");
         _wifi.Begin();
 
         if (!_commands.Begin())

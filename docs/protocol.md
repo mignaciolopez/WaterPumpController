@@ -115,7 +115,7 @@ Same data object as the `settings.get` response.
 | `heightCm` | 140 | 20..450 | Tank height |
 | `criticalLevelCm` | 20 | 0..450 | Currently unused (night mode is off) |
 | `minLevelCm` | 50 | 0..450 | Currently unused |
-| `distanceMarginCm` | 2 | 0..15 | Distance kept from the closest distance the sensor reads (3 cm for the A02YYUW): the tank is 100 % full at `heightCm` - 3 - this margin (`level.maxCm`) |
+| `distanceMarginCm` | 2 | 0..50 | Distance kept from the closest distance the sensor reads (3 cm for the A02YYUW): the tank is 100 % full at `heightCm` - 3 - this margin (`level.maxCm`) |
 | `filteredDistanceOffsetCm` | 0 | 0..100 | Distance sensor offset |
 | `radarDelayS` | 1 | 1..3600 | Seconds between distance readings |
 | `medianWindow` | 5 | 1..15 | Readings used for the median |

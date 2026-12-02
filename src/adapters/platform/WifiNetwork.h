@@ -18,6 +18,9 @@ namespace CE::Adapters
         /// Replaces the credentials used by Begin() and Reconnect() (before Begin()).
         void SetCredentials(const Core::WifiCredentials& credentials);
 
+        /// The name announced on the LAN as <hostname>.local (mDNS), also the DHCP name. Before Begin(). Empty = none.
+        void SetHostname(const std::string& hostname);
+
         void Begin();
 
         /// Drops the current connection and connects with these credentials.
@@ -41,5 +44,6 @@ namespace CE::Adapters
     private:
         mutable std::mutex _mutex;
         Core::WifiCredentials _credentials;
+        std::string _hostname;
     };
 }

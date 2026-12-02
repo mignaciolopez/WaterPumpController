@@ -12,7 +12,7 @@ namespace CE::Core
             {"heightCm",                 &Settings::heightCm,                   20,  450,  "Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance."},
             {"minLevelCm",               &Settings::minLevelCm,                 0,   450,  "Level at or below which the pump starts by day (level modes). Set on the device that has the distance sensor. Must stay above criticalLevelCm."},
             {"criticalLevelCm",          &Settings::criticalLevelCm,            0,   450,  "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Set on the device that has the distance sensor. Must stay below minLevelCm."},
-            {"distanceMarginCm",         &Settings::distanceMarginCm,           0,   15,   "Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin."},
+            {"distanceMarginCm",         &Settings::distanceMarginCm,           0,   50,   "Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin."},
             {"filteredDistanceOffsetCm", &Settings::filteredDistanceOffsetCm,   0,   100,  "Added to the measured distance before the level is computed, in cm."},
             {"radarDelayS",              &Settings::radarDelayS,                1,   3600, "Seconds between distance readings."},
             {"medianWindow",             &Settings::medianWindow,               1,   15,   "Number of distance readings the median is taken over."},

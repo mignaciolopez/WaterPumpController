@@ -38,10 +38,10 @@
   .row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
   .row:last-child { border-bottom: 0; }
   .row span:first-child { color: var(--muted); }
-  .level-card { display: flex; gap: 20px; align-items: center; }
-  .tank { position: relative; width: 84px; height: 170px; border: 3px solid var(--muted); border-top-width: 1px; border-radius: 4px 4px 12px 12px; background: var(--water-bg); overflow: hidden; flex: none; }
+  .level-card { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+  .tank { position: relative; width: 168px; height: 340px; border: 6px solid var(--muted); border-top-width: 2px; border-radius: 8px 8px 24px 24px; background: var(--water-bg); overflow: hidden; flex: none; }
   .tank .mark { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed; z-index: 2; pointer-events: none; }
-  .tank .mark span { position: absolute; right: 3px; bottom: 1px; font-size: .62rem; line-height: 1; font-weight: 700; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
+  .tank .mark span { position: absolute; right: 3px; bottom: 1px; font-size: .8rem; line-height: 1; font-weight: 700; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
   .tank .mark.critical { border-color: var(--bad); } .tank .mark.min { border-color: var(--warn); } .tank .mark.stop { border-color: var(--ok); }
   .tank .water { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--water); transition: height .6s ease; }
   .badge { display: inline-block; padding: 3px 12px; border-radius: 999px; font-weight: 700; color: #fff; background: var(--muted); }
@@ -260,7 +260,7 @@
       <div class="row"><span>Link</span><span id="rmState">–</span></div>
       <div class="row"><span>Last answer</span><span id="rmAge">–</span></div>
       <div class="row"><span>Last error</span><span id="rmErr">–</span></div>
-      <div class="setting"><div class="name">IP address</div><div class="field"><input type="text" id="rmNewAddr" maxlength="15" autocomplete="off" placeholder="192.168.100.50" style="width:14em"><span class="range">An IPv4 address; empty for none</span></div></div>
+      <div class="setting"><div class="name">IP address</div><div class="field"><input type="text" id="rmNewAddr" maxlength="63" autocomplete="off" placeholder="Tanque.local" style="width:14em"><span class="range">An IPv4 address or a name such as Tanque.local; empty for none</span></div></div>
       <div class="actions"><button id="rmSave">Save</button><a id="rmOpen" class="hidden" target="_blank" rel="noopener">Open its page</a></div>
       <div id="rmMsg" class="msg hidden"></div>
     </div>
@@ -362,7 +362,7 @@
     <h2>Settings page</h2>
     <ul>
       <li><b>Sub tabs:</b> <i>Pump</i> (the pump control and its settings), <i>Sensors</i> (the sensor node and the sensors' settings), <i>Network</i> (WiFi) and <i>General</i> (time zone, log and language). One <i>Save changes</i> button saves the settings of all of them. In the level modes, <i>levelConfirmS</i> (10 s) is how long a level must hold before the pump starts or stops.</li>
-      <li><b>Sensor node:</b> if the sensors are on another device, enter its IP address here (only on a device set up for it). This device then takes the water level, the weather and the level-sensor states from it, once a second; the matching cards appear on the Status page as soon as the node has answered. If the node stops answering for longer than <i>remoteTimeoutS</i> (10 s by default) the pump is stopped and stays off, and the cards keep the last values with a spinning circle. Settings of the sensors cannot be changed here: they are greyed out, and the page shows where to change them.</li>
+      <li><b>Sensor node:</b> if the sensors are on another device, enter its IP address or its name (for example <i>Tanque.local</i>) here (only on a device set up for it). This device then takes the water level, the weather and the level-sensor states from it, once a second; the matching cards appear on the Status page as soon as the node has answered. If the node stops answering for longer than <i>remoteTimeoutS</i> (10 s by default) the pump is stopped and stays off, and the cards keep the last values with a spinning circle. Settings of the sensors cannot be changed here: they are greyed out, and the page shows where to change them.</li>
       <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply. The <i>Pump mode</i> chooses what drives it: <i>Manual</i> (only when you switch it on; the high sensor and the time limits still stop it), <i>XKC sensors</i> (starts when the low one sees no water, stops when the high one sees water), <i>Water level</i> (starts at or below minLevelCm, at night at or below criticalLevelCm, and stops at levelStopPercent of the full tank; the XKC sensors are ignored) or <i>XKC sensors and water level</i> (the XKC sensors drive it and the level takes over while they are unavailable). The <i>Pump during night hours</i> box allows or blocks automatic starts between nightStartHour and nightEndHour. In the level modes, a level missing for more than levelLostStopS seconds stops the pump. A device without a pump, a level sensor or a weather sensor simply does not show them: its cards and settings are left out.</li>
       <li><b>WiFi:</b> join another network. It is tried for 30 seconds; if it does not connect, the device goes back to the previous one. The device may get a new address: look for it in your router.</li>
       <li><b>Settings:</b> every adjustable value, with its allowed range. Change what you need and press <i>Save changes</i>.</li>
@@ -572,11 +572,11 @@ const ES = {
   'Reading… showing the last known states': 'Leyendo… se muestran los últimos estados conocidos',
   'Sensor node': 'Nodo de sensores', 'IP address': 'Dirección IP', 'Last answer': 'Última respuesta', 'Last error': 'Último error',
   'Link': 'Enlace', 'Open its page': 'Abrir su página', 'Save': 'Guardar',
-  'An IPv4 address; empty for none': 'Una dirección IPv4; vacía para ninguna',
+  'An IPv4 address or a name such as Tanque.local; empty for none': 'Una dirección IPv4 o un nombre como Tanque.local; vacía para ninguna',
   'The device that has the sensors. This device takes the water level, the weather and the XKC states from it, once a second. If it stops answering, the pump is stopped and kept off until it does. The sensors\' own settings are changed on the sensor node, not here.':
     'El dispositivo que tiene los sensores. Este dispositivo toma de él el nivel de agua, el clima y los estados XKC, una vez por segundo. Si deja de responder, la bomba se detiene y permanece apagada hasta que responda. Los ajustes de los sensores se cambian en el nodo de sensores, no aquí.',
   'none': 'ninguno', 'lost': 'perdido', 'waiting for the first answer': 'esperando la primera respuesta',
-  'Enter an IPv4 address such as 192.168.100.50.': 'Escriba una dirección IPv4 como 192.168.100.50.',
+  'Enter an IPv4 address or a name such as Tanque.local.': 'Escriba una dirección IPv4 o un nombre como Tanque.local.',
   'Saved. This device now takes its sensors from {0}.': 'Guardado. Este dispositivo ahora toma sus sensores de {0}.',
   'Saved. This device uses only its own sensors.': 'Guardado. Este dispositivo usa solo sus propios sensores.',
   'The sensor node does not answer: the pump is stopped and stays off until it does.': 'El nodo de sensores no responde: la bomba está detenida y permanece apagada hasta que responda.',
@@ -1279,7 +1279,7 @@ function renderNode() {
 $('rmNewAddr').oninput = () => { $('rmNewAddr').dataset.touched = '1'; };
 $('rmSave').onclick = async () => {
   const address = $('rmNewAddr').value.trim(), box = $('rmMsg');
-  if (address && !/^(\d{1,3})(\.\d{1,3}){3}$/.test(address)) { show(box, tr('Enter an IPv4 address such as 192.168.100.50.'), 'bad'); return; }
+  if (address && !/^(\d{1,3})(\.\d{1,3}){3}$/.test(address) && !/^(?=.*[A-Za-z])[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/.test(address)) { show(box, tr('Enter an IPv4 address or a name such as Tanque.local.'), 'bad'); return; }
   show(box, tr('Saving…'));
   try {
     const r = await api('PUT', '/remote', { address });

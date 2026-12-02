@@ -338,7 +338,7 @@ namespace
         EXPECT_EQ(decode("{}"), ErrorCode::BadRequest);
         EXPECT_EQ(decode(R"({"address":5})"), ErrorCode::BadRequest);
         EXPECT_EQ(decode(R"({"address":"1.2.3.4","port":80})"), ErrorCode::UnknownField);
-        EXPECT_EQ(decode(R"({"address":"node.local"})"), ErrorCode::InvalidValue);
+        EXPECT_EQ(decode(R"({"address":"node..local"})"), ErrorCode::InvalidValue);
         EXPECT_EQ(decode(R"({"address":"1.2.3"})"), ErrorCode::InvalidValue);
         EXPECT_EQ(address, "keep");                     // nothing changed by a refused body
     }

@@ -13,7 +13,7 @@ namespace
     Profile Full()
     {
         return Profile{"test", 25, 26, 27, DistanceSensorType::A02YYUW_PWM, 19, 18, 2, WeatherSensorType::Dht11, 21,
-                       32, 33, 22, false, 110, true, false, "ssid", "pass", "pool.ntp.org", 80};
+                       32, 33, 22, false, 110, true, false, "ssid", "pass", "pool.ntp.org", 80, "tank"};
     }
 
     bool Mentions(const std::vector<std::string>& lines, const std::string& text)
@@ -130,6 +130,17 @@ namespace
         p.pumpRelayPin = kNoPin;
         p.network = false;
         EXPECT_TRUE(Mentions(CheckProfile(p).errors, "sensor node needs the network"));
+    }
+
+    TEST(ProfileCheckTest, TheHostnameMustBeADnsLabel)
+    {
+        Profile p = Full();
+        p.hostname = "Bomba";
+        EXPECT_TRUE(CheckProfile(p).errors.empty());
+        p.hostname = "";
+        EXPECT_TRUE(CheckProfile(p).errors.empty());   // no name is allowed
+        p.hostname = "bad name.local";
+        EXPECT_TRUE(Mentions(CheckProfile(p).errors, "hostname"));
     }
 
     TEST(ProfileCheckTest, TheNetworkNeedsAPort)

@@ -288,10 +288,26 @@ namespace
         EXPECT_TRUE(IsValidRemoteAddress("255.255.255.254"));
     }
 
+    TEST(RemoteConfigTest, AcceptsAName)
+    {
+        EXPECT_TRUE(IsValidRemoteAddress("Tanque.local"));
+        EXPECT_TRUE(IsValidRemoteAddress("tanque"));
+        EXPECT_TRUE(IsValidRemoteAddress("water-node.lan"));
+    }
+
+    TEST(RemoteConfigTest, AHostnameIsOneDnsLabel)
+    {
+        EXPECT_TRUE(IsValidHostname("Bomba"));
+        EXPECT_TRUE(IsValidHostname("water-pump2"));
+        for (const char* bad : {"", "-a", "a-", "a.b", "a b", "ñ", "a_b"})
+            EXPECT_FALSE(IsValidHostname(bad)) << bad;
+        EXPECT_FALSE(IsValidHostname(std::string(64, 'a')));
+    }
+
     TEST(RemoteConfigTest, RejectsAnythingElse)
     {
-        for (const char* bad : {"192.168.100", "192.168.100.256", "192.168.100.50.1", "a.b.c.d", "192.168..1", ".1.2.3",
-                                "1.2.3.", "1.2.3.4 ", " 1.2.3.4", "1234.1.1.1", "0.0.0.0", "192.168.100.5:80", "http://1.2.3.4", "node.local"})
+        for (const char* bad : {"192.168.100", "192.168.100.256", "192.168.100.50.1", "192.168..1", ".1.2.3",
+                                "1.2.3.", "1.2.3.4 ", " 1.2.3.4", "1234.1.1.1", "0.0.0.0", "192.168.100.5:80", "http://1.2.3.4", "node..local", "-node.local", "node-.local", "no de.local", "1.2.3"})
             EXPECT_FALSE(IsValidRemoteAddress(bad)) << bad;
     }
 

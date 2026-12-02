@@ -22,6 +22,9 @@ namespace CE::Core
     /// sensors). For now it is a fixed IPv4 address; a name and automatic discovery can come later.
     bool IsValidRemoteAddress(const std::string& address);
 
+    /// A DNS label: 1 to 63 letters, digits or hyphens, not starting or ending with a hyphen (a device's own name).
+    bool IsValidHostname(const std::string& name);
+
     /// Reads the saved address. False when none was saved (the address is then left empty).
     bool LoadRemoteAddress(const IStore& store, std::string& address);
 

@@ -383,7 +383,7 @@
           "meta"
         ],
         "summary": "Set the sensor node",
-        "description": "Takes the level, weather and XKC states from the device at this IPv4 address (an empty address stops using one). The address is saved. While the sensor node cannot be reached the pump is stopped and kept off. Not every device can have a sensor node: see features.remote in /info.",
+        "description": "Takes the level, weather and XKC states from the device at this IPv4 address or name (Tanque.local) (an empty address stops using one). The address is saved. While the sensor node cannot be reached the pump is stopped and kept off. Not every device can have a sensor node: see features.remote in /info.",
         "requestBody": {
           "required": true,
           "description": "The address of the sensor node",
@@ -437,7 +437,7 @@
             }
           },
           "422": {
-            "description": "The address is not an IPv4 address (INVALID_VALUE)",
+            "description": "The address is not an IPv4 address or a valid name (INVALID_VALUE)",
             "content": {
               "application/json": {
                 "schema": {
@@ -922,7 +922,7 @@
           "distanceMarginCm": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 15,
+            "maximum": 50,
             "default": 2,
             "description": "Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin."
           },
@@ -1112,7 +1112,7 @@
           "distanceMarginCm": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 15,
+            "maximum": 50,
             "default": 2,
             "description": "Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin."
           },
@@ -1620,7 +1620,7 @@
         "properties": {
           "address": {
             "type": "string",
-            "description": "The sensor node's IPv4 address. Empty: none set."
+            "description": "The sensor node's IPv4 address or name. Empty: none set."
           },
           "linked": {
             "type": "boolean",
@@ -1656,7 +1656,7 @@
           "address": {
             "type": "string",
             "maxLength": 15,
-            "description": "An IPv4 address such as 192.168.100.50, or empty for none."
+            "description": "An IPv4 address such as 192.168.100.50, a name such as Tanque.local, or empty for none."
           }
         }
       }

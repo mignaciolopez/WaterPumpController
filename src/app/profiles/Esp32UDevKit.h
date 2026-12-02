@@ -50,5 +50,6 @@ namespace CE::App
         /* wifiPassword   */ WIFI_PASS,
         /* ntpServer      */ "pool.ntp.org",
         /* httpPort       */ 80,
+        /* hostname       */ "Bomba",     // reachable as Bomba.local (mDNS)
     };
 }

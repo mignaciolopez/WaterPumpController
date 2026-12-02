@@ -1,6 +1,7 @@
 #include "adapters/platform/WifiNetwork.h"
 
 #include <ESP32Ping.h>
+#include <ESPmDNS.h>
 #include <WiFi.h>
 
 namespace CE::Adapters
@@ -21,9 +22,22 @@ namespace CE::Adapters
         return _credentials;
     }
 
+    void WifiNetwork::SetHostname(const std::string& hostname)
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _hostname = hostname;
+    }
+
     void WifiNetwork::Begin()
     {
+        std::string hostname;
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            hostname = _hostname;
+        }
+        if (!hostname.empty()) WiFi.setHostname(hostname.c_str());   // before the mode: the station interface takes it as its DHCP name
         WiFi.mode(WIFI_STA);
+        if (!hostname.empty() && MDNS.begin(hostname.c_str())) MDNS.addService("http", "tcp", 80);   // <hostname>.local, announced once there is an IP
         WiFi.setSleep(false);  // no radio power saving: it can make the board unreachable under bursts of traffic
         WiFi.setAutoReconnect(true);
 
