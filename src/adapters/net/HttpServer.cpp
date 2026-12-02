@@ -20,12 +20,14 @@ namespace CE::Adapters
             {
                 case 200: return "200 OK";
                 case 400: return "400 Bad Request";
+                case 401: return "401 Unauthorized";
                 case 404: return "404 Not Found";
                 case 405: return "405 Method Not Allowed";
                 case 409: return "409 Conflict";
                 case 413: return "413 Payload Too Large";
                 case 415: return "415 Unsupported Media Type";
                 case 422: return "422 Unprocessable Entity";
+                case 429: return "429 Too Many Requests";
                 case 503: return "503 Service Unavailable";
                 default:  return "500 Internal Server Error";
             }
@@ -54,7 +56,7 @@ namespace CE::Adapters
         config.server_port = _port;
         config.stack_size = 10240;           // handlers use JSON and formatted logging
         config.max_open_sockets = 6;         // leaves room for lwIP's 10 sockets (ping, ...)
-        config.max_uri_handlers = 16;
+        config.max_uri_handlers = 24;        // 16 REST routes + /ws/v1 + 2 for the page + the update = 20, with some room (one too many and the server does not start)
         config.lru_purge_enable = true;      // a new client replaces the oldest idle one
         config.global_user_ctx = this;
         config.global_user_ctx_free_fn = NoFree;
@@ -119,10 +121,33 @@ namespace CE::Adapters
         _log.Log(Core::LogLevel::Info, "REST", message);
     }
 
-    esp_err_t HttpServer::Respond(httpd_req_t* req, const int status, const std::string& body, const bool allowAnyOrigin)
+    std::string HttpServer::BearerToken(httpd_req_t* req)
+    {
+        const size_t length = httpd_req_get_hdr_value_len(req, "Authorization");
+        if (length == 0 || length > 100) return std::string();
+
+        char value[104];
+        if (httpd_req_get_hdr_value_str(req, "Authorization", value, sizeof value) != ESP_OK) return std::string();
+
+        constexpr char kPrefix[] = "Bearer ";
+        if (strncmp(value, kPrefix, sizeof(kPrefix) - 1) != 0) return std::string();
+        return std::string(value + sizeof(kPrefix) - 1);
+    }
+
+    bool HttpServer::Authorized(httpd_req_t* req) const
+    {
+        return _auth != nullptr && _auth->Check(BearerToken(req));
+    }
+
+    esp_err_t HttpServer::Deny(httpd_req_t* req)
+    {
+        return Respond(req, 401, RestCodec::EncodeError(Core::ErrorCode::Unauthorized));
+    }
+
+    esp_err_t HttpServer::Respond(httpd_req_t* req, const int status, const std::string& body, const bool allowAnyOrigin, const bool hideBody)
     {
         // A successful read would print the whole state/settings; show the answer only for writes and errors.
-        const bool showBody = req->method != HTTP_GET || status != 200;
+        const bool showBody = !hideBody && (req->method != HTTP_GET || status != 200);
 
         if (!Quiet(req) || status != 200)   // routine reads are silent unless they fail
         {

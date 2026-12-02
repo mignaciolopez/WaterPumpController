@@ -23,6 +23,8 @@ namespace CE::Core
         HighLevel,
         PumpFault,
         NotAvailable,    // this device does not have that feature (for example no pump)
+        Unauthorized,    // not logged in (or a wrong user, password or session)
+        TooManyAttempts, // too many wrong logins in a row: wait a minute
         Internal
     };
 
@@ -30,7 +32,7 @@ namespace CE::Core
     inline constexpr ErrorCode kErrorCodes[] = {
         ErrorCode::BadRequest, ErrorCode::UnknownCommand, ErrorCode::UnknownField, ErrorCode::InvalidValue,
         ErrorCode::PumpCooldown, ErrorCode::PumpTooSoon, ErrorCode::HighLevel, ErrorCode::PumpFault,
-        ErrorCode::NotAvailable, ErrorCode::Internal};
+        ErrorCode::NotAvailable, ErrorCode::Unauthorized, ErrorCode::TooManyAttempts, ErrorCode::Internal};
 
     /// Wire name of an error code, e.g. "PUMP_COOLDOWN". "" for None.
     const char* ErrorCodeName(ErrorCode code);

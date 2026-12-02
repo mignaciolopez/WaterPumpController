@@ -27,6 +27,8 @@
 #include "adapters/net/SnapshotCache.h"
 #include "adapters/net/WebSocketServer.h"
 #include "adapters/platform/EspLog.h"
+#include "adapters/platform/EspPasswordHasher.h"
+#include "core/Auth.h"
 #include "adapters/platform/LogCapture.h"
 #include "adapters/platform/EspRestarter.h"
 #include "adapters/platform/SntpClock.h"
@@ -95,6 +97,8 @@ namespace CE::App
         Core::LogBuffer _logBuffer;   // declared before _log, which fills it
         Adapters::EspLog _log;
         Adapters::SpiffsStore _store;
+        Adapters::EspPasswordHasher _hasher;
+        Core::Auth _auth;             // the login of the web page
 
         // Every device is optional: it is built only when the profile has it.
         std::optional<Adapters::RelaySwitch> _relay;

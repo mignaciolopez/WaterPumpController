@@ -413,6 +413,12 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 ## The tank's levels belong to the tank (not committed yet)
 - Two devices drew different marks for the same tank because each used its own `criticalLevelCm`/`minLevelCm`/`levelStopPercent`. The level now carries `minCm`, `criticalCm` and `stopPercent` (with `heightCm`), the sensor node says them, and a pump board that takes its level from a node uses those both for the marks and for the level modes (`Tank::SetExternalLevel`); a node that does not say them (older) leaves the board's own in use. `levelStopPercent` is greyed out on a board without the sensor, like the other tank levels.
 
+## Login (HTTP, no HTTPS yet)
+- The page shows Status and Manual (and the pump switch) to anyone; a Log in button (top right) opens a dialog and brings Settings, Log and Firmware. `Core::Auth` (`core/Auth.*`, `IPasswordHasher`): one user, default `admin`/`admin` (nothing stored), after a change `auth.user`, `auth.salt`, `auth.hash` in the store (PBKDF2-HMAC-SHA256, 5000 rounds, mbedTLS in `EspPasswordHasher`); sessions are random 16-byte tokens in memory (30 min idle, max 4, end at restart or when the credentials change), 5 failures lock the login for 60 s. Optional change (a bar reminds while default).
+- Enforced on the device: `HttpServer::Authorized` (`Authorization: Bearer`) on PUT settings/wifi/remote, POST restart/firmware, GET log, POST password; GET state/settings/info/wifi/remote and POST pump stay open (the Status page needs them; the sensor node poll uses GET state). WebSocket: `settings.set` needs `?token=`; `state.get`, `settings.get`, `pump.set` stay open. New errors `UNAUTHORIZED` (401) and `TOO_MANY_ATTEMPTS` (429). Login bodies and tokens are never logged.
+- HTTPS is on hold (the user's decision): a browser-trusted certificate on a LAN device needs a real domain or a private CA, and flash is at about 92 %.
+- The compact OpenAPI document is at 40,767 of the 40,960 bytes the test allows: the next addition has to trim it.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

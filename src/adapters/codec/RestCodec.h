@@ -49,6 +49,13 @@ namespace CE::Adapters::RestCodec
     /// Log lines; `next` is the number to ask for as `after` to get only newer lines.
     std::string EncodeLog(const std::vector<Core::LogLine>& lines, uint32_t next);
     std::string EncodeOk();                            // {"ok":true}
+
+    /// POST /api/v1/login {"user":..,"password":..}
+    Core::ErrorCode DecodeLoginBody(const char* body, size_t length, std::string& user, std::string& password);
+    /// POST /api/v1/password {"current":..,"password":..,"user":..}  (`user` is left empty when absent: it stays)
+    Core::ErrorCode DecodePasswordBody(const char* body, size_t length, std::string& current, std::string& user, std::string& password);
+    std::string EncodeLogin(const std::string& token, const std::string& user, bool isDefault);
+    std::string EncodeSession(bool authenticated, const std::string& user, bool isDefault);
     std::string EncodeError(Core::ErrorCode code);     // {"ok":false,"err":"PUMP_COOLDOWN"}
 
     /// 200 for success, 4xx for refused requests, 500 for internal errors.

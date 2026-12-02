@@ -54,6 +54,7 @@ namespace CE::App
     Firmware::Firmware(const Profile& profile)
         : _profile(profile),
           _clock(profile.ntpServer),
+          _auth(_hasher, _store, [] { return static_cast<uint32_t>(millis() / 1000); }),
           _wifi(profile.wifiSsid, profile.wifiPassword),
           _http(profile.httpPort, _log),
           _server(_http, _commands, _log),
@@ -236,6 +237,9 @@ namespace CE::App
         _rest.SetInfoProvider([this] { return ReadDeviceInfo(); });
 
         UpdateSnapshot();  // so a REST read before the first control loop already has data
+        _auth.Load();
+        _http.SetAuth(&_auth);
+        _server.SetAuth(&_auth);
         if (!_http.Begin() || !_server.Begin() || !_rest.Begin() || !_web.Begin() || !_ota.Begin())  // start, then register /ws/v1 and /api/v1/...
         {
             _log.Log(Core::LogLevel::Error, kTag, "HTTP server failed to start");

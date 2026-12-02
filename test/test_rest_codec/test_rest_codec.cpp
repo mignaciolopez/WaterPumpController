@@ -385,4 +385,64 @@ TEST(RestCodecLogTest, LibraryLinesAreMarkedAndTheFirmwaresOwnAreNot)
     EXPECT_TRUE(doc["lines"][1]["system"].as<bool>());
 }
 
+TEST(RestCodecLoginTest, ALoginBodyHasAUserAndAPassword)
+{
+    std::string user, password;
+    const std::string ok = R"({"user":"admin","password":"s3cret"})";
+    EXPECT_EQ(DecodeLoginBody(ok.c_str(), ok.size(), user, password), ErrorCode::None);
+    EXPECT_EQ(user, "admin");
+    EXPECT_EQ(password, "s3cret");
+}
+
+TEST(RestCodecLoginTest, ARefusedLoginBody)
+{
+    std::string user, password;
+    auto decode = [&](const std::string& body) { return DecodeLoginBody(body.c_str(), body.size(), user, password); };
+    EXPECT_EQ(decode("nope"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode(R"({"user":"admin"})"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode(R"({"user":"admin","password":5})"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode(R"({"user":"admin","password":"x","extra":1})"), ErrorCode::UnknownField);
+}
+
+TEST(RestCodecLoginTest, ThePasswordBodyMayLeaveTheUserOut)
+{
+    std::string current, user = "old", password;
+    const std::string body = R"({"current":"admin","password":"newpass"})";
+    EXPECT_EQ(DecodePasswordBody(body.c_str(), body.size(), current, user, password), ErrorCode::None);
+    EXPECT_EQ(current, "admin");
+    EXPECT_EQ(password, "newpass");
+    EXPECT_TRUE(user.empty());
+
+    const std::string withUser = R"({"current":"admin","password":"newpass","user":"tank"})";
+    EXPECT_EQ(DecodePasswordBody(withUser.c_str(), withUser.size(), current, user, password), ErrorCode::None);
+    EXPECT_EQ(user, "tank");
+
+    const std::string missing = R"({"password":"newpass"})";
+    EXPECT_EQ(DecodePasswordBody(missing.c_str(), missing.size(), current, user, password), ErrorCode::BadRequest);
+}
+
+TEST(RestCodecLoginTest, TheAnswersCarryTheTokenAndTheSession)
+{
+    const auto login = Parse(EncodeLogin("abc", "admin", true));
+    EXPECT_TRUE(login["ok"].as<bool>());
+    EXPECT_STREQ(login["token"], "abc");
+    EXPECT_TRUE(login["isDefault"].as<bool>());
+
+    const auto session = Parse(EncodeSession(true, "admin", false));
+    EXPECT_TRUE(session["authenticated"].as<bool>());
+    EXPECT_FALSE(session["isDefault"].as<bool>());
+
+    const auto none = Parse(EncodeSession(false, "", false));
+    EXPECT_FALSE(none["authenticated"].as<bool>());
+    EXPECT_FALSE(none.containsKey("user"));                  // nothing about the account for someone not logged in
+}
+
+TEST(RestCodecLoginTest, TheNewErrorsMapToTheRightHttpStatus)
+{
+    EXPECT_EQ(HttpStatus(ErrorCode::Unauthorized), 401);
+    EXPECT_EQ(HttpStatus(ErrorCode::TooManyAttempts), 429);
+    EXPECT_STREQ(ErrorCodeName(ErrorCode::Unauthorized), "UNAUTHORIZED");
+    EXPECT_STREQ(ErrorCodeName(ErrorCode::TooManyAttempts), "TOO_MANY_ATTEMPTS");
+}
+
 #include "../support/Main.h"

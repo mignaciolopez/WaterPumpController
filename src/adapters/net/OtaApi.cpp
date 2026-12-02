@@ -49,6 +49,7 @@ namespace CE::Adapters
     {
         OtaApi* self = static_cast<OtaApi*>(req->user_ctx);
         self->_http.LogRequest(req, nullptr);
+        if (!self->_http.Authorized(req)) return self->_http.Deny(req);
 
         const esp_partition_t* target = esp_ota_get_next_update_partition(nullptr);
         if (target == nullptr) return self->Fail(req, 500, "no slot to write the update to");

@@ -7,6 +7,7 @@
 #include <functional>
 #include <string>
 
+#include "core/Auth.h"
 #include "core/ports/ILog.h"
 
 namespace CE::Adapters
@@ -42,7 +43,19 @@ namespace CE::Adapters
 
         /// Sends a JSON answer and logs "<METHOD> <uri> -> <status>" (the body too for writes and errors).
         /// `allowAnyOrigin` adds Access-Control-Allow-Origin: * (only for public, read-only documents).
-        esp_err_t Respond(httpd_req_t* req, int status, const std::string& body, bool allowAnyOrigin = false);
+        /// `hideBody`: an answer that holds a secret (a session token): it is not written to the log.
+        esp_err_t Respond(httpd_req_t* req, int status, const std::string& body, bool allowAnyOrigin = false, bool hideBody = false);
+
+        /// The login that protects the writes, the log and the updates. Without one nothing is allowed.
+        void SetAuth(Core::Auth* auth) { _auth = auth; }
+        Core::Auth* Auth() const { return _auth; }
+
+        /// The session token of the request ("Authorization: Bearer <token>"), "" when it has none.
+        static std::string BearerToken(httpd_req_t* req);
+
+        /// True when the request carries a live session. Otherwise it is answered 401 at once: return what Deny returns.
+        bool Authorized(httpd_req_t* req) const;
+        esp_err_t Deny(httpd_req_t* req);
 
         /// Whether the web page's routine reads (GET info, state, settings, wifi: repeated every few seconds) are written
         /// to the log. Off by default; errors are always logged.
@@ -60,6 +73,7 @@ namespace CE::Adapters
         Core::ILog& _log;
         httpd_handle_t _handle = nullptr;
         std::function<void(int)> _onClose;
+        Core::Auth* _auth = nullptr;
         std::atomic<bool> _logRoutineRequests{false};
 
         bool Quiet(const httpd_req_t* req) const;   // a request that is not logged unless asked for

@@ -153,6 +153,8 @@ The table in `src/core/Settings.cpp` is the source of truth; this table must mat
 | `HIGH_LEVEL` | Tank is full, the pump will not start |
 | `PUMP_FAULT` | Pump is in fault (clock not synced, or inconsistent level sensors) |
 | `NOT_AVAILABLE` | The device does not have that feature (for example no pump) |
+| `UNAUTHORIZED` | `settings.set` from a connection without a live session (connect with `/ws/v1?token=<token>`, the token `POST /api/v1/login` gives) |
+| `TOO_MANY_ATTEMPTS` | Too many wrong logins in a row (REST `/login` only) |
 | `INTERNAL` | Unexpected device error |
 
 ## Clients and connections

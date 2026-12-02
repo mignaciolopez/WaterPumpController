@@ -234,6 +234,113 @@ namespace CE::Adapters::OpenApi
             }
         }
 
+        // The operations that need a login: they can answer 401 and say which scheme they use.
+        void RequireLogin(const JsonObject paths, const char* path, const char* method)
+        {
+            const JsonObject operation = paths[path][method].as<JsonObject>();
+            operation["security"].add<JsonObject>()["session"].to<JsonArray>();
+            JsonResponse(operation["responses"].as<JsonObject>(), "401", "Not logged in, or the session ended (UNAUTHORIZED)", "Error");
+        }
+
+        void BuildLoginPaths(const JsonObject paths)
+        {
+            {
+                const JsonObject post = paths["/login"]["post"].to<JsonObject>();
+                post["operationId"] = "login";
+                post["tags"].add("auth");
+                post["summary"] = "Log in";
+                post["description"] = "Gives a session token: send it as Authorization: Bearer <token> (WebSocket: /ws/v1?token=<token>). "
+                                      "admin / admin until changed. A session ends after 30 minutes unused. 5 wrong attempts: wait a minute.";
+                RequestBody(post, "LoginRequest", "The user and the password");
+                const JsonObject responses = post["responses"].to<JsonObject>();
+                JsonResponse(responses, "200", "Logged in", "Login");
+                JsonResponse(responses, "400", "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)", "Error");
+                JsonResponse(responses, "401", "Wrong user or password (UNAUTHORIZED)", "Error");
+                JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "429", "Too many wrong attempts: wait a minute (TOO_MANY_ATTEMPTS)", "Error");
+            }
+            {
+                const JsonObject post = paths["/logout"]["post"].to<JsonObject>();
+                post["operationId"] = "logout";
+                post["tags"].add("auth");
+                post["summary"] = "Log out";
+                post["description"] = "Ends the session of the token sent. Always answers ok.";
+                JsonResponse(post["responses"].to<JsonObject>(), "200", "Logged out", "Ok");
+            }
+            {
+                const JsonObject get = paths["/session"]["get"].to<JsonObject>();
+                get["operationId"] = "getSession";
+                get["tags"].add("auth");
+                get["summary"] = "Is the token a live session?";
+                get["description"] = "Whether the token is a live session.";
+                JsonResponse(get["responses"].to<JsonObject>(), "200", "The session", "Session");
+            }
+            {
+                const JsonObject post = paths["/password"]["post"].to<JsonObject>();
+                post["operationId"] = "changePassword";
+                post["tags"].add("auth");
+                post["summary"] = "Change the user and the password";
+                post["description"] = "Needs a login and the current password (401 also means it is wrong). Kept as a salted hash. Other sessions end.";
+                RequestBody(post, "PasswordRequest", "The current password, the new one and, optionally, a new user");
+                const JsonObject responses = post["responses"].to<JsonObject>();
+                JsonResponse(responses, "200", "Changed", "Ok");
+                JsonResponse(responses, "400", "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)", "Error");
+                JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "422", "Password not 6 to 64 characters, or a bad user name (INVALID_VALUE)", "Error");
+                JsonResponse(responses, "500", "It could not be saved (INTERNAL)", "Error");
+                RequireLogin(paths, "/password", "post");
+            }
+
+            RequireLogin(paths, "/settings", "put");
+            RequireLogin(paths, "/log", "get");
+            RequireLogin(paths, "/restart", "post");
+            RequireLogin(paths, "/remote", "put");
+            RequireLogin(paths, "/wifi", "put");
+            RequireLogin(paths, "/firmware", "post");
+        }
+
+        void BuildLoginSchemas(const JsonObject schemas)
+        {
+            {
+                const JsonObject login = schemas["LoginRequest"].to<JsonObject>();
+                login["type"] = "object";
+                login["additionalProperties"] = false;
+                Required(login, {"user", "password"});
+                const JsonObject p = login["properties"].to<JsonObject>();
+                Property(p, "user", "string", "The user name (admin until changed).");
+                Property(p, "password", "string", "The password (admin until changed).");
+            }
+            {
+                const JsonObject login = schemas["Login"].to<JsonObject>();
+                login["type"] = "object";
+                Required(login, {"ok", "token", "user", "isDefault"});
+                const JsonObject p = login["properties"].to<JsonObject>();
+                Property(p, "ok", "boolean", "true");
+                Property(p, "token", "string", "The session token.");
+                Property(p, "user", "string", "The user name.");
+                Property(p, "isDefault", "boolean", "The password is still admin.");
+            }
+            {
+                const JsonObject session = schemas["Session"].to<JsonObject>();
+                session["type"] = "object";
+                Required(session, {"authenticated"});
+                const JsonObject p = session["properties"].to<JsonObject>();
+                Property(p, "authenticated", "boolean", "The token is a live session.");
+                Property(p, "user", "string", "The user name. Only when authenticated.");
+                Property(p, "isDefault", "boolean", "The password is still the default. Only when authenticated.");
+            }
+            {
+                const JsonObject request = schemas["PasswordRequest"].to<JsonObject>();
+                request["type"] = "object";
+                request["additionalProperties"] = false;
+                Required(request, {"current", "password"});
+                const JsonObject p = request["properties"].to<JsonObject>();
+                Property(p, "current", "string", "The current password.");
+                Property(p, "password", "string", "The new password: 6 to 64 characters.");
+                Property(p, "user", "string", "New user name; left out: it stays.");
+            }
+        }
+
         // ---------------------------------------------------------------- schemas
 
         void BuildPumpState(const JsonObject schemas)
@@ -596,11 +703,13 @@ namespace CE::Adapters::OpenApi
         info["version"] = kApiVersion;
         info["description"] = "Reads and controls a water tank pump. The same data and commands are available as a WebSocket at "
                               "/ws/v1, which also pushes events. Unknown paths answer 404 and wrong methods 405, as the same "
-                              "error JSON. There is no authentication: use it only on a trusted network.";
+                              "error JSON. Reads (but the log) and the pump need no login; the other writes do (POST /login). Plain HTTP: use it on a trusted network.";
 
         doc["servers"].add<JsonObject>()["url"] = "/api/v1";
 
-        BuildPaths(doc["paths"].to<JsonObject>());
+        const JsonObject paths = doc["paths"].to<JsonObject>();
+        BuildPaths(paths);
+        BuildLoginPaths(paths);
 
         const JsonObject schemas = doc["components"]["schemas"].to<JsonObject>();
         BuildPumpState(schemas);
@@ -610,6 +719,12 @@ namespace CE::Adapters::OpenApi
         BuildLog(schemas);
         BuildWifi(schemas);
         BuildRemote(schemas);
+        BuildLoginSchemas(schemas);
+
+        const JsonObject session = doc["components"]["securitySchemes"]["session"].to<JsonObject>();
+        session["type"] = "http";
+        session["scheme"] = "bearer";
+        session["description"] = "The token POST /login gives.";
 
         // One allocation of exactly the size: a string that grows by pushing characters doubles its buffer (32 KB, then 64 KB
         // while the old one is still held), and a device that has started WiFi does not always have that in one piece. This

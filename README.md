@@ -322,7 +322,7 @@ reduce the noise.
 
 ## Web page and updates over WiFi
 
-Open `http://<device-ip>/` in any browser (no login: keep the device on a trusted network).
+Open `http://<device-ip>/` (or `http://Bomba.local/`) in any browser. The **Status** and **Manual** pages and the pump switch need no login; press **Log in** (top right) to get **Settings**, **Log** and **Firmware**. The first user is `admin` with the password `admin`: change it in *Settings > General > Account* (a bar reminds you while it is the default).
 
 - **Status**: water level, the XKC sensors, the pump (with an **on/off switch**), temperature and humidity, the device, and the **WiFi** widget: network, address, latency to the router (every 5 s) and signal strength. It updates live.
 - **Settings**, in four sub tabs: **Pump** (the buttons, the mode, the night box and the pump settings), **Sensors** (the sensor node and the sensors' settings), **Network** (WiFi and the watchdog) and **General** (time zone, log, language). The form is built from `/api/v1/openapi.json`; one button saves all of it.
@@ -384,8 +384,12 @@ request (one HTTP task), so the page pauses; the pump is already off by then.
 - **Fail-safe defaults:** the relay is off at boot; faults turn the pump off; the pump logic does not need the
   network.
 - **Mains wiring:** have it done by a qualified person.
-- **No authentication.** Anyone who can reach the board on your network can read its state and switch the pump,
-  over REST and over the WebSocket. Keep it on a trusted network and **never expose port 80 to the internet**.
+- **Login, but no encryption.** Reading the state and switching the pump need no login; changing settings, the WiFi or the
+  sensor node, restarting, updating the firmware and reading the log do (REST and WebSocket alike). The password is kept as a
+  salted PBKDF2 hash, a session ends after 30 minutes unused, and 5 wrong attempts lock the login for a minute. The connection is
+  **plain HTTP**: the password and the session token can be read by anyone who listens on the network, so keep the boards on a
+  trusted network and **never expose port 80 to the internet** (HTTPS with a certificate the browsers accept is not done yet).
+  See `docs/rest-api.md` (Security).
   Write requests must send `Content-Type: application/json` and the board sends no CORS headers, which stops a web
   page on another site from using REST, but does not stop tools or other devices on your network.
 - **WiFi password** lives in `include/secrets.h` (git-ignored). Do not commit it.

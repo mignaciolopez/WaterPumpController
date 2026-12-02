@@ -49,6 +49,10 @@ namespace CE::Adapters
             {"/api/v1/restart",  HTTP_POST, &RestApi::OnRestart,     this},
             {"/api/v1/remote",   HTTP_PUT,  &RestApi::OnRemotePut,   this},
             {"/api/v1/wifi",     HTTP_PUT,  &RestApi::OnWifiPut,     this},
+            {"/api/v1/login",    HTTP_POST, &RestApi::OnLogin,       this},
+            {"/api/v1/logout",   HTTP_POST, &RestApi::OnLogout,      this},
+            {"/api/v1/session",  HTTP_GET,  &RestApi::OnSession,     this},
+            {"/api/v1/password", HTTP_POST, &RestApi::OnPassword,    this},
         };
 
         for (const httpd_uri_t& route : routes)
@@ -74,6 +78,7 @@ namespace CE::Adapters
     esp_err_t RestApi::OnLog(httpd_req_t* req)
     {
         RestApi* self = Self(req);
+        if (!self->_http.Authorized(req)) return self->_http.Deny(req);
         // Not logged: the page asks every 2 seconds and would fill the log with its own requests.
         if (!self->_logBuffer) return self->Reply(req, Core::ErrorCode::Internal);
 
@@ -108,12 +113,12 @@ namespace CE::Adapters
 
     esp_err_t RestApi::OnPump(httpd_req_t* req)
     {
-        return Self(req)->HandleWrite(req, RestCodec::DecodePumpBody);
+        return Self(req)->HandleWrite(req, RestCodec::DecodePumpBody, false);   // the pump may be switched without a login
     }
 
     esp_err_t RestApi::OnSettingsPut(httpd_req_t* req)
     {
-        return Self(req)->HandleWrite(req, RestCodec::DecodeSettingsBody);
+        return Self(req)->HandleWrite(req, RestCodec::DecodeSettingsBody, true);
     }
 
     bool RestApi::HasJsonContentType(httpd_req_t* req) const
@@ -159,6 +164,7 @@ namespace CE::Adapters
     esp_err_t RestApi::OnRestart(httpd_req_t* req)
     {
         RestApi* self = Self(req);
+        if (!self->_http.Authorized(req)) return self->_http.Deny(req);
 
         // A body is required (an empty JSON object, {}) with the JSON content type, like every other write: a web page on
         // another site cannot send that without the browser asking this device first.
@@ -185,6 +191,7 @@ namespace CE::Adapters
     esp_err_t RestApi::OnRemotePut(httpd_req_t* req)
     {
         RestApi* self = Self(req);
+        if (!self->_http.Authorized(req)) return self->_http.Deny(req);
 
         std::string body;
         const bool bodyRead = ReadBody(req, body);
@@ -214,6 +221,7 @@ namespace CE::Adapters
     esp_err_t RestApi::OnWifiPut(httpd_req_t* req)
     {
         RestApi* self = Self(req);
+        if (!self->_http.Authorized(req)) return self->_http.Deny(req);
 
         std::string body;
         const bool bodyRead = ReadBody(req, body);
@@ -242,8 +250,9 @@ namespace CE::Adapters
     }
 
     template <typename Decoder>
-    esp_err_t RestApi::HandleWrite(httpd_req_t* req, Decoder decode)
+    esp_err_t RestApi::HandleWrite(httpd_req_t* req, Decoder decode, const bool needsLogin)
     {
+        if (needsLogin && !_http.Authorized(req)) return _http.Deny(req);
         std::string body;
         const bool bodyRead = ReadBody(req, body);
 
@@ -291,5 +300,86 @@ namespace CE::Adapters
     {
         const std::string body = result == Core::ErrorCode::None ? RestCodec::EncodeOk() : RestCodec::EncodeError(result);
         return _http.Respond(req, RestCodec::HttpStatus(result), body);
+    }
+
+    // ---- the login
+
+    bool RestApi::ReadSecretBody(httpd_req_t* req, std::string& body, esp_err_t& answered)
+    {
+        const bool bodyRead = ReadBody(req, body);   // never logged: it holds a password
+
+        if (!HasJsonContentType(req))
+        {
+            answered = _http.Respond(req, 415, RestCodec::EncodeError(Core::ErrorCode::BadRequest));
+            return false;
+        }
+        if (!bodyRead)
+        {
+            httpd_resp_set_hdr(req, "Connection", "close");
+            answered = Reply(req, Core::ErrorCode::BadRequest);
+            return false;
+        }
+        return true;
+    }
+
+    esp_err_t RestApi::OnLogin(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+        Core::Auth* auth = self->_http.Auth();
+        if (auth == nullptr) return self->Reply(req, Core::ErrorCode::NotAvailable);
+
+        std::string body;
+        esp_err_t answered = ESP_OK;
+        if (!self->ReadSecretBody(req, body, answered)) return answered;
+
+        std::string user, password;
+        const Core::ErrorCode error = RestCodec::DecodeLoginBody(body.c_str(), body.size(), user, password);
+        if (error != Core::ErrorCode::None) return self->Reply(req, error);
+
+        std::string token;
+        switch (auth->Login(user, password, token))
+        {
+            case Core::LoginResult::Ok:
+                return self->_http.Respond(req, 200, RestCodec::EncodeLogin(token, auth->User(), auth->IsDefault()), false, true);
+            case Core::LoginResult::Locked:
+                return self->Reply(req, Core::ErrorCode::TooManyAttempts);
+            case Core::LoginResult::WrongCredentials:
+                break;
+        }
+        return self->Reply(req, Core::ErrorCode::Unauthorized);
+    }
+
+    esp_err_t RestApi::OnLogout(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+        if (self->_http.Auth() != nullptr) self->_http.Auth()->Logout(HttpServer::BearerToken(req));
+        return self->_http.Respond(req, 200, RestCodec::EncodeOk());
+    }
+
+    esp_err_t RestApi::OnSession(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+        Core::Auth* auth = self->_http.Auth();
+        const bool authenticated = auth != nullptr && auth->Check(HttpServer::BearerToken(req));
+        return self->_http.Respond(req, 200, RestCodec::EncodeSession(authenticated, authenticated ? auth->User() : std::string(),
+                                                                       authenticated && auth->IsDefault()));
+    }
+
+    esp_err_t RestApi::OnPassword(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+        if (!self->_http.Authorized(req)) return self->_http.Deny(req);
+        Core::Auth* auth = self->_http.Auth();
+
+        std::string body;
+        esp_err_t answered = ESP_OK;
+        if (!self->ReadSecretBody(req, body, answered)) return answered;
+
+        std::string current, user, password;
+        const Core::ErrorCode error = RestCodec::DecodePasswordBody(body.c_str(), body.size(), current, user, password);
+        if (error != Core::ErrorCode::None) return self->Reply(req, error);
+        if (user.empty()) user = auth->User();      // only the password changes
+
+        return self->Reply(req, auth->Change(HttpServer::BearerToken(req), current, user, password));
     }
 }

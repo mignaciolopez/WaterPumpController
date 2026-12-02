@@ -34,6 +34,10 @@ namespace CE::Adapters
         /// Registers the endpoint (the server must be started).
         [[nodiscard]] bool Begin();
 
+        /// A client that connects with ?token=<session> may change settings (settings.set); the others may only read and
+        /// switch the pump.
+        void SetAuth(Core::Auth* auth) { _auth = auth; }
+
         void Send(uint32_t clientId, const std::string& message) override;
         void Broadcast(const std::string& message) override;
 
@@ -47,6 +51,7 @@ namespace CE::Adapters
         esp_err_t HandleFrame(httpd_req_t* req);
         void OnText(int clientId, const char* text, size_t length);
         void OnClosed(int socketFd);
+        bool IsLoggedIn(int clientId) const;
         void Queue(int clientId, const std::string& message);
         void SendFrame(int clientId, const std::string& message);
         void LogMessage(const char* what, int clientId, const char* text, size_t length);
@@ -55,5 +60,7 @@ namespace CE::Adapters
         CommandQueue& _commands;
         Core::ILog& _log;
         std::vector<int> _clients;  // only touched in the HTTP server task
+        std::vector<std::pair<int, std::string>> _tokens;   // the session each client connected with ("" = none)
+        Core::Auth* _auth = nullptr;
     };
 }

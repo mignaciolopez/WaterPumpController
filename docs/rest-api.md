@@ -21,6 +21,10 @@ request/response calls. Nothing is pushed to the client; for live updates use th
 | `GET` | `/api/v1/log?after=N` | - | Recent log lines (up to 100 newer than line N) |
 | `POST` | `/api/v1/firmware` | raw firmware file (`application/octet-stream`) | Installs it: pump off for 5 min, restart, test, rollback on failure |
 | `GET` | `/api/v1/openapi.json` | - | The OpenAPI description of this API (see below) |
+| `POST` | `/api/v1/login` | `{"user":"admin","password":"admin"}` | Starts a session: `{"ok":true,"token":"..","user":"admin","isDefault":true}` |
+| `POST` | `/api/v1/logout` | `{}` | Ends the session of the token sent |
+| `GET` | `/api/v1/session` | - | `{"authenticated":true,"user":"admin","isDefault":true}`: is the token sent a live session? |
+| `POST` | `/api/v1/password` | `{"current":"..","password":"..","user":".."}` | Changes the password (and, optionally, the user). Needs a login and the current password |
 
 Write requests (`POST`, `PUT`) must send `Content-Type: application/json` and a body of at most 512 bytes.
 
@@ -132,6 +136,8 @@ error status and a body `{"ok":false,"err":"<CODE>"}`. The codes are the same as
 | 405 | `BAD_REQUEST` | Wrong method for an existing path (for example `GET /api/v1/pump`) |
 | 422 | `INVALID_VALUE` | Not an integer, out of range, or breaks the rule between settings |
 | 404 | `NOT_AVAILABLE` | The device has no pump |
+| 401 | `UNAUTHORIZED` | No login (or the session ended) for a request that needs one; on `/login` a wrong user or password; on `/password` a wrong current password |
+| 429 | `TOO_MANY_ATTEMPTS` | 5 wrong logins in a row: the login waits one minute |
 | 409 | `PUMP_COOLDOWN`, `PUMP_TOO_SOON`, `HIGH_LEVEL`, `PUMP_FAULT` | The pump refused the request |
 | 500 | `INTERNAL` | Device error, queue full, or no answer within 2 seconds |
 
@@ -158,8 +164,18 @@ is answered. Writes also show the request body, and any answer other than a succ
 ```
 
 ## Security
-There is **no authentication**: anyone who can reach the device on the network can read the state and
-control the pump. Run it only on a network you trust, and do not expose port 80 to the internet.
+**Login.** Without one, anyone who can reach the device can read the state, the settings, the WiFi and the sensor node, and
+switch the pump (`POST /pump`). These need a login: changing settings (`PUT /settings`), the WiFi (`PUT /wifi`) and the sensor
+node (`PUT /remote`), `POST /restart`, `POST /firmware` and `GET /log`. `POST /login` gives a token; send it with each request as
+`Authorization: Bearer <token>`. The first user is `admin` with the password `admin` until it is changed (`POST /password`, which
+asks for the current password; 6 to 64 characters; the user may use letters, digits and `. _ -`). The password is kept only as a
+salted PBKDF2-HMAC-SHA256 hash (5000 rounds), never as text. A session ends after 30 minutes without use, at `POST /logout`, at a
+restart or when the password changes (the other sessions); at most 4 sessions at once. After 5 wrong logins in a row `POST /login`
+answers `429` for a minute. A forgotten password is cleared by erasing the flash (`pio run -t erase`, which also removes the WiFi
+settings) and uploading again.
+
+**The connection is plain HTTP**: the password and the token cross the network unencrypted, so anybody who can listen on it can
+read them. Run the device only on a network you trust, and do not expose port 80 to the internet. (HTTPS is not implemented.)
 
 Write requests require `Content-Type: application/json`. A web page on another site cannot send that with a
 simple cross-site request, and the device does not allow cross-origin requests (no CORS headers), so browsers

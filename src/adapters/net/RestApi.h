@@ -77,13 +77,20 @@ namespace CE::Adapters
         static esp_err_t OnRestart(httpd_req_t* req);
         static esp_err_t OnRemotePut(httpd_req_t* req);
         static esp_err_t OnWifiPut(httpd_req_t* req);
+        static esp_err_t OnLogin(httpd_req_t* req);
+        static esp_err_t OnLogout(httpd_req_t* req);
+        static esp_err_t OnSession(httpd_req_t* req);
+        static esp_err_t OnPassword(httpd_req_t* req);
 
         /// Reads the request body (up to RestCodec::kMaxBodyBytes). False when it is missing or too large.
         static bool ReadBody(httpd_req_t* req, std::string& body);
 
         // Reads the body, decodes it and, if valid, runs the command.
         template <typename Decoder>
-        esp_err_t HandleWrite(httpd_req_t* req, Decoder decode);
+        esp_err_t HandleWrite(httpd_req_t* req, Decoder decode, bool needsLogin);
+
+        // Reads a JSON body for the login routes (never logged: it holds a password). Answers by itself when it cannot.
+        bool ReadSecretBody(httpd_req_t* req, std::string& body, esp_err_t& answered);
 
         bool HasJsonContentType(httpd_req_t* req) const;
         esp_err_t Submit(httpd_req_t* req, const Core::Command& command);

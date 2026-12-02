@@ -16,6 +16,8 @@ namespace CE::Core
             case ErrorCode::HighLevel:      return "HIGH_LEVEL";
             case ErrorCode::PumpFault:      return "PUMP_FAULT";
             case ErrorCode::NotAvailable:   return "NOT_AVAILABLE";
+            case ErrorCode::Unauthorized:   return "UNAUTHORIZED";
+            case ErrorCode::TooManyAttempts: return "TOO_MANY_ATTEMPTS";
             case ErrorCode::Internal:       return "INTERNAL";
         }
         return "INTERNAL";

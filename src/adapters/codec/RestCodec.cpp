@@ -101,6 +101,67 @@ namespace CE::Adapters::RestCodec
         return Serialize(doc);
     }
 
+    namespace
+    {
+        // The object {name: text, ...} with only the allowed names; the required ones must be text.
+        ErrorCode ReadTexts(const char* body, const size_t length, const std::vector<std::pair<const char*, std::string*>>& fields,
+                            const size_t required)
+        {
+            JsonDocument doc;
+            if (deserializeJson(doc, body, length) || !doc.is<JsonObject>()) return ErrorCode::BadRequest;
+
+            const JsonObject object = doc.as<JsonObject>();
+            for (const JsonPair pair : object)
+            {
+                bool known = false;
+                for (const auto& field : fields) known = known || std::string(pair.key().c_str()) == field.first;
+                if (!known) return ErrorCode::UnknownField;
+            }
+
+            for (size_t i = 0; i < fields.size(); ++i)
+            {
+                const JsonVariant value = object[fields[i].first];
+                if (value.isNull() && i >= required) continue;
+                if (!value.is<const char*>()) return ErrorCode::BadRequest;
+                *fields[i].second = value.as<const char*>();
+            }
+            return ErrorCode::None;
+        }
+    }
+
+    ErrorCode DecodeLoginBody(const char* body, const size_t length, std::string& user, std::string& password)
+    {
+        return ReadTexts(body, length, {{"user", &user}, {"password", &password}}, 2);
+    }
+
+    ErrorCode DecodePasswordBody(const char* body, const size_t length, std::string& current, std::string& user, std::string& password)
+    {
+        user.clear();
+        return ReadTexts(body, length, {{"current", &current}, {"password", &password}, {"user", &user}}, 2);
+    }
+
+    std::string EncodeLogin(const std::string& token, const std::string& user, const bool isDefault)
+    {
+        JsonDocument doc;
+        doc["ok"] = true;
+        doc["token"] = token;
+        doc["user"] = user;
+        doc["isDefault"] = isDefault;
+        return Serialize(doc);
+    }
+
+    std::string EncodeSession(const bool authenticated, const std::string& user, const bool isDefault)
+    {
+        JsonDocument doc;
+        doc["authenticated"] = authenticated;
+        if (authenticated)
+        {
+            doc["user"] = user;
+            doc["isDefault"] = isDefault;
+        }
+        return Serialize(doc);
+    }
+
     std::string EncodeRemote(const RemoteStatus& status)
     {
         JsonDocument doc;
@@ -234,6 +295,8 @@ namespace CE::Adapters::RestCodec
             case ErrorCode::HighLevel:      return 409;
             case ErrorCode::PumpFault:      return 409;
             case ErrorCode::NotAvailable:   return 404;
+            case ErrorCode::Unauthorized:   return 401;
+            case ErrorCode::TooManyAttempts: return 429;
             case ErrorCode::Internal:       return 500;
         }
         return 500;

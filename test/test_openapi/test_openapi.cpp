@@ -94,7 +94,7 @@ TEST(OpenApiDocumentTest, DescribesExactlyTheEndpointsTheDeviceServes)
         for (const JsonPairConst method : path.value().as<JsonObjectConst>())
             operations.insert(std::string(method.key().c_str()) + " " + path.key().c_str());
 
-    const std::set<std::string> expected = {"get /state", "get /settings", "put /settings", "post /pump",
+    const std::set<std::string> expected = {"get /state", "get /settings", "put /settings", "post /pump", "post /login", "post /logout", "get /session", "post /password",
                                             "get /openapi.json", "get /info", "get /log", "post /firmware", "get /wifi", "put /wifi", "get /remote", "put /remote", "post /restart"};
     EXPECT_EQ(operations, expected);
 }
@@ -183,7 +183,7 @@ TEST(OpenApiDocumentTest, TheErrorCodesAreTheOnesTheDeviceSends)
     for (const ErrorCode code : kErrorCodes) expected.insert(ErrorCodeName(code));
 
     EXPECT_EQ(Strings(Schema(doc, "Error")["properties"]["err"]["enum"]), expected);
-    EXPECT_EQ(expected.size(), 10u);
+    EXPECT_EQ(expected.size(), 12u);
 }
 
 TEST(OpenApiDocumentTest, ThePumpModesAndFaultsAreTheOnesTheDeviceSends)
@@ -219,7 +219,7 @@ TEST(OpenApiDocumentTest, TheWriteEndpointsListTheStatusCodesTheyReallyUse)
     };
 
     EXPECT_EQ(codes("/pump", "post"), (std::set<std::string>{"200", "400", "404", "409", "415", "500"}));
-    EXPECT_EQ(codes("/settings", "put"), (std::set<std::string>{"200", "400", "415", "422", "500"}));
+    EXPECT_EQ(codes("/settings", "put"), (std::set<std::string>{"200", "400", "401", "415", "422", "500"}));
     EXPECT_EQ(codes("/state", "get"), (std::set<std::string>{"200"}));
 }
 

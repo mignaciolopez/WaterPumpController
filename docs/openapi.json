@@ -3,7 +3,7 @@
   "info": {
     "title": "WaterPumpController REST API",
     "version": "1.0.0",
-    "description": "Reads and controls a water tank pump. The same data and commands are available as a WebSocket at /ws/v1, which also pushes events. Unknown paths answer 404 and wrong methods 405, as the same error JSON. There is no authentication: use it only on a trusted network."
+    "description": "Reads and controls a water tank pump. The same data and commands are available as a WebSocket at /ws/v1, which also pushes events. Unknown paths answer 404 and wrong methods 405, as the same error JSON. Reads (but the log) and the pump need no login; the other writes do (POST /login). Plain HTTP: use it on a trusted network."
   },
   "servers": [
     {
@@ -121,8 +121,23 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not logged in, or the session ended (UNAUTHORIZED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
       }
     },
     "/pump": {
@@ -299,8 +314,23 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not logged in, or the session ended (UNAUTHORIZED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
       }
     },
     "/restart": {
@@ -352,8 +382,23 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not logged in, or the session ended (UNAUTHORIZED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
       }
     },
     "/remote": {
@@ -455,8 +500,23 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not logged in, or the session ended (UNAUTHORIZED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
       }
     },
     "/wifi": {
@@ -548,8 +608,23 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not logged in, or the session ended (UNAUTHORIZED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
       }
     },
     "/log": {
@@ -582,8 +657,23 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not logged in, or the session ended (UNAUTHORIZED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
       }
     },
     "/openapi.json": {
@@ -606,6 +696,211 @@
             }
           }
         }
+      }
+    },
+    "/login": {
+      "post": {
+        "operationId": "login",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Log in",
+        "description": "Gives a session token: send it as Authorization: Bearer <token> (WebSocket: /ws/v1?token=<token>). admin / admin until changed. A session ends after 30 minutes unused. 5 wrong attempts: wait a minute.",
+        "requestBody": {
+          "required": true,
+          "description": "The user and the password",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Login"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong user or password (UNAUTHORIZED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong attempts: wait a minute (TOO_MANY_ATTEMPTS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logout": {
+      "post": {
+        "operationId": "logout",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Log out",
+        "description": "Ends the session of the token sent. Always answers ok.",
+        "responses": {
+          "200": {
+            "description": "Logged out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session": {
+      "get": {
+        "operationId": "getSession",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Is the token a live session?",
+        "description": "Whether the token is a live session.",
+        "responses": {
+          "200": {
+            "description": "The session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/password": {
+      "post": {
+        "operationId": "changePassword",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change the user and the password",
+        "description": "Needs a login and the current password (401 also means it is wrong). Kept as a salted hash. Other sessions end.",
+        "requestBody": {
+          "required": true,
+          "description": "The current password, the new one and, optionally, a new user",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Password not 6 to 64 characters, or a bad user name (INVALID_VALUE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "It could not be saved (INTERNAL)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the session ended (UNAUTHORIZED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
       }
     }
   },
@@ -861,6 +1156,8 @@
               "HIGH_LEVEL",
               "PUMP_FAULT",
               "NOT_AVAILABLE",
+              "UNAUTHORIZED",
+              "TOO_MANY_ATTEMPTS",
               "INTERNAL"
             ]
           }
@@ -1659,6 +1956,100 @@
             "description": "An IPv4 address such as 192.168.100.50, a name such as Tanque.local, or empty for none."
           }
         }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "user",
+          "password"
+        ],
+        "properties": {
+          "user": {
+            "type": "string",
+            "description": "The user name (admin until changed)."
+          },
+          "password": {
+            "type": "string",
+            "description": "The password (admin until changed)."
+          }
+        }
+      },
+      "Login": {
+        "type": "object",
+        "required": [
+          "ok",
+          "token",
+          "user",
+          "isDefault"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "true"
+          },
+          "token": {
+            "type": "string",
+            "description": "The session token."
+          },
+          "user": {
+            "type": "string",
+            "description": "The user name."
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "The password is still admin."
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": [
+          "authenticated"
+        ],
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "description": "The token is a live session."
+          },
+          "user": {
+            "type": "string",
+            "description": "The user name. Only when authenticated."
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "The password is still the default. Only when authenticated."
+          }
+        }
+      },
+      "PasswordRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "current",
+          "password"
+        ],
+        "properties": {
+          "current": {
+            "type": "string",
+            "description": "The current password."
+          },
+          "password": {
+            "type": "string",
+            "description": "The new password: 6 to 64 characters."
+          },
+          "user": {
+            "type": "string",
+            "description": "New user name; left out: it stays."
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token POST /login gives."
       }
     }
   }

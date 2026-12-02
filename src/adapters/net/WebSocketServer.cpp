@@ -100,6 +100,14 @@ namespace CE::Adapters
         const int clientId = httpd_req_to_sockfd(req);
         if (std::find(_clients.begin(), _clients.end(), clientId) == _clients.end()) _clients.push_back(clientId);
 
+        std::string token;
+        char query[64];
+        char value[48];
+        if (httpd_req_get_url_query_str(req, query, sizeof query) == ESP_OK && httpd_query_key_value(query, "token", value, sizeof value) == ESP_OK)
+            token = value;
+        _tokens.erase(std::remove_if(_tokens.begin(), _tokens.end(), [clientId](const auto& entry) { return entry.first == clientId; }), _tokens.end());
+        _tokens.emplace_back(clientId, token);
+
         char address[48];
         HttpServer::PeerAddress(clientId, address, sizeof(address));
         char message[96];
@@ -150,6 +158,12 @@ namespace CE::Adapters
             return;
         }
 
+        if (decoded.command.type == Core::CommandType::SettingsSet && !IsLoggedIn(clientId))
+        {
+            Send(static_cast<uint32_t>(clientId), CodecV1::EncodeError(decoded.command.id, Core::ErrorCode::Unauthorized));
+            return;
+        }
+
         Incoming incoming;
         incoming.clientId = static_cast<uint32_t>(clientId);
         incoming.command = decoded.command;
@@ -158,8 +172,17 @@ namespace CE::Adapters
             Send(static_cast<uint32_t>(clientId), CodecV1::EncodeError(decoded.command.id, Core::ErrorCode::Internal));
     }
 
+    bool WebSocketServer::IsLoggedIn(const int clientId) const
+    {
+        if (_auth == nullptr) return false;
+        for (const auto& entry : _tokens)
+            if (entry.first == clientId) return _auth->Check(entry.second);
+        return false;
+    }
+
     void WebSocketServer::OnClosed(const int socketFd)  // server task
     {
+        _tokens.erase(std::remove_if(_tokens.begin(), _tokens.end(), [socketFd](const auto& entry) { return entry.first == socketFd; }), _tokens.end());
         const auto it = std::find(_clients.begin(), _clients.end(), socketFd);
         if (it == _clients.end()) return;  // a plain HTTP connection
 
