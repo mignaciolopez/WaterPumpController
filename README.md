@@ -1,8 +1,8 @@
 # WaterPumpController
 
-Firmware for an **ESP32** that keeps a water tank filled. It watches the water level with two level sensors
-and an ultrasonic distance sensor, switches a pump through a relay, and can be read and controlled over
-**WiFi** (REST API and WebSocket).
+Firmware for **ESP32** boards that keep a water tank filled. One kind of board switches the pump through a relay; another kind
+is a **sensor node** next to the tank that measures the water level, the weather and the level switches. Both serve a web
+page, a **REST API** and a **WebSocket** over WiFi, and update themselves over WiFi.
 
 > **Safety.** This controls a pump, possibly on mains voltage. Have the mains side wired by a qualified person,
 > and do not rely on this firmware as your only protection against overflow or a dry-running pump. See
@@ -11,16 +11,22 @@ and an ultrasonic distance sensor, switches a pump through a relay, and can be r
 ## Contents
 
 - [What it does](#what-it-does)
+- [The devices](#the-devices)
 - [How the pump is controlled](#how-the-pump-is-controlled)
+- [The sensor node](#the-sensor-node)
+- [The battery](#the-battery)
 - [Hardware](#hardware)
-  - [Tested sensors](#tested-sensors)
+  - [Tested parts](#tested-parts)
   - [Wiring](#wiring)
+  - [Status LED](#status-led)
 - [Getting started](#getting-started)
 - [Using it](#using-it)
+  - [The web page](#the-web-page)
   - [REST API](#rest-api)
   - [WebSocket](#websocket)
   - [Settings](#settings)
   - [What the serial console shows](#what-the-serial-console-shows)
+- [Updating the firmware](#updating-the-firmware)
 - [Troubleshooting](#troubleshooting)
 - [Safety and security](#safety-and-security)
 - [Development](#development)
@@ -29,101 +35,206 @@ and an ultrasonic distance sensor, switches a pump through a relay, and can be r
 
 ## What it does
 
-- Starts the pump when the **low** level sensor stops seeing water, and stops it when the **high** sensor sees
-  water.
-- Protects the pump: minimum run and rest times, a maximum run time followed by a cooldown, and a safe stop when
-  the sensors disagree or the clock is not available.
-- Measures the water level with an ultrasonic sensor (median-filtered) and reports it. The distance sensor does
-  **not** control the pump.
-- Serves a **REST API** and a **WebSocket** (live pump state and level) from the board itself.
-- Stores its settings and the pump state in flash, so cooldown survives a reboot.
-- Watches the network: it pings the router regularly, reconnects WiFi when needed and restarts the board as a
-  last resort. The pump logic does not depend on the network.
+- **Controls a pump** from the two XKC_Y23 level switches, from the water level, or from both, or only by hand (setting
+  `pumpMode`), with night hours, confirmation times and the pump's own safety limits.
+- **Measures the water level** with an A02YYUW ultrasonic sensor (median-filtered) and shows it as a percentage of the full tank,
+  with marks for the start and stop levels. It also reports air temperature and humidity (DHT11/DHT22) and, on a device that has
+  one, the **battery** charge.
+- **Splits the work between two boards:** a *sensor node* with the sensors, and a *pump board* with the relay that takes the node's
+  readings over WiFi. A board with everything on it also works.
+- **Serves a web page** (Status, Settings, Guide, Log, Firmware) in English and Spanish, a **REST API** and a **WebSocket** with live
+  events. Reading and switching the pump need no login; changing settings, reading the log and updating need one.
+- **Updates over WiFi** with a test period and an automatic return to the previous firmware if the new one fails.
+- **Stores** its settings and the pump state in flash, so the cooldown survives a reboot.
+- **Watches the network:** it pings the router, reconnects WiFi and restarts the board as a last resort. The pump logic does not
+  depend on the network, except that the time limits need the clock.
+- **Answers to a name** (`Bomba.local`, `Tanque.local`, ...) with mDNS, so the address does not have to be remembered.
+
+## The devices
+
+Each PlatformIO environment builds one **profile** (`src/app/profiles/`): which parts a board has, on which pins, and its name.
+
+| Environment | Role | Name | What it has |
+|---|---|---|---|
+| `esp32u-devkit` | Pump board | `Bomba.local` | Relay (GPIO 25), status LED (32 / 33 / 22). Takes the sensors from the node |
+| `esp32-devkit-v1` | Pump board (a second ESP32 DevKit V1) | `Esp32.local` | Same as the above, plus the battery on GPIO 34 (divider ratio 2) |
+| `esp32-c3-supermini` | Sensor node | `Tanque.local` | XKC_Y23 low / high (GPIO 3 / 4), A02YYUW (trigger 6, echo 7), DHT11 (GPIO 5), battery on GPIO 2 (divider ratio 2). No relay |
+| `example-sensor-node` | Example, not for production | `Sensores.local` | Sensors only on an ESP32 DevKit (GPIO 26, 27, 19, 18, 21) and the LED |
+
+Every part is optional in a profile: a pin of `kNoPin` (or a sensor type of `None`) means the board does not have it, and everything
+that depends on it is left out (see [Profiles](#profiles-choosing-what-a-board-has)). `GET /api/v1/info` carries a `features`
+object, so the web page shows only what exists.
 
 ## How the pump is controlled
 
-The pump acts **only on the two XKC_Y23 level sensors** (plus its own safety limits below). The distance sensor only
-reports the level, in the log and through the API; it never starts or stops the pump.
+The setting **`pumpMode`** (also a selector in Settings > Pump) says who starts and stops the pump:
+
+| Mode | Starts | Stops |
+|---|---|---|
+| 0 Manual | only by hand | the XKC high sensor, the time limits |
+| 1 XKC | the low sensor stops seeing water | the high sensor sees water |
+| 2 Level | the level is at or below `minLevelCm` (at night, `criticalLevelCm`) | the level is at or above `levelStopPercent` of the full tank; the XKC sensors are ignored |
+| 3 XKC and level | as XKC; while the XKC sensors are unavailable (node lost, not confirmed yet), as Level | as XKC; as Level while they are unavailable |
+
+- **Confirmation:** an XKC reading must hold for `xkcConfirmS` seconds, and in the level modes the level must stay past the start or
+  stop level for `levelConfirmS` seconds, before the pump acts. A shorter glitch does nothing.
+- **Night:** between `nightStartHour` and `nightEndHour` (local time, `utcOffsetHours`), **every automatic start** needs
+  `pumpAtNight = 1`. By hand the pump can always be started. In the level modes the start level at night is `criticalLevelCm`
+  instead of `minLevelCm`.
+- **Level modes need a level:** a level missing for more than `levelLostStopS` seconds (the distance sensor or the node does not
+  answer) stops a running pump. A pump board without a distance sensor takes the level from the sensor node.
+- **Safety limits, in every mode:**
 
 | Situation | What happens |
 |---|---|
-| Low sensor reports **no water** | The pump starts (if allowed, see below) |
-| High sensor reports **water** | The pump stops at once |
-| Pump has run `pumpMaxTimeOnM` minutes (default 20) | Forced stop, then **cooldown** for `pumpCooldownTimeM` minutes (default 60): no start until it ends |
+| Pump has run `pumpMaxTimeOnM` minutes (default 20) | Forced stop, then **cooldown** for `pumpCooldownTimeM` minutes (default 60): no start until it ends. Also in manual mode |
 | Stop requested within `pumpMinRunS` (10 s) of starting | Refused (`PUMP_TOO_SOON`) so the pump does not cycle. Safety stops are never delayed |
 | Start requested within `pumpMinRestartS` (10 s) of stopping | Refused (`PUMP_TOO_SOON`) |
-| High sensor wet while the low sensor is dry | **Fault `sensorInconsistent`**: pump off. Usually the two sensors are swapped or one is broken. Clears by itself when the readings make sense |
+| The high sensor sees water | Start refused (`HIGH_LEVEL`) and a running pump stops |
+| High sensor wet while the low one is dry | **Fault `sensorInconsistent`**: pump off. Usually the two sensors are swapped or one is broken. Clears by itself when the readings make sense |
 | Clock not synced yet (first ~30 s after boot) | **Fault `noTime`**: pump off. Clears by itself when the time arrives |
+| The sensor node does not answer for `remoteTimeoutS` | Pump **stopped and kept off**, even in manual mode, until it answers again |
+| A firmware update is being installed | Pump switched off and locked out for 5 minutes (counts as a cooldown) |
+| Restart | The relay is off first thing at boot; the pump counts as stopped, so the restart delay and any cooldown still apply |
 
-Other rules worth knowing:
+`pumpMaxTimeOnM` and `pumpCooldownTimeM` have a minimum of 1, so the cooldown cannot be switched off.
 
-- The relay is switched **off first thing at boot**. After a reboot the pump counts as stopped, so the restart delay
-  and any cooldown still apply.
-- The distance sensor **cannot start or stop the pump**. Only the XKC_Y23 sensors, the safety limits, or a manual command do.
-  The night mode and the early stop by the distance sensor are switched off; the settings
-  `criticalLevelCm`, `minLevelCm`, `nightStartHour` and `nightEndHour` are still accepted and reported but
-  **currently unused**. (`heightCm` and `filteredDistanceOffsetCm` still define the reported level.)
-- If the distance sensor fails, the level just becomes unknown (`null`). The pump keeps working from the XKC_Y23
-  sensors.
-- **Blind zone:** the A02YYUW cannot measure closer than 3 cm (or farther than 450 cm): it just gives no echo. So the
-  firmware watches the readings **before** that happens. A reading within 2 cm of the limit (5 cm or less) is kept as
-  a normal measurement, and if the sensor then goes silent, the water is taken to be inside the blind zone: the
-  distance is reported as 3 cm (a level of `heightCm - 3`, full) and stays so while the silence lasts. This is only
-  believed while the **low** XKC_Y23 sensor sees water; if that one is dry, silence is a failure and the level is
-  `null`, so a dead sensor is never mistaken for a full tank. If the board restarts while the water is already in
-  the blind zone there is no earlier reading, so silence while the **high** XKC_Y23 sensor sees water is also read
-  as "blind zone". Silence after an ordinary reading (say 90 cm) is always a failure.
+### The level scale
+
+The level is `heightCm - (distance + filteredDistanceOffsetCm)`, clamped. The tank is **100 % full at the closest the sensor can
+read plus `distanceMarginCm`**: 100 % is `heightCm - 3 - distanceMarginCm` for the A02YYUW (it cannot read closer than 3 cm or farther
+than 450 cm). The page shows the level as a percentage of that, with marks for the critical, minimum and stop levels.
+
+The level readings carry only the reading (`cm`, `distanceCm`): the tank's scale is **not sent with every reading**. It is in the
+settings of the device that has the distance sensor (`heightCm`, `distanceMarginCm`, `minLevelCm`, `criticalLevelCm`,
+`levelStopPercent`), and the sensor's range comes with the state (`sensor`). A client reads the settings when it starts and when the
+Settings page opens. A pump board that takes its level from a sensor node gets those values from the node (see
+[The sensor node](#the-sensor-node)) and uses them, for the marks and for the level modes.
+
+When the sensor measures a distance larger than `heightCm` (compared in whole centimetres), `heightCm` does not fit the tank: the
+level shows 0 % and the page warns. A level above `heightCm` is allowed, with that warning.
+
+### Blind zone
+
+The A02YYUW cannot measure closer than 3 cm: it just gives no echo. So the firmware watches the readings **before** that happens. A
+reading within 2 cm of the limit (5 cm or less) is kept as a normal measurement, and if the sensor then goes silent, the water is
+taken to be inside the blind zone: the distance is reported as 3 cm (a full tank) and stays so while the silence lasts. This is
+believed only while the **low** XKC sensor sees water; if that one is dry, silence is a failure and the level is unknown. If the
+board restarts while the water is already in the blind zone there is no earlier reading, so silence while the **high** XKC sensor
+sees water is also read as "blind zone". Silence after an ordinary reading (say 90 cm) is always a failure. If the distance sensor
+fails, the level becomes unknown (`null`); in the XKC mode the pump keeps working from the XKC sensors.
+
+## The sensor node
+
+A board whose profile has `remoteSensors` (the pump boards do) can take the **water level, the weather and the XKC states** from
+another device, the *sensor node*. In **Settings > Sensors > Sensor node** enter the node's IPv4 address or its name
+(`Tanque.local`) and press Save. The address is kept in flash.
+
+- The board asks the node's `GET /api/v1/state` every `remotePollS` seconds (default 5). The level, weather and XKC cards appear on
+  its Status page as soon as the node has answered and behave like local ones: when a value is unknown they keep the last one, dimmed,
+  with a spinner.
+- The XKC states are the node's *confirmed* ones (the node applies `xkcConfirmS` itself), and the pump follows them in automatic mode.
+- **If the node stops answering** for longer than `remoteTimeoutS` (10 s by default; it must stay above `remotePollS`) the pump is
+  **stopped and kept off**, even in manual mode, and runs again by itself once the node answers. With an address set the pump needs the
+  node's sensors: it cannot be started by hand while they are unknown. Clear the address to use the pump by hand alone.
+- Polling pauses while the board installs a firmware.
+- Each device keeps **its own settings**. The sensors' settings (`heightCm`, `minLevelCm`, `criticalLevelCm`, `levelStopPercent`,
+  `distanceMarginCm`, `filteredDistanceOffsetCm`, `radarDelayS`, `medianWindow`, `weatherDelayS`, `xkcConfirmS`) belong to the node and
+  are changed there. On the board they are greyed out, **show the node's real values** (the page links to the node) and are read-only.
+  A setting that nothing owns (the pump settings on the node, the battery settings on a board without a battery) is greyed out and
+  empty. Settings that do not apply to a device are greyed out, never hidden.
+- **How the board gets the node's settings:** it reads them from the node's `GET /api/v1/settings` (a) when it starts and until a read
+  succeeds, (b) when the Settings page opens (`GET /api/v1/remote/settings?refresh=1`), and (c) when the node says they changed: the
+  node's state carries `settingsRev`, a number that changes whenever the node's settings change, and the board reads them again when it
+  sees a new one (within one `remotePollS`). The board keeps the last copy **in flash**, so after a restart it uses it (as old) until
+  the node answers; the level modes use that copy. Each new copy is announced to the pages connected to the board as the event
+  `remote.settings`.
+- A sensor a board has itself is never replaced by the node's.
+
+## The battery
+
+A device whose profile has a battery pin (`batteryPin`, with `batteryDividerRatio`) measures a **1S Li-ion / LiPo cell** on an ADC1 pin
+through a voltage divider. It shows a **Battery** card on its Status page (percent, voltage and a bar from red to yellow to green) and a
+**Battery** tab in Settings. The SuperMini sensor node (GPIO 2) and the DevKit V1 profile (GPIO 34) have it; the other profiles do not.
+
+- **Circuit:** battery + - R1 - **pin** - R2 - GND, with a 100 nF capacitor from the pin to GND and the battery's negative on the board's
+  GND. Two equal 100 kOhm resistors give a ratio of 2 (`batteryDividerRatio`): the pin sees at most 2.1 V at 4.2 V. Use an ADC1 pin (the
+  second ADC does not work with WiFi on). Take the voltage at the battery's terminals, never at a charger's 5 V input. GPIO 2 of the
+  ESP32-C3 is a strapping pin: with no battery connected the lower resistor pulls it low, which can affect booting.
+- **Measurement:** every `batteryReadS` seconds the average of 16 samples times the divider ratio, plus `batteryCalibrationMv` (to make
+  it match a multimeter; a fixed offset, not a ratio).
+- **Percent:** from the Li-ion curve: 4.20 V = 100 %, 3.95 = 75, 3.80 = 50, 3.70 = 25, 3.50 = 5, 3.30 = 0, straight lines between
+  the points. It is the charge of a resting cell: while charging the reading is higher than the real charge, and charging itself is not
+  detected.
+- **Status:** `ok`, `low` (at or below `batteryLowPercent`), `critical` (at or below `batteryCriticalPercent`), `none` (below 2 V: no
+  battery connected) or `unknown` (no reading yet). The state carries it in a `battery` block and the `tank.battery` event.
 
 ## Hardware
 
-- **Board:** ESP-32U development board (a generic 38-pin ESP32 DevKit with the ESP-32U module; PlatformIO board `esp32dev`). Other ESP32 boards should work with a new profile
-  (see [Development](#development)); only the ESP-32U board has been tested.
-- **Relay module** driving the pump (the firmware drives it **active HIGH**: GPIO high = pump on).
-- **Two XKC_Y23 contactless level sensors** (low and high).
-- **One A02YYUW ultrasonic distance sensor.**
-- Optional: **a DHT11 (or DHT22)** temperature/humidity sensor. A profile without one simply has no weather.
+- **Pump board:** an ESP32 development board (tested: the ESP-32U DevKit, `esp32dev`) and a **relay module** driving the pump (the
+  firmware drives it **active HIGH**: GPIO high = pump on).
+- **Sensor node:** an ESP32 (tested: the ESP32-C3 SuperMini, HW-466AB) with **two XKC_Y23 contactless level sensors** (low and high),
+  **one A02YYUW ultrasonic distance sensor** and optionally **a DHT11 (or DHT22)**.
+- Optional: an RGB status LED on the pump board, a battery with a voltage divider.
 - A 2.4 GHz WiFi network and internet access for the time (NTP).
 
-### Tested sensors
+### Tested parts
 
-| Sensor | Role | Status |
+| Part | Role | Status |
 |---|---|---|
-| XKC_Y23 (contactless liquid level) x2 | Low and high level | **Tested on the board** |
-| A02YYUW ultrasonic, pulse (trigger/echo) mode | Water level by distance | **Tested on the board** (default in the profile) |
-| A02YYUW ultrasonic, UART mode | Same, over a serial port | Implemented; the frame parser is unit tested, but **not tested on hardware** |
-| DHT11 temperature/humidity (DHT22 also supported in the profile) | Air temperature and humidity at the tank | Implemented and unit tested (readings, validation, publishing); **not yet tested on this board**. The same driver is ported from the earlier `WaterTank` project |
+| ESP-32U DevKit (`esp32u-devkit`) | Pump board | Tested |
+| ESP32-C3 SuperMini (`esp32-c3-supermini`) | Sensor node | In use |
+| ESP32 DevKit V1 (`esp32-devkit-v1`) | Second pump board, battery test | Tested with the battery on GPIO 34 |
+| XKC_Y23 (contactless liquid level) x2 | Low and high level | Tested |
+| A02YYUW ultrasonic, pulse (trigger/echo) mode | Water level by distance | Tested (default in the profiles) |
+| A02YYUW ultrasonic, UART mode | Same, over a serial port | Implemented, frame parser unit tested, **not tested on hardware** |
+| DHT11 temperature/humidity (DHT22 also supported) | Air temperature and humidity | In use on the sensor node |
+| Battery divider on an ADC pin | Battery voltage | Tested on the DevKit V1 |
 
 ### Wiring
 
-Pins come from `src/app/profiles/Esp32UDevKit.h`.
+Pins come from the profiles in `src/app/profiles/`.
 
-| Function | ESP32 GPIO | Connects to | Notes |
+**Pump board** (`Esp32UDevKit.h`, `Esp32DevKitV1.h`):
+
+| Function | GPIO | Connects to | Notes |
 |---|---|---|---|
 | Pump relay | **25** | Relay module input | Active HIGH. Off at boot |
-| XKC_Y23 **Low** | **26** | Sensor output | Input with pull-up; the firmware reads **LOW = water detected** |
-| XKC_Y23 **High** | **27** | Sensor output | Same as above |
-| A02YYUW **TX** | **19** | ESP32 RX | The sensor's TX goes to GPIO 19 (echo) |
-| A02YYUW **RX** | **18** | ESP32 TX | The sensor's RX goes to GPIO 18 (trigger) |
 | Status LED **red** | **32** | LED red leg, through **150 Ohm** | Common cathode: the LED's long leg to GND |
 | Status LED **green** | **33** | LED green leg, through **100 Ohm** | |
 | Status LED **blue** | **22** | LED blue leg, through **100 Ohm** | |
-| DHT11 **data** | **21** | Sensor data pin | Optional. Not GPIO 12: it is a strapping pin, and the DHT's pull-up kept the board from booting. The module needs a pull-up on the data line (most DHT breakout boards have one; a bare sensor needs about 4.7-10 kOhm to 3.3 V) |
+| Battery (DevKit V1 profile) | **34** | Divider middle point | Input only, ADC1 |
 
-```
-                  +-------------------+
-   Relay IN  <----+ GPIO25            |
-   XKC Low   ---->+ GPIO26            |
-   XKC High  ---->+ GPIO27   ESP32    |
-   A02YYUW TX --->+ GPIO19  (ESP-32U) |
-   A02YYUW RX <---+ GPIO18            |
-   DHT11 data <-->+ GPIO21            |
-   3V3 / 5V / GND +-------------------+   (each module on the supply its datasheet asks for;
-                                           all grounds joined)
-```
+**Sensor node** (`Esp32C3SuperMini.h`):
 
-### Distance sensor mode (PWM or UART)
+| Function | GPIO | Notes |
+|---|---|---|
+| XKC_Y23 low / high | 3 / 4 | Input with pull-up; the firmware reads **LOW = water detected** |
+| A02YYUW trigger (ESP TX) / echo (ESP RX) | 6 / 7 | Pulse mode |
+| DHT11 data | 5 | The module needs a pull-up on the data line (most breakout boards have one; a bare sensor needs about 4.7-10 kOhm to 3.3 V) |
+| Battery | 2 | ADC1; a strapping pin (see [The battery](#the-battery)) |
+| **Reserved** for a future RGB LED (red, green, blue) | 0 / 1 / 10 | Nothing wired; the LED pins are `kNoPin` |
 
-The A02YYUW is wired the same way in both modes (its TX to GPIO 19, its RX to GPIO 18). The mode is fixed inside the module (a resistor on its board). UART was tried on the sealed unit and it answers the trigger pulse instead, so the profile (`distanceSensor` in `src/app/profiles/Esp32UDevKit.h`) is `A02YYUW_PWM`; set `A02YYUW_UART` to try a module that streams. In UART mode the sensor sends a frame (`0xFF`, high, low, checksum; millimetres) about ten times a second, read at 9600 baud 8N1. Every 10 seconds the log shows how many bytes and frames arrived: `[A02YYUW] UART 10s: 40 bytes, 10 frames, 0 bad checksums ...`. If the log says bytes arrive but no frame is valid, or nothing arrives, set `A02YYUW_PWM` back. If nothing arrives for 3 seconds the firmware also sends the byte `0x01` once per reading (some modules answer only when asked).
+Avoid GPIO 8 and 9 (strapping; 9 is the BOOT button, 8 the on-board LED) and 18 and 19 (USB). The console is the USB serial port. To
+flash it the first time, hold BOOT while plugging in the USB cable.
+
+**Distance sensor mode (PWM or UART).** The A02YYUW is wired the same way in both modes (its TX to the ESP's RX pin, its RX to the ESP's
+TX pin). The mode is fixed inside the module (a resistor on its board). UART was tried on the sealed unit and it answers the trigger
+pulse instead, so the profiles use `A02YYUW_PWM`; set `A02YYUW_UART` (and `distanceSerial`, 1 or 2) to try a module that streams. In
+UART mode the sensor sends a frame (`0xFF`, high, low, checksum; millimetres) about ten times a second at 9600 baud 8N1. Every 10
+seconds the log shows how many bytes and frames arrived. If bytes arrive but no frame is valid, or nothing arrives, set `A02YYUW_PWM`
+back.
+
+**Placement and signals:**
+
+- **Low sensor:** at the water level where the pump should **start**. **High sensor:** where it should **stop**. The low sensor must
+  always be at or below the high one. If they are swapped the pump reports a `sensorInconsistent` fault and stays off.
+- **Distance sensor:** on top of the tank, looking down at the water.
+- **Signal levels:** ESP32 GPIOs are **3.3 V** and are not 5 V tolerant. Check what voltage each module powers on and outputs, and use
+  a level shifter or divider where needed. **VIN** on a DevKit is the 5 V pin; **3V3** is the regulator's output, never feed 5 V to it.
+- **XKC_Y23 polarity:** variants differ. This firmware expects the output to go **LOW when it detects water**. If yours is the opposite,
+  the change belongs in `src/adapters/sensors/XKC_Y23.cpp`.
+- **Relay:** the module must switch on when the GPIO is **HIGH**. If yours is active LOW, change `src/adapters/actuators/RelaySwitch.cpp`.
 
 ### Status LED
 
@@ -138,36 +249,21 @@ The A02YYUW is wired the same way in both modes (its TX to GPIO 19, its RX to GP
 | **Green and blue, breathing** | All fine and the **pump is running**: the light fades slowly from green to blue and back |
 | **Green, steady** | All fine |
 
-The three colours are dimmed with PWM so they can be mixed and faded (a small task of its own keeps the blinking and the breathing smooth): yellow is full red plus some green, and the pump's breathing is a cross-fade from green to blue (`ledYellowGreen` in the profile, 0 to 255; lower it if the yellow looks green). Use the same GPIO pins as before. The resistors differ per colour because the LED chips differ: red drops about 2 V, green and blue about 3 V, so at 3.3 V the red one needs a larger resistor (150 Ohm, about 8 mA) than green and blue (100 Ohm). Keep every channel under about 10 mA. The web page's **Manual** tab (English and Spanish) shows this table.
-
-Higher rows win. Missing sensor data is not reported during the startup grace period (30 s plus the time the first readings take: a full median window of distance readings, or one weather period), and not while the LED is blue because there is no WiFi. A device without a weather sensor never shows the weather fault. For a common-anode LED (long leg to 3.3 V) set `ledCommonAnode` to `true` in the profile; to leave the LED out set the three pins to `kNoPin`.
-
-Placement:
-
-- **Low sensor:** at the water level where the pump should **start**. **High sensor:** where it should **stop**.
-  The low sensor must always be at or below the high one. If they are swapped the pump reports a
-  `sensorInconsistent` fault and stays off.
-- **Distance sensor:** on top of the tank, looking down at the water. The firmware computes
-  `level = tank height - (distance + offset)`.
-- **Signal levels:** ESP32 GPIOs are **3.3 V** and are not 5 V tolerant. Check what voltage each module powers on and
-  outputs, and use a level shifter or divider where needed.
-- **XKC_Y23 polarity:** variants of this sensor differ. This firmware expects the output to go **LOW when it detects
-  water**. If yours is the opposite, the change belongs in `src/adapters/sensors/XKC_Y23.cpp`.
-- **Relay:** the module must switch on when the GPIO is **HIGH**. If yours is active LOW, change
-  `src/adapters/actuators/RelaySwitch.cpp`.
-
-To use the **UART** version of the distance sensor, set `distanceSensor` to `DistanceSensorType::A02YYUW_UART` in
-the profile, and wire the sensor's TX to the profile's `distanceRxPin` (and RX to `distanceTxPin`). `distanceSerial`
-(1 or 2) picks the serial port.
+Higher rows win. Missing sensor data is not reported during the startup grace period (30 s plus the time the first readings take), and
+not while the LED is yellow because there is no WiFi. A device without a weather sensor never shows the weather fault. The three
+colours are dimmed with PWM so they can be mixed and faded: yellow is full red plus some green (`ledYellowGreen` in the profile, 0 to
+255; lower it if the yellow looks green) and the pump's breathing is a cross-fade from green to blue. The resistors differ per colour
+because the LED chips differ (red drops about 2 V, green and blue about 3 V): keep every channel under about 10 mA. For a common-anode
+LED set `ledCommonAnode` to `true`; to leave the LED out set the three pins to `kNoPin`. The Guide tab of the web page shows this table.
 
 ## Getting started
 
 ### 1. Requirements
 
 - [PlatformIO](https://platformio.org/) (CLI or the VS Code / CLion plugin).
-- A USB cable to the board.
-- Optional, for the unit tests on your PC: a C++ compiler on the PATH. On Windows,
-  `winget install BrechtSanders.WinLibs.POSIX.UCRT` works.
+- A USB cable to the board (a bad cable causes brownouts and failed updates).
+- Optional, for the unit tests on your PC: a C++ compiler on the PATH. On Windows, `winget install BrechtSanders.WinLibs.POSIX.UCRT`
+  works.
 
 ### 2. WiFi credentials
 
@@ -186,67 +282,101 @@ cp include/secrets.h.template include/secrets.h        (Linux / macOS)
 ### 3. Build and upload
 
 ```
-pio run -e esp32u-devkit -t upload
-pio device monitor            # 115200 baud, to watch the log
+pio run -e esp32u-devkit -t upload          # or esp32-devkit-v1, esp32-c3-supermini, example-sensor-node
+pio device monitor                          # 115200 baud, to watch the log
 ```
+
+`platformio.ini` can fix the serial port of an environment (`upload_port`, `monitor_port`) so the right board is used for the profile
+you are on.
 
 ### 4. First boot
 
-- The relay is switched off, the sensors are read and WiFi connects (a few seconds; an `AUTH_EXPIRE` line during the
-  first reconnects is normal).
-- The pump stays in a `noTime` fault for about 30 seconds until the clock is synchronized. Then you see
-  `Fault cleared`, and the pump may start if the low sensor is dry.
-- The board's IP address appears in the log (`STA IP: 192.168.x.y`). Everything below uses it, or the board's name: each board announces itself on the LAN with mDNS (`hostname` in its profile): `Bomba.local` for the ESP-32U pump board and `Tanque.local` for the SuperMini sensor node. Windows, macOS, iOS and recent Android resolve `.local` names; if a device does not, use the IP address (reserve it in the router so it stays the same).
-- Set your time zone with `utcOffsetHours` (default -3, UTC-3) so that the clock and the logs match your day.
+- The relay is switched off, the sensors are read and WiFi connects (a few seconds; an `AUTH_EXPIRE` line during the first reconnects
+  is normal).
+- The pump stays in a `noTime` fault for about 30 seconds until the clock is synchronized. Then you see `Fault cleared`.
+- The board's IP address appears in the log (`STA IP: 192.168.x.y`), or use its name: `Bomba.local`, `Esp32.local`, `Tanque.local`
+  (mDNS: Windows, macOS, iOS and recent Android resolve `.local` names; if a device does not, use the IP address and reserve it in the
+  router so it stays the same).
+- Open the page, press **Log in** (`admin` / `admin`) and change the password in *Settings > General > Account*. Set your time zone with
+  `utcOffsetHours` (default -3).
 
 ## Using it
 
-Replace `192.168.100.247` with your board's address. Both interfaces use port **80**.
+### The web page
+
+Open `http://<device-ip>/` (or `http://Bomba.local/`) in any browser.
+
+- **Status**: the water level (with the start and stop marks), the XKC sensors, the pump (with an **on/off switch**), temperature and
+  humidity, the **battery**, the device, and the **WiFi** widget (network, address, latency to the router every 5 s, signal). It
+  updates live. A card appears only if the device has that part.
+- **Guide**: what the LED means, what each value on Status is, how the pump decides; after login also the settings explained one by
+  one, the account, updating, the log and troubleshooting. English and Spanish.
+- **Login** (top right): the first user is `admin` with the password `admin`. After login **Settings**, **Log** and **Firmware**
+  appear. Reading the state and switching the pump need no login.
+- **Settings**, in sub tabs: **Pump** (the pump control, mode, night box and pump settings), **Sensors** (the sensor node and the sensors'
+  settings), **Battery** (only on a device that has one), **Network** (WiFi and the watchdog) and **General** (time zone, log, language
+  and the account). The form is built from `/api/v1/openapi.json`; one button saves all of it.
+- **Firmware**: choose a firmware file and install it, and restart the device.
+- **Log**: the device's latest messages, updated every 2 seconds, each with the date and time of day in the device's local time (`2026-12-03 14:32:07`; `+00:00:05`, the time since start, for lines written before the clock was set). `GET /api/v1/log` carries `ms` (uptime) and, once the clock is set, `time` (Unix seconds, UTC). It carries the same lines as the serial monitor: the firmware's own and
+  those of the Arduino libraries and the ESP-IDF (marked `"system": true`); not the boot ROM's text or a crash report. Debug lines, REST
+  calls and library lines can each be hidden; the last two are device settings (`logRoutineRequests`, `logLibraryLines`), so with them
+  off the device does not write those lines at all, to the serial monitor either.
+
+The top bar stays visible while scrolling. The page checks the device every second; without an answer it shows a large red **Not
+connected** bar and greys out the last values, and reconnects by itself. After a firmware update the page notices that its build differs
+from the device's and reloads. The page starts in the browser's language; change it in *Settings > General*. To add a language, add its
+texts to the `ES` table at the top of the script in `web/index.html` and a choice to the selector.
+
+**WiFi from the Settings tab:** `include/secrets.h` holds the network the firmware starts with. *Settings > Network* (or
+`PUT /api/v1/wifi`) joins another one: the device tries it for 30 seconds; if it connects, it is saved and survives restarts, otherwise
+the device returns to the previous network, so a typo cannot cut it off. The password is never shown again or written to the log.
 
 ### REST API
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/state` | Pump state and water level |
-| `GET` | `/api/v1/settings` | All settings |
-| `POST` | `/api/v1/pump` | Body `{"on":true}` switches the pump (safety rules still apply) |
-| `PUT` | `/api/v1/settings` | Body `{"minLevelCm":60,...}` changes settings (all or nothing) |
-| `GET` | `/api/v1/openapi.json` | The API describes itself (OpenAPI 3): endpoints, shapes, error codes, settings and their limits |
+Replace `192.168.100.247` with your board's address. Both interfaces use port **80**. The full list, bodies and errors are in
+[docs/rest-api.md](docs/rest-api.md); the device describes itself at `/api/v1/openapi.json` (copy in
+[docs/openapi.json](docs/openapi.json)).
+
+| Method | Path | Login | Purpose |
+|---|---|---|---|
+| `GET` | `/api/v1/state` | no | Pump state, water level, weather, XKC sensors, battery |
+| `GET` | `/api/v1/settings` | no | All settings |
+| `POST` | `/api/v1/pump` | no | Body `{"on":true}` switches the pump (safety rules still apply) |
+| `PUT` | `/api/v1/settings` | **yes** | Changes settings (all or nothing) |
+| `GET` | `/api/v1/info` | no | Firmware, features, update state, uptime, memory |
+| `GET` / `PUT` | `/api/v1/wifi` | read: no, write: **yes** | The WiFi connection; join another network |
+| `GET` / `PUT` | `/api/v1/remote` | read: no, write: **yes** | The sensor node the device takes its sensors from |
+| `GET` | `/api/v1/remote/settings` | no | The sensor node's settings as this board holds them (`?refresh=1` reads them again from the node) |
+| `GET` | `/api/v1/log?after=N` | **yes** | Recent log lines |
+| `POST` | `/api/v1/restart` | **yes** | Restarts the device |
+| `POST` | `/api/v1/firmware` | **yes** | Installs a firmware file (raw body) |
+| `POST` | `/api/v1/login`, `/logout`, `/password`; `GET` `/session` | see text | Session: `{"user":..,"password":..}` gives a token for `Authorization: Bearer <token>` |
+| `GET` | `/api/v1/openapi.json` | no | The API describes itself (OpenAPI 3) |
 
 Windows PowerShell (note: plain `curl` is an alias for `Invoke-WebRequest` there):
 
 ```powershell
 Invoke-RestMethod http://192.168.100.247/api/v1/state
 Invoke-RestMethod -Method Post -Uri http://192.168.100.247/api/v1/pump -ContentType 'application/json' -Body '{"on":true}'
-Invoke-RestMethod -Method Put  -Uri http://192.168.100.247/api/v1/settings -ContentType 'application/json' -Body '{"pumpMaxTimeOnM":15}'
+$r = Invoke-RestMethod -Method Post -Uri http://192.168.100.247/api/v1/login -ContentType 'application/json' -Body '{"user":"admin","password":"admin"}'
+Invoke-RestMethod -Method Put -Uri http://192.168.100.247/api/v1/settings -ContentType 'application/json' -Headers @{Authorization="Bearer $($r.token)"} -Body '{"pumpMaxTimeOnM":15}'
 ```
 
-Linux / macOS / Git Bash:
-
-```
-curl http://192.168.100.247/api/v1/state
-curl -X POST http://192.168.100.247/api/v1/pump -H "Content-Type: application/json" -d '{"on":true}'
-```
-
-`GET /api/v1/state` looks like this (`level.cm` is `null` while the level is unknown; `sensor` is the range the
-distance sensor can measure, in cm of distance, so a client can scale its display; `weather` is only present when a
-DHT sensor is configured and its values are `null` until the first valid reading):
+`GET /api/v1/state` looks like this (`level.cm` is `null` while the level is unknown; blocks appear only for what the device has;
+`weather` and `battery` values are `null` until the first valid reading; `settingsRev` changes whenever the device's settings change):
 
 ```json
-{"pump":{"mode":"running","on":true,"cooldown":false,"fault":"none","onAt":1795875075,"offAt":1795874874,"cooldownAt":0},"level":{"cm":72.2},"sensor":{"minDistanceCm":3,"maxDistanceCm":450},"weather":{"temperatureC":23.4,"humidity":61.0,"heatIndexC":24.0}}
+{"pump":{"mode":"running","on":true,"cooldown":false,"fault":"none","onAt":1795875075,"offAt":1795874874,"cooldownAt":0},"level":{"cm":72.2,"distanceCm":67.8},"sensor":{"minDistanceCm":3,"maxDistanceCm":450},"weather":{"temperatureC":23.4,"humidity":61.0,"heatIndexC":24.0},"battery":{"connected":true,"volts":3.92,"percent":70,"status":"ok"},"settingsRev":2917424305}
 ```
 
-A refused request gets an HTTP error and a code, for example `409` `{"ok":false,"err":"PUMP_COOLDOWN"}`. Writes
-must send `Content-Type: application/json`. Full details and the error table: [docs/rest-api.md](docs/rest-api.md).
-
-**For other programs (C#, JavaScript, ...):** the device serves its own OpenAPI description at
-`/api/v1/openapi.json`, so a client can load the API at run time and start working, or generate a typed client from the
-copy in [docs/openapi.json](docs/openapi.json). `tools/csharp-client` is a small example that does it in C#
-(`dotnet run -- http://<ip>`).
+A refused request gets an HTTP error and a code, for example `409` `{"ok":false,"err":"PUMP_COOLDOWN"}`, or `401` `{"ok":false,"err":"UNAUTHORIZED"}`.
+Writes must send `Content-Type: application/json`. For other programs (C#, JavaScript...) the OpenAPI description lets a client load the
+API at run time or generate a typed client; `tools/csharp-client` is a small example (it has no login, so it can only read).
 
 ### WebSocket
 
-Connect to `ws://192.168.100.247/ws/v1`. The version is part of the address, so messages carry no version field.
+Connect to `ws://192.168.100.247/ws/v1` (add `?token=<session token>` to allow `settings.set`). The version is part of the address, so
+messages carry no version field.
 
 ```json
 {"cmd":"state.get","id":1}                         ->  {"id":1,"ok":true,"data":{...}}
@@ -254,266 +384,237 @@ Connect to `ws://192.168.100.247/ws/v1`. The version is part of the address, so 
 {"cmd":"settings.set","id":3,"data":{"minLevelCm":60}}
 ```
 
-The device also **pushes events**: `pump.state` when the pump changes, `tank.level` when the level changes,
-`tank.weather` when the temperature or humidity changes (DHT sensor only), `settings.changed` after a settings change. A client gets nothing on connect, so send `state.get` first.
-Full protocol: [docs/protocol.md](docs/protocol.md).
-
-Quick test from Windows PowerShell, no extra tools needed:
-
-```powershell
-.\tools\ws-check.ps1 -Ip 192.168.100.247 -Seconds 30
-```
-
-It sends `state.get` and `settings.get` and prints everything the board sends. Make a REST call from another window
-to see its events arrive.
+The device also **pushes events**: `pump.state`, `tank.level`, `tank.xkc`, `tank.weather`, `tank.battery` when those change,
+`settings.changed` after a settings change and, on a board with a sensor node, `remote.settings` when it has a new copy of the node's settings. A client gets nothing on connect, so send `state.get` first. Full protocol:
+[docs/protocol.md](docs/protocol.md). A quick test from Windows PowerShell: `.\tools\ws-check.ps1 -Ip 192.168.100.247 -Seconds 30`.
 
 ### Settings
 
-Change any of these with `PUT /api/v1/settings` (or `settings.set` over the WebSocket). They are saved in flash.
-Rules: `criticalLevelCm < minLevelCm < heightCm`, and `remotePollS < remoteTimeoutS`.
+Change any of these with `PUT /api/v1/settings` (or `settings.set` over the WebSocket), or in the Settings tab. They are saved in flash.
+Rules: `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` and `batteryCriticalPercent < batteryLowPercent`.
+This table is generated from the firmware's own list.
+
+**Pump** (Settings > Pump)
 
 | Name | Default | Range | Meaning |
 |---|---|---|---|
-| `heightCm` | 140 | 20..450 | Tank height |
-| `criticalLevelCm` | 20 | 0..450 | *Currently unused* (night mode is off) |
-| `minLevelCm` | 50 | 0..450 | *Currently unused* |
-| `distanceMarginCm` | 2 | 0..50 | Distance kept from the closest distance the sensor reads (3 cm for the A02YYUW). The tank is 100 % full at `heightCm` - 3 - this margin (`level.maxCm`) |
-| `filteredDistanceOffsetCm` | 0 | 0..100 | Distance sensor offset |
-| `radarDelayS` | 1 | 1..3600 | Seconds between distance readings |
-| `medianWindow` | 5 | 1..15 | Readings used for the median |
-| `weatherDelayS` | 30 | 2..3600 | Seconds between temperature/humidity readings |
-| `pumpMinRunS` | 10 | 0..600 | Minimum seconds ON before a stop request is accepted |
-| `pumpMinRestartS` | 10 | 0..600 | Minimum seconds OFF before the next start |
-| `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run (minutes), then forced stop + cooldown |
-| `pumpCooldownTimeM` | 60 | 1..1440 | Lockout after a max-on-time stop (minutes) |
-| `pumpMode` | 1 | 0..3 | 0 = by hand only (the XKC high sensor still stops it), 1 = the XKC sensors, 2 = the water level (the XKC sensors are ignored), 3 = the XKC sensors, the level taking over while they are unavailable |
-| `pumpAtNight` | 1 | 0..1 | 1 = the pump may start by itself during the night hours (`nightStartHour`..`nightEndHour`); 0 = it never does (by hand it still can) |
-| `levelStopPercent` | 95 | 1..100 | Level modes: stop at or above this percent of the full tank (`level.maxCm`) |
-| `levelLostStopS` | 60 | 5..3600 | Level modes: seconds without a level before a running pump is stopped |
-| `levelConfirmS` | 10 | 0..600 | Level modes: seconds a start or stop condition must hold, without a break, before the pump acts (0 = at once) |
-| `nightStartHour` | 22 | 0..23 | *Currently unused* (night mode is off) |
-| `nightEndHour` | 8 | 0..23 | *Currently unused* (night mode is off) |
-| `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this (whole hours, no daylight saving) |
-| `remotePollS` | 5 | 1..120 | Seconds between the requests to the sensor node (must stay below `remoteTimeoutS`) |
-| `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks |
-| `maxReconnects` | 10 | 1..100 | Failed reconnect rounds before the board restarts |
-| `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor (XKC_Y23) must read the same before the pump reacts to it; a shorter glitch is ignored. 0 = react at once |
-| `logRoutineRequests` | 0 | 0..1 | 1 = log the web page's routine reads (`GET` info, state, settings, wifi, log), which repeat every few seconds; off by default |
+| `pumpMode` | 1 | 0..3 | 0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors, the level taking over while they are unavailable. |
+| `pumpAtNight` | 1 | 0..1 | 1 = the pump may start by itself at night; 0 = it never does (by hand it still can). |
+| `minLevelCm` | 50 | 0..450 | Level at or below which the pump starts by day (level modes). Set on the device that has the distance sensor. Must stay above criticalLevelCm. |
+| `criticalLevelCm` | 20 | 0..450 | Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Set on the device that has the distance sensor. Must stay below minLevelCm. |
+| `levelStopPercent` | 95 | 1..100 | Level modes: stop at or above this percent of the full tank. Set on the device that has the distance sensor. |
+| `levelLostStopS` | 60 | 5..3600 | Level modes: seconds without a level before a running pump is stopped. |
+| `levelConfirmS` | 10 | 0..600 | Level modes: seconds the level must stay at or below the start level, or at or above the stop percent, before the pump starts or stops. 0 = at once. |
+| `nightStartHour` | 22 | 0..23 | Local hour the night starts (see pumpAtNight). |
+| `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |
+| `pumpMinRunS` | 10 | 0..600 | Minimum seconds the pump runs before a stop request is accepted. |
+| `pumpMinRestartS` | 10 | 0..600 | Minimum seconds the pump stays off before it may start again. |
+| `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run in minutes; then the pump is stopped and put on cooldown. |
+| `pumpCooldownTimeM` | 60 | 1..1440 | Minutes the pump is locked out after a maximum-run stop. |
+
+**Sensors** (Settings > Sensors)
+
+| Name | Default | Range | Meaning |
+|---|---|---|---|
+| `heightCm` | 140 | 20..450 | Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance. |
+| `distanceMarginCm` | 2 | 0..50 | Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin. |
+| `filteredDistanceOffsetCm` | 0 | 0..100 | Added to the measured distance before the level is computed, in cm. |
+| `radarDelayS` | 1 | 1..3600 | Seconds between distance readings. |
+| `medianWindow` | 5 | 1..15 | Number of distance readings the median is taken over. |
+| `weatherDelayS` | 30 | 2..3600 | Seconds between temperature and humidity readings (a DHT sensor needs at least 2). |
+| `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once. |
+| `remoteTimeoutS` | 10 | 2..120 | Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner. |
+| `remotePollS` | 5 | 1..120 | Seconds between the requests to the sensor node. Must stay below remoteTimeoutS. |
+
+**Battery** (Settings > Battery)
+
+| Name | Default | Range | Meaning |
+|---|---|---|---|
+| `batteryCalibrationMv` | 0 | -500..500 | Millivolts added to the measured battery voltage, to make it match a multimeter. |
+| `batteryReadS` | 10 | 1..3600 | Seconds between battery measurements (each is the average of several samples). |
+| `batteryLowPercent` | 20 | 2..99 | A battery at or below this percent is low. Must stay above batteryCriticalPercent. |
+| `batteryCriticalPercent` | 10 | 1..98 | A battery at or below this percent is critical. Must stay below batteryLowPercent. |
+
+**Network** (Settings > Network)
+
+| Name | Default | Range | Meaning |
+|---|---|---|---|
+| `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks (a ping to the router). |
+| `maxReconnects` | 10 | 1..100 | Failed reconnect rounds in a row before the board restarts. |
+
+**General** (Settings > General)
+
+| Name | Default | Range | Meaning |
+|---|---|---|---|
+| `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving. |
+| `logRoutineRequests` | 0 | 0..1 | 1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default. |
+| `logLibraryLines` | 1 | 0..1 | 1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear. |
 
 ### What the serial console shows
 
-At 115200 baud. Tags tell you where a line comes from:
+At 115200 baud, the same lines as the Log tab. Tags tell you where a line comes from:
 
 ```
+[Firmware] Profile esp32-c3-supermini: pump no, XKC low yes, ...      what this board has, at start
 [XKC_Y23] Low: no water                       sensor state at start, then on every change
 [A02YYUW] New median: 67.4 cm (water level 72.6 cm) (67, 67, 68, ... 67 cm)
                                               every 10 s: median distance, level, last 15 medians
-[DHTDevice] 23.4 C, 61 % humidity (heat index 24.0 C)   every weatherDelayS (30 s)
+[DHTDevice] 23.4 C, 61 % humidity (heat index 24.0 C)   every weatherDelayS
 [PumpController] Pump ON / Pump OFF           every pump change
 [PumpController] Fault: clock not synced      pump held off; clears by itself
-[PumpController] Pump on cooldown: 37 min left   while on cooldown: when it starts, then every 10 s
-[REST] POST /api/v1/pump from 192.168.100.3 body: {"on":true}
-[REST] POST /api/v1/pump -> 200 {"ok":true}   every REST call, when it arrives and how it was answered
+[REST] POST /api/v1/pump -> 200 {"ok":true}   every REST call that is not a routine read (see logRoutineRequests)
 [WS] Client #54 connected from 192.168.100.3  WebSocket clients, commands and answers
 [NetworkWatchdog] Network check failed: ...   says whether the link is down or the ping failed
 ```
 
-The log level is verbose (`CORE_DEBUG_LEVEL=5` in `platformio.ini`), so WiFi internals also appear. Lower it to
-reduce the noise.
+The log level is verbose (`CORE_DEBUG_LEVEL=5` in `platformio.ini`), so the libraries' lines also appear; `logLibraryLines = 0` hides them
+in the serial monitor and the web log.
 
-## Web page and updates over WiFi
+## Updating the firmware
 
-Open `http://<device-ip>/` (or `http://Bomba.local/`) in any browser. The **Status** and **Manual** pages and the pump switch need no login; press **Log in** (top right) to get **Settings**, **Log** and **Firmware**. The first user is `admin` with the password `admin`: change it in *Settings > General > Account* (a bar reminds you while it is the default).
-
-- **Status**: water level, the XKC sensors, the pump (with an **on/off switch**), temperature and humidity, the device, and the **WiFi** widget: network, address, latency to the router (every 5 s) and signal strength. It updates live.
-- **Settings**, in four sub tabs: **Pump** (the buttons, the mode, the night box and the pump settings), **Sensors** (the sensor node and the sensors' settings), **Network** (WiFi and the watchdog) and **General** (time zone, log, language). The form is built from `/api/v1/openapi.json`; one button saves all of it.
-- **Firmware**: choose a firmware file and install it, and restart the device.
-- **Manual**: the LED colour reference and how to use the page, in English and Spanish.
-- **Log**: the device's latest messages (`GET /api/v1/log`), updated every 2 seconds. It carries the same lines as the serial monitor: the firmware's own and those of the Arduino libraries and the ESP-IDF (marked `"system": true`); not the boot ROM's text or a crash report. Debug lines, REST calls and library lines can each be hidden; the last two are device settings (`logRoutineRequests`, `logLibraryLines`), so with them off the device does not write those lines at all, to the serial monitor either.
-
-### When the device is not reachable
-
-The page checks the device every second. Without an answer it shows a large red **Not connected** bar and greys out the last values; it reconnects by itself. The page is served with a one-day cache header, so a browser that has opened it before shows it even while the device is off (a service worker would need HTTPS). After a firmware update the page notices that its build differs from the device's and reloads.
-
-### Language
-
-The page is available in English and Spanish. It starts in the browser's language; change it at the bottom of the **Settings** tab. The choice is kept in the browser (local storage and a `lang` cookie). Log lines and the OpenAPI text stay in English. To add a language, add its texts to the `ES` table at the top of the script in `web/index.html` and a choice to the selector.
-
-### WiFi from the Settings tab
-
-`include/secrets.h` holds the network the firmware starts with. **Settings > WiFi** (or `PUT /api/v1/wifi`) joins another one:
-the device tries it for 30 seconds; if it connects, the new network is saved and survives restarts, otherwise the device
-returns to the previous network, so a typo cannot cut it off. The password is never shown again or written to the log.
-After changing network the device may get a new address: look for it in your router.
-
-### Updating the firmware
-
-1. Build: `pio run -e esp32u-devkit`. The file is `.pio/build/esp32u-devkit/firmware.bin`.
-2. In the **Firmware** tab choose the file: the page reads it in your browser and shows its **version, build time and target** (the PlatformIO environment it was built for), compares it with the installed firmware (same, newer or older) and flags a file built for another kind of device. Then press *Upload and install*, or run `tools/ota.ps1 -Device <ip>`.
-3. The device switches the pump off and keeps it off for **5 minutes**, receives the file into the other flash slot, restarts
-   into it, and **tests it for about 2 minutes**: WiFi must connect, the clock must synchronize, the control loop must keep
-   running and memory must stay healthy. Then it keeps the new firmware.
-4. If the test fails, or the new firmware crashes or restarts before passing, the bootloader returns to the previous firmware.
-   `GET /api/v1/info` (and the page) then shows `update.last = rolledBack` and why.
+1. Build: `pio run -e <environment>`. The file is `.pio/build/<environment>/firmware.bin`.
+2. Log in, open the **Firmware** tab and choose the file: the page reads it in your browser and shows its **version, build time and
+   target** (the PlatformIO environment it was built for), compares it with the installed firmware (same, newer or older) and flags a
+   file built for another kind of device. Then press *Upload and install*, or use `tools/ota.ps1 -Device <ip>` (it asks the device for
+   a session with `-User` and `-Password`, `admin` / `admin` by default).
+3. The device switches the pump off and keeps it off for **5 minutes**, receives the file into the other flash slot, restarts into it,
+   and **tests it for about 2 minutes**: WiFi must connect, the clock must synchronize, the control loop must keep running and memory
+   must stay healthy. Then it keeps the new firmware. A sensor node stops being polled while this happens.
+4. If the test fails, or the new firmware crashes or restarts before passing, the bootloader returns to the previous firmware. The page
+   shows it in red (and a red dot on the Firmware tab), and `GET /api/v1/info` shows `update.last = rolledBack` and why.
 5. Open the page again to check the version.
 
-The first firmware with this feature must be flashed over USB once. While a file is arriving the device answers no other
-request (one HTTP task), so the page pauses; the pump is already off by then.
+The first firmware with this feature must be flashed over USB once. While a file is arriving the device answers no other request (one
+HTTP task), so the page pauses; the pump is already off by then. A weak USB cable or supply makes the board brown out and roll back:
+that is not a firmware fault.
 
 ## Troubleshooting
 
 | Symptom | Likely cause and what to do |
 |---|---|
 | Pump never starts, `fault: "noTime"` | The clock has not synced. Wait about 30 s; check the board has internet access to `pool.ntp.org` |
-| `fault: "sensorInconsistent"` | High sensor is wet while the low one is dry: the two are swapped or one is faulty. Check wiring (low = GPIO 26, high = GPIO 27) and sensor heights |
+| `fault: "sensorInconsistent"` | High sensor is wet while the low one is dry: the two are swapped or one is faulty. Check wiring and sensor heights |
+| The pump does not start by itself | Check the mode (`pumpMode`), whether it is night with `pumpAtNight = 0`, a cooldown, a fault, and (on a pump board) that the sensor node answers |
 | `POST /api/v1/pump` answers `HIGH_LEVEL` | The high sensor reports water: the tank is full |
-| ... answers `PUMP_COOLDOWN` | The pump ran too long; wait for the cooldown (`pumpCooldownTimeM`). The log shows `Pump on cooldown: N min left` every 10 s |
+| ... answers `PUMP_COOLDOWN` | The pump ran too long; wait for the cooldown (`pumpCooldownTimeM`). The log shows `Pump on cooldown: N min left` |
 | ... answers `PUMP_TOO_SOON` | Stop/start requested too soon after the last change; wait `pumpMinRunS` / `pumpMinRestartS` seconds |
-| Level shows `null` | Not enough valid distance readings yet (needs `medianWindow` readings), or the sensor is not wired / out of range (3-450 cm), or the sensor goes silent after an ordinary reading. When the water rises into the blind zone (closer than 3 cm), the level should read `heightCm - 3` instead (see the blind zone note above); the log then says `No echo right after a reading near the minimum range` |
-| `weather` values are `null` | The DHT gave no valid reading yet (it needs about 2 s after power-up) or its last reading failed (while it fails the firmware reads it again every second, every 2 seconds for a DHT22, until it answers, then goes back to `weatherDelayS`; the page then keeps the last values, dimmed, with a spinner, and the LED breathes green and red). Check the data wire and pull-up on GPIO 21; the log shows `Weather read invalid` |
-| Can't reach the board | Look for the IP in the log. Same network? `ping <ip>`. In PowerShell use `Invoke-RestMethod`, not `curl` |
-| `Network check failed: the WiFi link is down` | WiFi dropped. The board reconnects by itself and restarts after `maxReconnects` failed rounds |
-| `Command failed: the settings could not be saved` | Flash storage problem; the change was rolled back |
-| `HEAP CORRUPTION DETECTED` | Should not happen any more; if it does, keep the log and the lines before it |
+| Red LED, node lost | The sensor node does not answer: check its power, WiFi and the address in Settings > Sensors |
+| Level shows `null` | Not enough valid distance readings yet (needs `medianWindow` readings), or the sensor is not wired / out of range (3-450 cm), or it goes silent after an ordinary reading. See the blind zone note |
+| `weather` values are `null` | The DHT gave no valid reading yet (it needs about 2 s after power-up) or its last reading failed. Check the data wire and pull-up; the log shows `Weather read invalid` |
+| Battery says no battery | The pin sees less than 2 V: check the divider (the lower resistor must go to **GND**, not 3V3), the common GND and the battery |
+| Battery reads low or wrong | Measure the pin: it must be half the battery voltage with equal resistors. Add a 100 nF capacitor from the pin to GND, check `batteryDividerRatio` in the profile, then match a multimeter with `batteryCalibrationMv` |
+| `401 UNAUTHORIZED` | Log in again (a session lasts 30 minutes without use); on `/login` a wrong user or password; after 5 failures wait a minute |
+| Can't reach the board | Look for the IP in the log, or use its name. Same network? `ping <ip>`. In PowerShell use `Invoke-RestMethod`, not `curl` |
+| Update failed / rolled back | Look at the Log tab and `update.reason`; try another USB cable or supply before blaming the firmware |
+| Board restarts in a loop | Keep the serial log. `HTTP server failed to start` or an `abort()` backtrace can be decoded with `xtensa-esp32-elf-addr2line` against `.pio/build/<env>/firmware.elf` |
 
 ## Safety and security
 
-- **Not a certified safety device.** The firmware stops the pump when the high sensor reports water, and limits run
-  time, but a stuck sensor, a stuck relay or a software fault can still leave it running. Use an **independent
-  overflow or dry-run protection** (for example a mechanical float valve or a separate cutoff) where a failure would
-  cause damage.
-- **Fail-safe defaults:** the relay is off at boot; faults turn the pump off; the pump logic does not need the
-  network.
+- **Not a certified safety device.** The firmware stops the pump when the high sensor reports water, and limits run time, but a stuck
+  sensor, a stuck relay or a software fault can still leave it running. Use an **independent overflow or dry-run protection** (for example
+  a mechanical float valve or a separate cutoff) where a failure would cause damage.
+- **Fail-safe defaults:** the relay is off at boot; faults turn the pump off; the pump logic does not need the network.
 - **Mains wiring:** have it done by a qualified person.
-- **Login, but no encryption.** Reading the state and switching the pump need no login; changing settings, the WiFi or the
-  sensor node, restarting, updating the firmware and reading the log do (REST and WebSocket alike). The password is kept as a
-  salted PBKDF2 hash, a session ends after 30 minutes unused, and 5 wrong attempts lock the login for a minute. The connection is
-  **plain HTTP**: the password and the session token can be read by anyone who listens on the network, so keep the boards on a
-  trusted network and **never expose port 80 to the internet** (HTTPS with a certificate the browsers accept is not done yet).
-  See `docs/rest-api.md` (Security).
-  Write requests must send `Content-Type: application/json` and the board sends no CORS headers, which stops a web
-  page on another site from using REST, but does not stop tools or other devices on your network.
+- **Login, but no encryption.** Reading the state and switching the pump need no login; changing settings, the WiFi or the sensor node,
+  restarting, updating the firmware and reading the log do (REST and WebSocket alike). The first user is `admin` / `admin`: change it.
+  The password is kept as a salted PBKDF2-HMAC-SHA256 hash, a session ends after 30 minutes unused, there are at most 4 sessions, and 5
+  wrong attempts lock the login for a minute. The connection is **plain HTTP**: the password and the session token can be read by anyone
+  who listens on the network, so keep the boards on a trusted network and **never expose port 80 to the internet** (HTTPS with a
+  certificate the browsers accept is not done). A forgotten password is cleared by erasing the flash (`pio run -t erase`, which also
+  removes the WiFi settings) and uploading again. Write requests must send `Content-Type: application/json` and the board sends no CORS
+  headers, which stops a web page on another site from using REST, but does not stop tools or other devices on your network.
 - **WiFi password** lives in `include/secrets.h` (git-ignored). Do not commit it.
 
 ## Development
 
 ### Project layout
 
-The code follows ports and adapters: the rules live in plain C++ that does not know about the hardware, and the
-hardware sits behind small interfaces.
+The code follows ports and adapters: the rules live in plain C++ that does not know about the hardware, and the hardware sits behind
+small interfaces. The full rules are in [constitution.md](constitution.md).
 
 ```
 src/
-  core/        Pump rules, filter, settings, tank, rules, command handling, network watchdog.
+  core/        Pump rules, filter, settings, tank, battery, login, rules, command handling, network watchdog.
                No Arduino or ESP code; tested on the PC.
-    ports/       Interfaces: clock, switch, sensors, store, log, network, message sink
+    ports/       Interfaces: clock, switch, sensors, battery meter, password hasher, store, log, network, message sink
   adapters/    Implementations of those interfaces
-    sensors/     XKC_Y23, A02YYUW_PWM, A02YYUW_UART (+ frame parser)
-    actuators/   RelaySwitch
+    sensors/     XKC_Y23, A02YYUW_PWM, A02YYUW_UART (+ frame parser), DHTDevice, AdcBattery
+    actuators/   RelaySwitch, RgbLed
     storage/     SpiffsStore (settings and pump state in flash)
-    platform/    WiFi, SNTP clock, logging, restart
-    net/         HttpServer, RestApi, WebSocketServer
-    codec/       JSON formats of the WebSocket (v1) and REST
+    platform/    WiFi (and mDNS), SNTP clock, logging, restart, password hashing
+    net/         HttpServer, RestApi, WebSocketServer, OtaApi, WebUi, RemoteClient (the sensor node)
+    codec/       JSON formats of the WebSocket (v1) and REST, and the OpenAPI description
   app/         Controller (application logic, tested), Firmware (tasks), profiles/ (pins per board)
+web/           index.html: the whole web page (embedded in the firmware)
 test/          Unit tests (GoogleTest, run on the PC)
-tools/         PowerShell scripts to try and stress the board, and a C# example client (csharp-client)
-docs/          protocol.md (WebSocket), rest-api.md (REST)
+tools/         PowerShell scripts to update and stress the board, and a C# example client (csharp-client)
+docs/          protocol.md (WebSocket), rest-api.md (REST), openapi.json (the REST description)
 ```
 
-At run time three tasks work: a **control task** that owns all pump logic, a **sensor task** that measures the
-distance, and a **network task** that runs the watchdog. The HTTP server runs in its own task and hands commands to
-the control task through a queue.
+At run time a **control task** owns all pump logic, a **sensor task** measures the distance and the weather, a **network task** runs the
+watchdog, and the HTTP server runs in its own task and hands commands to the control task through a queue. The battery is read in the
+control task.
 
 ### Tests
 
 ```
-pio test -e native                       # unit tests on your PC (needs a C++ compiler)
+pio test -e native                          # unit tests on your PC (needs a C++ compiler)
+OPENAPI_UPDATE=1 pio test -e native -f test_openapi    # regenerates docs/openapi.json after the API changed
 .\tools\ws-stress.ps1 -Cycles 100 -Abrupt   # connect/disconnect the WebSocket many times
 .\tools\rest-stress.ps1 -Requests 500       # many REST requests
 ```
 
-The unit tests cover all the pump rules, settings, the median filter, the watchdog, the command handling, both JSON
-formats and the sensor frame parser. The stress scripts need a board and report whether it still answers afterwards.
-Run both at once for the toughest check.
-
-### Sensors on another device: the sensor node
-
-A board whose profile has `remoteSensors` (the ESP-32U pump controller does) can take the **water level, the weather and the XKC states** from another device, the *sensor node* (for example the ESP32-C3 SuperMini). In **Settings > Sensor node** enter the node's IPv4 address or its name (`Tanque.local`) and press Save. The address is kept in flash.
-
-- The board asks the node's `GET /api/v1/state` once a second. The level, weather and XKC cards appear on its Status page as soon as the node has answered, and behave like local ones: when a value is unknown they keep the last one, dimmed, with a spinner.
-- The XKC states are the node's *confirmed* ones (the node applies `xkcConfirmS` itself), and the pump follows them in automatic mode.
-- **If the node stops answering** for longer than `remoteTimeoutS` (10 s by default, set in the Settings tab), the pump is **stopped and kept off**, even in manual mode, and runs again by itself once the node answers. With an address set the pump needs the node's sensors: it cannot be started by hand while they are unknown. Clear the address to use the pump by hand alone.
-- Each device keeps **its own settings**. The sensors' settings (`radarDelayS`, `medianWindow`, `xkcConfirmS`, ...) are changed on the node: on the board they are greyed out and the page links to the node. Settings that do not apply to a device (no pump, no node) are greyed out too, never hidden.
-- A sensor a board has itself is never replaced by the node's.
+The unit tests cover the pump rules, the level modes, settings, the median filter, the battery curve, the login, the watchdog, the command
+handling, the JSON formats, the OpenAPI description (including its size) and the sensor frame parser. The stress scripts need a board
+and report whether it still answers afterwards.
 
 ### Profiles: choosing what a board has
 
-A profile (`src/app/profiles/*.h`) lists every part of a board, and **every part is optional**: a pin of `kNoPin` (or a sensor type of `None`) means the board does not have it, and everything that depends on it is left out.
+A profile (`src/app/profiles/*.h`) lists every part of a board, and **every part is optional**:
 
 | Not in the profile | What happens |
 |---|---|
 | Relay | No pump: no pump card, no pump buttons, `pump.set` answers `NOT_AVAILABLE`, the state has no `pump` block |
 | XKC sensors | The pump (if there is a relay) can only be started and stopped by hand. With only the high sensor it still stops the pump when the tank is full |
-| Distance sensor | No level: no level card, no `level` block |
+| Distance sensor | No level: no level card, no `level` block (a pump board can take it from a sensor node) |
 | DHT | No weather: no weather card, no `weather` block |
+| Battery pin | No battery: no card, no Battery tab, no `battery` block |
 | LED pins | No status LED |
 
-`network` is all or nothing: WiFi, the clock, the web page, the WebSocket, the REST API, updates and the network watchdog. A pump needs the network (its limits use the clock). The firmware checks the profile at start (`CheckProfile`: no two parts on one pin, a pump needs the network, a sensor needs its pins) and refuses to start with an invalid one; warnings, such as a pump without sensors, are logged. The first log line says what the board has.
-
-`GET /api/v1/info` carries a `features` object, so the web page shows only what exists. The setting `pumpMode` (also a selector in the Settings tab) chooses what drives the pump:
-
-| Mode | Starts | Stops |
-|---|---|---|
-| 0 Manual | only by hand | the XKC high sensor, the time limits |
-| 1 XKC | low and high dry | high sees water |
-| 2 Level | level at or below `minLevelCm` (at night `criticalLevelCm`) | level at or above `levelStopPercent` of the full tank; the XKC sensors are ignored |
-| 3 XKC and level | as XKC; while the XKC sensors are unavailable (node lost, not confirmed yet) as Level | as XKC; as Level while they are unavailable |
-
-`pumpAtNight` = 0 stops every automatic start between `nightStartHour` and `nightEndHour` (by hand it still works). In the level modes a level missing for more than `levelLostStopS` seconds (the distance sensor or the node does not answer) stops a running pump; the time limits stop it in every mode. A level can also come from the sensor node, so a pump board without a distance sensor can use the level modes.
-
-The level also carries the tank's own levels (`level.minCm`, `level.criticalCm`, `level.stopPercent`, with `heightCm`): the device that has the distance sensor says them, and a pump board that takes its level from a sensor node uses those, for the marks on the water level widget and for the level modes, not its own settings (which are greyed out there). A node that does not say them (an older one) leaves the board's own in use.
-
-`level.distanceCm` is what the sensor measured: when it is larger than `heightCm` the page warns that `heightCm` does not fit the tank (the level is shown as 0 %).
-
-Each PlatformIO environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`): `esp32u-devkit` (the pump controller), `esp32-c3-supermini` (a sensor node) and `example-sensor-node` (an example: sensors only, no relay, not for production). Build one with `pio run -e example-sensor-node`.
-
-### The ESP32-C3 SuperMini sensor node
-
-`pio run -e esp32-c3-supermini` builds the firmware for the ESP32-C3 SuperMini (board marked HW-466AB, profile `src/app/profiles/Esp32C3SuperMini.h`): a sensor node with the two XKC_Y23 sensors, the A02YYUW (pulse mode) and the DHT11, no relay and no pump. All parts run on 3.3 V (the pins are not 5 V tolerant).
-
-| Part | GPIO |
-|---|---|
-| XKC_Y23 low / high | 3 / 4 |
-| DHT11 data | 5 |
-| A02YYUW trigger / echo | 6 / 7 |
-| **Reserved** for a future RGB LED (red, green, blue), nothing wired | 0 / 1 / 10 |
-
-Avoid GPIO 2, 8 and 9 (strapping; 9 is the BOOT button, 8 the on-board LED) and 18 and 19 (USB). The console is the USB serial port. To flash it the first time, hold BOOT while plugging in the USB cable. This board has not been tried on hardware yet.
+`network` is all or nothing: WiFi, the clock, the web page, the WebSocket, the REST API, updates and the network watchdog. A pump needs the
+network (its limits use the clock). The firmware checks the profile at start (`CheckProfile`: no two parts on one pin, a pump needs the
+network, a sensor needs its pins, the hostname must be one DNS label, the divider ratio must be 1 or more) and refuses to start with an
+invalid one; warnings, such as a pump without sensors, are logged. The first log line says what the board has. Each PlatformIO
+environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`).
 
 ### Adapting it
 
-- **Another board or other pins:** add a header like `src/app/profiles/Esp32UDevKit.h`, add it to `src/app/ActiveProfile.h` and give it an environment in `platformio.ini`.
-- **Another sensor or actuator:** implement the matching interface in `src/core/ports/` as a new adapter. The core does
-  not change.
-- **New rule:** add a class implementing `IRule` (see `src/core/rules/Rules.h`) and register it in
-  `src/app/Controller.cpp`.
+- **Another board or other pins:** add a header like `src/app/profiles/Esp32UDevKit.h`, add it to `src/app/ActiveProfile.h` and give it an
+  environment in `platformio.ini`.
+- **Another sensor or actuator:** implement the matching interface in `src/core/ports/` as a new adapter. The core does not change.
+- **New rule:** add a class implementing `IRule` (see `src/core/rules/Rules.h`) and register it in `src/app/Controller.cpp`.
 - **More interfaces (MQTT, ...):** write a new adapter; commands and events already exist in `core`.
+- **Adding routes or settings:** the HTTP server has a fixed number of route slots (`max_uri_handlers`) and the settings table has a fixed
+  capacity (`Command::kMaxSettingValues`); tests fail when they are exceeded. The compact OpenAPI document must stay under the size its
+  test allows, because it is built in memory.
 
 ## Limitations
 
 - One tank and one pump per board.
 - Local time uses a fixed offset (`utcOffsetHours`): **no daylight saving**.
-- At most 6 simultaneous connections (REST and WebSocket together); the one idle the longest is dropped when more
-  arrive. REST bodies are limited to 768 bytes, WebSocket messages to 1024 bytes.
+- The connection is plain HTTP (no HTTPS) and there is one user.
+- At most 6 simultaneous connections (REST and WebSocket together); the one idle the longest is dropped when more arrive. REST bodies are
+  limited to 768 bytes, WebSocket messages to 1024 bytes.
 - A WebSocket client receives nothing when it connects; it has to ask with `state.get`.
-- Only the ESP-32U board, the XKC_Y23 level sensors and the A02YYUW in pulse mode have been tested on hardware.
-- Settings saved by older firmware versions are not migrated.
+- The battery is a 1S Li-ion cell; charging is not detected.
+- Flash is nearly full (about 95 % of the update slot): a new feature may need something removed.
+- Settings saved by older firmware versions are not migrated, except `pumpAutomatic` (now `pumpMode`).
 - No license file has been added yet.
 
 ## More documentation
 
+- [specs.md](specs.md): what the firmware does, as a product specification (user stories, rules, data model, API, decisions).
 - [docs/rest-api.md](docs/rest-api.md): REST endpoints, errors, PowerShell examples.
 - [docs/protocol.md](docs/protocol.md): WebSocket protocol, events, settings, error codes.
 - [constitution.md](constitution.md): architecture rules and conventions for working on this code.
-- [progress.md](progress.md): how the project was built, what was verified on the board, and the bugs found on the way
-  (including the memory crash and the leaked sockets).
+- [progress.md](progress.md): how the project was built, what was verified on the board, and the bugs found on the way.

@@ -11,18 +11,23 @@
 #>
 param(
     [Parameter(Mandatory)] [string] $Device,
-    [string] $File = (Join-Path $PSScriptRoot '..\.pio\build\esp32u-devkit\firmware.bin')
+    [string] $File = (Join-Path $PSScriptRoot '..\.pio\build\esp32u-devkit\firmware.bin'),
+    [string] $User = 'admin',        # an update needs a login
+    [string] $Password = 'admin'
 )
 
 $ErrorActionPreference = 'Stop'
 $base = "http://$Device/api/v1"
 $File = (Resolve-Path $File).Path
 
+$login = Invoke-RestMethod -Method Post -Uri "$base/login" -ContentType 'application/json' -Body (@{ user = $User; password = $Password } | ConvertTo-Json)
+$auth = @{ Authorization = "Bearer $($login.token)" }
+
 $before = Invoke-RestMethod "$base/info"
 Write-Host "Running now: $($before.firmware.version) ($($before.firmware.partition))"
 Write-Host "Sending $File ($([math]::Round((Get-Item $File).Length / 1KB)) KB)..."
 
-Invoke-RestMethod -Method Post -Uri "$base/firmware" -ContentType 'application/octet-stream' -InFile $File -TimeoutSec 300 | Out-Null
+Invoke-RestMethod -Method Post -Uri "$base/firmware" -Headers $auth -ContentType 'application/octet-stream' -InFile $File -TimeoutSec 300 | Out-Null
 Write-Host 'Installed. Waiting for the device to restart and test the new firmware...'
 
 Start-Sleep -Seconds 5

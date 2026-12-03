@@ -68,6 +68,24 @@ TEST(LogBufferTest, TruncatesLongMessagesAndToleratesNull)
     EXPECT_EQ(lines[1].message, "");
 }
 
+TEST(LogBufferTest, LinesCarryTheTimeOfDayOnceTheClockIsSet)
+{
+    LogBuffer log;
+    log.Add(1, LogLevel::Info, "A", "no time source yet");
+
+    int64_t now = 0;                                           // the clock is not set
+    log.SetTimeSource([&now] { return now; });
+    log.Add(2, LogLevel::Info, "A", "clock not set");
+    now = 1795875075;
+    log.Add(3, LogLevel::Info, "A", "clock set");
+
+    const auto lines = log.Since(0, 10);
+    ASSERT_EQ(lines.size(), 3u);
+    EXPECT_EQ(lines[0].epochS, 0);
+    EXPECT_EQ(lines[1].epochS, 0);
+    EXPECT_EQ(lines[2].epochS, 1795875075);
+}
+
 TEST(LogBufferTest, AnAnswerCanBeBoundedInBytes)
 {
     LogBuffer log;

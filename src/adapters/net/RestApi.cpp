@@ -46,6 +46,7 @@ namespace CE::Adapters
             {"/api/v1/log",      HTTP_GET,  &RestApi::OnLog,         this},
             {"/api/v1/wifi",     HTTP_GET,  &RestApi::OnWifiGet,     this},
             {"/api/v1/remote",   HTTP_GET,  &RestApi::OnRemoteGet,   this},
+            {"/api/v1/remote/settings", HTTP_GET, &RestApi::OnRemoteSettings, this},
             {"/api/v1/restart",  HTTP_POST, &RestApi::OnRestart,     this},
             {"/api/v1/remote",   HTTP_PUT,  &RestApi::OnRemotePut,   this},
             {"/api/v1/wifi",     HTTP_PUT,  &RestApi::OnWifiPut,     this},
@@ -168,6 +169,21 @@ namespace CE::Adapters
         self->_http.LogRequest(req, nullptr);
         if (!self->_remoteStatus) return self->Reply(req, Core::ErrorCode::NotAvailable);
         return self->_http.Respond(req, 200, RestCodec::EncodeRemote(self->_remoteStatus()));
+    }
+
+    esp_err_t RestApi::OnRemoteSettings(httpd_req_t* req)
+    {
+        RestApi* self = Self(req);
+        self->_http.LogRequest(req, nullptr);
+        if (!self->_remoteSettings) return self->Reply(req, Core::ErrorCode::NotAvailable);
+
+        bool refresh = false;
+        char query[32];
+        char value[8];
+        if (httpd_req_get_url_query_str(req, query, sizeof query) == ESP_OK && httpd_query_key_value(query, "refresh", value, sizeof value) == ESP_OK)
+            refresh = value[0] == '1';
+
+        return self->_http.Respond(req, 200, RestCodec::EncodeRemoteSettings(self->_remoteSettings(refresh)));
     }
 
     esp_err_t RestApi::OnRestart(httpd_req_t* req)

@@ -1,7 +1,15 @@
 #include "core/LogBuffer.h"
 
+#include <algorithm>
+
 namespace CE::Core
 {
+    void LogBuffer::SetTimeSource(std::function<int64_t()> nowS)
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _nowS = std::move(nowS);
+    }
+
     void LogBuffer::Add(const uint32_t ms, const LogLevel level, const char* tag, const char* message, const bool system)
     {
         LogLine line;
@@ -13,6 +21,7 @@ namespace CE::Core
         if (line.message.size() > kMaxMessage) line.message.resize(kMaxMessage);
 
         std::lock_guard<std::mutex> lock(_mutex);
+        if (_nowS) line.epochS = std::max<int64_t>(0, _nowS());
         line.seq = ++_seq;
         _lines.push_back(std::move(line));
         if (_lines.size() > kMaxLines) _lines.pop_front();

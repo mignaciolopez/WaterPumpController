@@ -29,7 +29,7 @@ The first key tells you what a message is.
 Snapshot of the pump and the water level.
 ```json
 {"cmd":"state.get","id":1}
-{"id":1,"ok":true,"data":{"pump":{...pump object...},"level":{"cm":45.2},"sensor":{"minDistanceCm":3,"maxDistanceCm":450},"weather":{"temperatureC":23.4,"humidity":61.0,"heatIndexC":24.0}}}
+{"id":1,"ok":true,"data":{"pump":{...pump object...},"level":{"cm":45.2},"sensor":{"minDistanceCm":3,"maxDistanceCm":450},"weather":{"temperatureC":23.4,"humidity":61.0,"heatIndexC":24.0},"battery":{"connected":true,"volts":3.92,"percent":70,"status":"ok"}}}
 ```
 
 The `sensor` block says what the distance sensor can measure, so a client can scale its display or validate
@@ -102,8 +102,35 @@ in `data`. `approaching` says, for each sensor, whether it sees water that is no
 {"event":"tank.xkc","data":{"low":null,"high":null}}
 ```
 
-The `level` object also carries `heightCm`, the height of the tank it belongs to, so a client can show a percentage:
-`{"cm":52.3,"heightCm":140.0}`.
+The `level` object carries only the reading: `cm` and `distanceCm` (what the sensor measured): `{"cm":52.3,"distanceCm":87.7}`. The
+tank's scale is **not** sent with every reading: a client takes the tank height, the margin and the start and stop levels from the
+settings (`heightCm`, `distanceMarginCm`, `minLevelCm`, `criticalLevelCm`, `levelStopPercent`) of the device that has the distance
+sensor, and the sensor's range from the state's `sensor` block: 100 % is `heightCm - sensor.minDistanceCm - distanceMarginCm`. A pump
+board that takes the level from a sensor node gets those settings from the board (see `remote.settings`).
+
+The state also carries `settingsRev`, a number that changes whenever the device's settings change (a hash of every value, never 0): a
+client that holds a copy of the settings reads them again when it sees a new one.
+
+### `remote.settings`
+Only on a board that takes sensor data from a sensor node. Pushed when the board has a new copy of the node's sensor settings (read at
+start, when the Settings page opened, or because the node's `settingsRev` changed). The same object as `GET /api/v1/remote/settings`:
+`known` (a copy exists), `fresh` (read from the node since the address was set or the device started; false: it may be old), `ageS`
+(when fresh) and `settings` (the node's `heightCm`, `minLevelCm`, `criticalLevelCm`, `levelStopPercent`, `distanceMarginCm`,
+`filteredDistanceOffsetCm`, `radarDelayS`, `medianWindow`, `weatherDelayS` and `xkcConfirmS`, when known).
+
+```json
+{"event":"remote.settings","data":{"known":true,"fresh":true,"ageS":2,"settings":{"heightCm":20,"minLevelCm":5,"criticalLevelCm":2,"levelStopPercent":92,"distanceMarginCm":1,"filteredDistanceOffsetCm":0,"radarDelayS":1,"medianWindow":5,"weatherDelayS":30,"xkcConfirmS":5}}}
+```
+
+### `tank.battery`
+Pushed when the battery state changes (only on a device whose profile has a battery). `volts` has a 0.01 resolution; `volts` and
+`percent` are `null` before the first reading, `percent` also while no battery is connected. `status` is `unknown`, `none` (below 2 V: no
+battery connected), `ok`, `low` or `critical` (the thresholds are settings).
+
+```json
+{"event":"tank.battery","data":{"connected":true,"volts":3.92,"percent":70,"status":"ok"}}
+{"event":"tank.battery","data":{"connected":false,"volts":null,"percent":null,"status":"unknown"}}
+```
 
 ### `settings.changed`
 Same data object as the `settings.get` response.
@@ -112,34 +139,42 @@ Same data object as the `settings.get` response.
 
 | Name | Default | Range | Meaning |
 |---|---|---|---|
-| `heightCm` | 140 | 20..450 | Tank height |
-| `criticalLevelCm` | 20 | 0..450 | Currently unused (night mode is off) |
-| `minLevelCm` | 50 | 0..450 | Currently unused |
-| `distanceMarginCm` | 2 | 0..50 | Distance kept from the closest distance the sensor reads (3 cm for the A02YYUW): the tank is 100 % full at `heightCm` - 3 - this margin (`level.maxCm`) |
-| `filteredDistanceOffsetCm` | 0 | 0..100 | Distance sensor offset |
-| `radarDelayS` | 1 | 1..3600 | Seconds between distance readings |
-| `medianWindow` | 5 | 1..15 | Readings used for the median |
-| `weatherDelayS` | 30 | 2..3600 | Seconds between temperature/humidity readings (a DHT needs at least 2 s) |
-| `pumpMinRunS` | 10 | 0..600 | Minimum seconds ON before a stop request is accepted |
-| `pumpMinRestartS` | 10 | 0..600 | Minimum seconds OFF before the next start |
-| `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run (minutes), then forced stop + cooldown |
-| `pumpCooldownTimeM` | 60 | 1..1440 | Lockout after a max-on-time stop (minutes) |
-| `pumpMode` | 1 | 0..3 | 0 by hand, 1 XKC, 2 level (XKC ignored), 3 XKC with the level as backup |
-| `pumpAtNight` | 1 | 0..1 | 1 = may start by itself at night; 0 = never |
-| `levelStopPercent` | 95 | 1..100 | Level modes: stop at this percent of the full tank |
-| `levelLostStopS` | 60 | 5..3600 | Level modes: seconds without a level before a running pump stops |
-| `levelConfirmS` | 10 | 0..600 | Level modes: seconds a start or stop condition must hold before the pump acts |
-| `nightStartHour` | 22 | 0..23 | Currently unused (night mode is off) |
-| `nightEndHour` | 8 | 0..23 | Currently unused (night mode is off) |
-| `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset (whole hours, no daylight saving). -3 = UTC-3 |
-| `remotePollS` | 5 | 1..120 | Seconds between the requests to the sensor node (must stay below `remoteTimeoutS`) |
-| `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks (ping to the router) |
-| `maxReconnects` | 10 | 1..100 | Failed reconnect rounds before the device restarts |
-| `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor must read the same before the pump reacts (0 = at once) |
-| `logRoutineRequests` | 0 | 0..1 | 1 = log the web page's routine reads (`GET` info, state, settings, wifi, log) |
+| `heightCm` | 140 | 20..450 | Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance. |
+| `minLevelCm` | 50 | 0..450 | Level at or below which the pump starts by day (level modes). Set on the device that has the distance sensor. Must stay above criticalLevelCm. |
+| `criticalLevelCm` | 20 | 0..450 | Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Set on the device that has the distance sensor. Must stay below minLevelCm. |
+| `distanceMarginCm` | 2 | 0..50 | Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin. |
+| `filteredDistanceOffsetCm` | 0 | 0..100 | Added to the measured distance before the level is computed, in cm. |
+| `radarDelayS` | 1 | 1..3600 | Seconds between distance readings. |
+| `medianWindow` | 5 | 1..15 | Number of distance readings the median is taken over. |
+| `weatherDelayS` | 30 | 2..3600 | Seconds between temperature and humidity readings (a DHT sensor needs at least 2). |
+| `pumpMinRunS` | 10 | 0..600 | Minimum seconds the pump runs before a stop request is accepted. |
+| `pumpMinRestartS` | 10 | 0..600 | Minimum seconds the pump stays off before it may start again. |
+| `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run in minutes; then the pump is stopped and put on cooldown. |
+| `pumpCooldownTimeM` | 60 | 1..1440 | Minutes the pump is locked out after a maximum-run stop. |
+| `pumpMode` | 1 | 0..3 | 0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors, the level taking over while they are unavailable. |
+| `pumpAtNight` | 1 | 0..1 | 1 = the pump may start by itself at night; 0 = it never does (by hand it still can). |
+| `levelStopPercent` | 95 | 1..100 | Level modes: stop at or above this percent of the full tank. Set on the device that has the distance sensor. |
+| `levelLostStopS` | 60 | 5..3600 | Level modes: seconds without a level before a running pump is stopped. |
+| `levelConfirmS` | 10 | 0..600 | Level modes: seconds the level must stay at or below the start level, or at or above the stop percent, before the pump starts or stops. 0 = at once. |
+| `nightStartHour` | 22 | 0..23 | Local hour the night starts (see pumpAtNight). |
+| `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |
+| `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving. |
+| `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once. |
+| `remoteTimeoutS` | 10 | 2..120 | Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner. |
+| `remotePollS` | 5 | 1..120 | Seconds between the requests to the sensor node. Must stay below remoteTimeoutS. |
+| `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks (a ping to the router). |
+| `maxReconnects` | 10 | 1..100 | Failed reconnect rounds in a row before the board restarts. |
+| `batteryCalibrationMv` | 0 | -500..500 | Millivolts added to the measured battery voltage, to make it match a multimeter. |
+| `batteryReadS` | 10 | 1..3600 | Seconds between battery measurements (each is the average of several samples). |
+| `batteryLowPercent` | 20 | 2..99 | A battery at or below this percent is low. Must stay above batteryCriticalPercent. |
+| `batteryCriticalPercent` | 10 | 1..98 | A battery at or below this percent is critical. Must stay below batteryLowPercent. |
+| `logRoutineRequests` | 0 | 0..1 | 1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default. |
+| `logLibraryLines` | 1 | 0..1 | 1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear. |
 
-Rules between settings: `criticalLevelCm < minLevelCm < heightCm`, and `remotePollS < remoteTimeoutS`.
-The table in `src/core/Settings.cpp` is the source of truth; this table must match it.
+Rules between settings: `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` and
+`batteryCriticalPercent < batteryLowPercent`. The table in `src/core/Settings.cpp` is the source of truth; this table is generated from it
+(through `docs/openapi.json`) and must match it. `settings.set` needs a live session: connect to `/ws/v1?token=<token>` (the token
+`POST /api/v1/login` gives); without one it answers `UNAUTHORIZED`.
 
 ## Error codes
 

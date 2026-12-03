@@ -12,6 +12,7 @@
 #include "core/LogBuffer.h"
 #include "core/Messages.h"
 #include "core/RemoteConfig.h"
+#include "core/RemoteSettings.h"
 #include "core/WifiConfig.h"
 
 namespace CE::Adapters
@@ -53,6 +54,10 @@ namespace CE::Adapters
             _remoteApply = std::move(apply);
         }
 
+        /// The sensor node's settings as this device holds them (GET /api/v1/remote/settings): the provider says them, and with `refresh` asks
+        /// for a new read from the node. Without one the route answers NOT_AVAILABLE: the device has no sensor node.
+        void SetRemoteSettings(std::function<Core::RemoteSettingsView(bool refresh)> provider) { _remoteSettings = std::move(provider); }
+
         /// What POST /api/v1/restart does (the composition root restarts the device, after the answer is sent).
         void SetRestart(std::function<Core::ErrorCode()> restart) { _restart = std::move(restart); }
 
@@ -75,6 +80,7 @@ namespace CE::Adapters
         static esp_err_t OnLog(httpd_req_t* req);
         static esp_err_t OnWifiGet(httpd_req_t* req);
         static esp_err_t OnRemoteGet(httpd_req_t* req);
+        static esp_err_t OnRemoteSettings(httpd_req_t* req);
         static esp_err_t OnRestart(httpd_req_t* req);
         static esp_err_t OnRemotePut(httpd_req_t* req);
         static esp_err_t OnWifiPut(httpd_req_t* req);
@@ -104,6 +110,7 @@ namespace CE::Adapters
         const Core::LogBuffer* _logBuffer = nullptr;
         std::function<Core::WifiStatus()> _wifiStatus;
         std::function<Core::RemoteStatus()> _remoteStatus;
+        std::function<Core::RemoteSettingsView(bool)> _remoteSettings;
         std::function<Core::ErrorCode()> _restart;
         std::function<Core::ErrorCode(const std::string&)> _remoteApply;
         std::function<Core::ErrorCode(const Core::WifiCredentials&)> _wifiApply;

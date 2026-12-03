@@ -17,6 +17,7 @@
 #include "core/ports/IMessageSink.h"
 #include "core/ports/IStore.h"
 #include "core/Battery.h"
+#include "core/RemoteSettings.h"
 #include "core/ports/IWeatherSensor.h"
 #include "core/ports/ISwitch.h"
 #include "core/rules/Rules.h"
@@ -118,6 +119,10 @@ namespace CE::App
             _remoteXkcHigh = highSwitch;
         }
         void SetRemoteActive(bool active);
+
+        /// Where the sensor node's settings are kept. The copy kept in flash from an earlier run is taken in (it is used, as old, until the node
+        /// has been asked), and every copy read from the node is kept in flash and announced to the clients (`remote.settings`).
+        void SetRemoteSettings(Core::RemoteSettings* settings);
         bool RemoteActive() const { return _remoteActive; }
 
         /// The XKC sensors as clients see them: only the ones that exist (here, or on the sensor node once it has said so).
@@ -212,6 +217,9 @@ namespace CE::App
         bool _remoteHasLow = false;
         bool _remoteHasHigh = false;
         Core::LevelState _remoteLevel;
+        Core::RemoteSettings* _nodeSettings = nullptr;
+        uint32_t _nodeSettingsGeneration = 0;
+        uint32_t _nodeSettingsPublished = 0;
         bool _hasPump;
         bool _hasLevelSensor = false;
 

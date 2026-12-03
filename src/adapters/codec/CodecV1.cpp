@@ -95,7 +95,7 @@ namespace CE::Adapters::CodecV1
 
     std::string EncodeStateResponse(const int32_t id, const PumpState* pump, const LevelState* level,
                                     const SensorRange& sensor, const WeatherSample* weather, const XkcState* xkc,
-                                    const BatteryState* battery)
+                                    const BatteryState* battery, const uint32_t settingsRev)
     {
         JsonDocument doc;
         doc["id"] = id;
@@ -107,6 +107,7 @@ namespace CE::Adapters::CodecV1
         if (weather != nullptr) Codec::FillWeather(data["weather"].to<JsonObject>(), *weather);
         if (xkc != nullptr) Codec::FillXkc(data["xkc"].to<JsonObject>(), *xkc);
         if (battery != nullptr) Codec::FillBattery(data["battery"].to<JsonObject>(), *battery);
+        if (settingsRev != 0) data["settingsRev"] = settingsRev;
         return Serialize(doc);
     }
 
@@ -148,6 +149,14 @@ namespace CE::Adapters::CodecV1
         JsonDocument doc;
         doc["event"] = "tank.weather";
         Codec::FillWeather(doc["data"].to<JsonObject>(), weather);
+        return Serialize(doc);
+    }
+
+    std::string EncodeRemoteSettingsEvent(const RemoteSettingsView& view)
+    {
+        JsonDocument doc;
+        doc["event"] = "remote.settings";
+        Codec::FillRemoteSettings(doc["data"].to<JsonObject>(), view);
         return Serialize(doc);
     }
 

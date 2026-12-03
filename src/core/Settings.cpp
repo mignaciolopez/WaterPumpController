@@ -88,6 +88,29 @@ namespace CE::Core
                settings.batteryCriticalPercent < settings.batteryLowPercent;
     }
 
+    bool AssignSetting(Settings& settings, const char* name, const int64_t value)
+    {
+        const SettingField* field = FindSettingField(name);
+        if (field == nullptr || value < field->min || value > field->max) return false;
+        settings.*(field->member) = static_cast<int32_t>(value);
+        return true;
+    }
+
+    uint32_t SettingsRevision(const Settings& settings)
+    {
+        uint32_t hash = 2166136261u;            // FNV-1a over every value, in table order
+        for (const auto& field : kSettingFields)
+        {
+            const uint32_t value = static_cast<uint32_t>(settings.*(field.member));
+            for (int shift = 0; shift < 32; shift += 8)
+            {
+                hash ^= (value >> shift) & 0xFFu;
+                hash *= 16777619u;
+            }
+        }
+        return hash == 0 ? 1 : hash;
+    }
+
     SettingResult SetSettings(Settings& settings, const SettingUpdate* updates, const size_t count)
     {
         Settings candidate = settings;

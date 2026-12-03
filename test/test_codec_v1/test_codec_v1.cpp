@@ -222,13 +222,11 @@ TEST(CodecV1EncodeTest, FaultAndCooldownAreReported)
 
 namespace
 {
-    LevelState Lvl(const bool valid, const float cm, const float height = 0.0f, const float max = 0.0f, const float distance = 0.0f)
+    LevelState Lvl(const bool valid, const float cm, const float distance = 0.0f)
     {
         LevelState level;
         level.valid = valid;
         level.cm = cm;
-        level.heightCm = height;
-        level.maxCm = max;
         level.distanceCm = distance;
         return level;
     }
@@ -424,35 +422,60 @@ namespace
         EXPECT_FALSE(doc["data"].containsKey("xkc"));
     }
 
-    TEST(CodecV1XkcTest, TheLevelCarriesTheTankHeightWhenKnown)
+    TEST(CodecV1XkcTest, TheLevelCarriesWhatTheSensorMeasured)
     {
-        const auto with = Parse(EncodeTankLevelEvent(Lvl(true, 52.34f, 140.0f)));
-        EXPECT_NEAR(with["data"]["heightCm"].as<float>(), 140.0f, 0.001f);
-
-        const auto without = Parse(EncodeTankLevelEvent(Lvl(true, 52.34f)));
-        EXPECT_FALSE(without["data"].containsKey("heightCm"));
-        EXPECT_FALSE(without["data"].containsKey("maxCm"));
-
-        const auto full = Parse(EncodeTankLevelEvent(Lvl(true, 52.34f, 140.0f, 135.0f, 87.66f)));
-        EXPECT_NEAR(full["data"]["maxCm"].as<float>(), 135.0f, 0.001f);
+        const auto full = Parse(EncodeTankLevelEvent(Lvl(true, 52.34f, 87.66f)));
         EXPECT_NEAR(full["data"]["distanceCm"].as<float>(), 87.7f, 0.001f);   // what was measured: a value above heightCm shows a misconfiguration
-        EXPECT_FALSE(Parse(EncodeTankLevelEvent(Lvl(false, 0.0f, 140.0f, 135.0f, 87.66f)))["data"].containsKey("distanceCm"));
+        EXPECT_FALSE(Parse(EncodeTankLevelEvent(Lvl(false, 0.0f, 87.66f)))["data"].containsKey("distanceCm"));
+        EXPECT_FALSE(Parse(EncodeTankLevelEvent(Lvl(true, 52.34f)))["data"].containsKey("distanceCm"));
     }
 
-    TEST(CodecV1XkcTest, TheLevelCarriesTheTanksOwnLevelsWithItsHeight)
+    TEST(CodecV1XkcTest, TheLevelCarriesOnlyTheReadingNotTheTanksScale)
     {
-        LevelState level = Lvl(true, 9.0f, 20.0f, 15.0f);
-        level.minCm = 5.0f;
-        level.criticalCm = 2.0f;
-        level.stopPercent = 92.0f;
+        const auto doc = Parse(EncodeTankLevelEvent(Lvl(true, 9.0f, 11.0f)));
+        EXPECT_NEAR(doc["data"]["cm"].as<float>(), 9.0f, 0.001f);
+        EXPECT_NEAR(doc["data"]["distanceCm"].as<float>(), 11.0f, 0.001f);
+        for (const char* scale : {"heightCm", "maxCm", "minCm", "criticalCm", "stopPercent"})
+            EXPECT_FALSE(doc["data"].containsKey(scale)) << scale;           // the settings say them, once
+    }
 
-        const auto doc = Parse(EncodeTankLevelEvent(level));
-        EXPECT_NEAR(doc["data"]["minCm"].as<float>(), 5.0f, 0.001f);
-        EXPECT_NEAR(doc["data"]["criticalCm"].as<float>(), 2.0f, 0.001f);
-        EXPECT_NEAR(doc["data"]["stopPercent"].as<float>(), 92.0f, 0.001f);
+    TEST(CodecV1StateTest, TheStateSaysWhenTheSettingsChange)
+    {
+        const auto with = Parse(EncodeStateResponse(1, nullptr, nullptr, {}, nullptr, nullptr, nullptr, 123456u));
+        EXPECT_EQ(with["data"]["settingsRev"].as<uint32_t>(), 123456u);
 
-        const auto without = Parse(EncodeTankLevelEvent(Lvl(true, 9.0f)));       // no height: no scale to say
-        EXPECT_FALSE(without["data"].containsKey("minCm"));
+        const auto without = Parse(EncodeStateResponse(1, nullptr, nullptr));
+        EXPECT_FALSE(without["data"].containsKey("settingsRev"));
+    }
+
+    TEST(CodecV1RemoteSettingsTest, TheNodesSettingsAreAnnouncedByName)
+    {
+        RemoteSettingsView view;
+        view.known = true;
+        view.fresh = true;
+        view.ageS = 3;
+        view.values.heightCm = 20;
+        view.values.minLevelCm = 5;
+        view.values.criticalLevelCm = 2;
+        view.values.levelStopPercent = 92;
+
+        const auto doc = Parse(EncodeRemoteSettingsEvent(view));
+        EXPECT_STREQ(doc["event"], "remote.settings");
+        EXPECT_TRUE(doc["data"]["known"].as<bool>());
+        EXPECT_TRUE(doc["data"]["fresh"].as<bool>());
+        EXPECT_EQ(doc["data"]["ageS"].as<int>(), 3);
+        EXPECT_EQ(doc["data"]["settings"]["heightCm"].as<int>(), 20);
+        EXPECT_EQ(doc["data"]["settings"]["levelStopPercent"].as<int>(), 92);
+        EXPECT_TRUE(doc["data"]["settings"]["pumpMode"].isNull());           // only the sensors' settings belong to the node
+    }
+
+    TEST(CodecV1RemoteSettingsTest, WithoutACopyThereAreNoSettings)
+    {
+        const auto doc = Parse(EncodeRemoteSettingsEvent(RemoteSettingsView{}));
+        EXPECT_FALSE(doc["data"]["known"].as<bool>());
+        EXPECT_FALSE(doc["data"]["fresh"].as<bool>());
+        EXPECT_FALSE(doc["data"].containsKey("settings"));
+        EXPECT_FALSE(doc["data"].containsKey("ageS"));
     }
 }
 

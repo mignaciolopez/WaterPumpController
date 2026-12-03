@@ -290,18 +290,25 @@ TEST(RestCodecEncodeTest, HttpStatusMapping)
 
 namespace
 {
-    TEST(RestCodecXkcTest, TheStateCarriesTheXkcSensorsAndTheTankHeight)
+    TEST(RestCodecXkcTest, TheStateCarriesTheXkcSensorsAndTheLevelWithoutTheTanksScale)
     {
         XkcState xkc;
         xkc.low = XkcReading{true, false};
         xkc.high = XkcReading{true, true};
-        const LevelState level{true, 52.0f, 140.0f};
+        const LevelState level{true, 52.0f, 88.0f};
 
         const auto doc = Parse(EncodeState(&kPump, &level, SensorRange{}, nullptr, &xkc));
 
         EXPECT_FALSE(doc["xkc"]["low"].as<bool>());
         EXPECT_TRUE(doc["xkc"]["high"].as<bool>());
-        EXPECT_NEAR(doc["level"]["heightCm"].as<float>(), 140.0f, 0.001f);
+        EXPECT_NEAR(doc["level"]["cm"].as<float>(), 52.0f, 0.001f);
+        EXPECT_FALSE(doc["level"].containsKey("heightCm"));
+    }
+
+    TEST(RestCodecXkcTest, TheStateSaysWhenTheSettingsChange)
+    {
+        EXPECT_EQ(Parse(EncodeState(&kPump, &kLevel, SensorRange{}, nullptr, nullptr, nullptr, 424242u))["settingsRev"].as<uint32_t>(), 424242u);
+        EXPECT_FALSE(Parse(EncodeState(&kPump, &kLevel)).containsKey("settingsRev"));
     }
 
     TEST(RestCodecXkcTest, WithoutXkcTheStateHasNoXkcBlock)
@@ -381,8 +388,22 @@ TEST(RestCodecLogTest, LibraryLinesAreMarkedAndTheFirmwaresOwnAreNot)
 
     const auto doc = Parse(EncodeLog(lines, 2));
 
+    EXPECT_FALSE(doc["lines"][0].containsKey("time"));          // the clock was not set when these were written
     EXPECT_FALSE(doc["lines"][0].containsKey("system"));
     EXPECT_TRUE(doc["lines"][1]["system"].as<bool>());
+}
+
+TEST(RestCodecLogTest, ALineWrittenWithTheClockSetCarriesItsTime)
+{
+    std::vector<LogLine> lines(2);
+    lines[0].seq = 1; lines[0].ms = 5000; lines[0].tag = "A"; lines[0].message = "after the clock was set"; lines[0].epochS = 1795875075;
+    lines[1].seq = 2; lines[1].ms = 5100; lines[1].tag = "A"; lines[1].message = "before";
+
+    const auto doc = Parse(EncodeLog(lines, 2));
+
+    EXPECT_EQ(doc["lines"][0]["time"].as<int64_t>(), 1795875075);   // Unix seconds, UTC
+    EXPECT_EQ(doc["lines"][0]["ms"].as<int>(), 5000);               // the uptime stays
+    EXPECT_FALSE(doc["lines"][1].containsKey("time"));
 }
 
 TEST(RestCodecLoginTest, ALoginBodyHasAUserAndAPassword)

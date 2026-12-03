@@ -2,10 +2,14 @@
 
 #include <ArduinoJson.h>
 
+#include <algorithm>
+#include <cstring>
+
 #include "../support/Fakes.h"
 #include "app/Controller.h"
 #include "core/RemoteFloatSwitch.h"
 #include "core/RemoteSensors.h"
+#include "core/RemoteSettings.h"
 
 using namespace CE;
 using namespace CE::Core;
@@ -31,6 +35,7 @@ namespace
 
         uint32_t nowMs = 5000;
         RemoteSensors remote{[this] { return nowMs; }};
+        RemoteSettings nodeSettings{[this] { return nowMs; }};
         RemoteFloatSwitch remoteLow{remote, RemoteFloatSwitch::Which::Low, "XKC_Y23 Low (sensor node)"};
         RemoteFloatSwitch remoteHigh{remote, RemoteFloatSwitch::Which::High, "XKC_Y23 High (sensor node)"};
 
@@ -40,6 +45,7 @@ namespace
         {
             controller.Begin();
             controller.SetRemoteSensors(&remote, &remoteLow, &remoteHigh);
+            controller.SetRemoteSettings(&nodeSettings);
             remote.SetTimeoutMs(10000);
         }
 
@@ -49,7 +55,6 @@ namespace
             s.hasLevel = true;
             s.levelValid = true;
             s.levelCm = 52.0f;
-            s.heightCm = 140.0f;
             s.hasWeather = true;
             s.weather = MakeWeatherSample(23.4f, 61.0f, 23.9f);
             s.low = {true, true, lowWet};
@@ -131,7 +136,6 @@ namespace
 
         const auto doc = State();
         EXPECT_NEAR(doc["data"]["level"]["cm"].as<float>(), 52.0f, 0.001f);
-        EXPECT_NEAR(doc["data"]["level"]["heightCm"].as<float>(), 140.0f, 0.001f);
         EXPECT_NEAR(doc["data"]["weather"]["temperatureC"].as<float>(), 23.4f, 0.001f);
         EXPECT_TRUE(doc["data"]["xkc"]["low"].as<bool>());
         EXPECT_FALSE(doc["data"]["xkc"]["high"].as<bool>());
@@ -143,22 +147,95 @@ namespace
         EXPECT_FALSE(controller.HasLocalLevelSensor());
     }
 
-    TEST_F(RemoteControllerTest, TheLevelOfTheNodeCarriesItsOwnLevelsToTheClients)
+    static Settings NodeValues()
+    {
+        Settings s;
+        s.heightCm = 20;
+        s.distanceMarginCm = 1;
+        s.minLevelCm = 5;
+        s.criticalLevelCm = 2;
+        s.levelStopPercent = 92;
+        return s;
+    }
+
+    TEST_F(RemoteControllerTest, TheLevelOfTheNodeCarriesOnlyTheReadingAndItsRange)
     {
         controller.SetRemoteActive(true);
         RemoteSnapshot node = NodeSays(true, false);
-        node.heightCm = 20.0f;
-        node.maxCm = 15.0f;
-        node.minCm = 5.0f;
-        node.criticalCm = 2.0f;
-        node.stopPercent = 92.0f;
+        node.distanceCm = 12.0f;
+        node.hasSensorRange = true;
+        node.sensor = SensorRange{3.0f, 450.0f};
         remote.Store(node);
         controller.Update();
 
         const auto doc = State();
-        EXPECT_NEAR(doc["data"]["level"]["minCm"].as<float>(), 5.0f, 0.001f);        // not this device's own settings
-        EXPECT_NEAR(doc["data"]["level"]["criticalCm"].as<float>(), 2.0f, 0.001f);
-        EXPECT_NEAR(doc["data"]["level"]["stopPercent"].as<float>(), 92.0f, 0.001f);
+        EXPECT_NEAR(doc["data"]["level"]["cm"].as<float>(), 52.0f, 0.001f);
+        EXPECT_NEAR(doc["data"]["level"]["distanceCm"].as<float>(), 12.0f, 0.001f);
+        for (const char* scale : {"heightCm", "maxCm", "minCm", "criticalCm", "stopPercent"})
+            EXPECT_FALSE(doc["data"]["level"].containsKey(scale)) << scale;
+        EXPECT_NEAR(doc["data"]["sensor"]["minDistanceCm"].as<float>(), 3.0f, 0.001f);   // the node's range, for the page's percent
+        EXPECT_NEAR(doc["data"]["sensor"]["maxDistanceCm"].as<float>(), 450.0f, 0.001f);
+    }
+
+    TEST_F(RemoteControllerTest, TheNodesSettingsAreAnnouncedOnceWhenTheyArrive)
+    {
+        controller.SetRemoteActive(true);
+        remote.Store(NodeSays(true, false));
+        controller.Update();
+        const size_t before = std::count_if(sink.broadcasts.begin(), sink.broadcasts.end(), [](const std::string& m) { return m.find("remote.settings") != std::string::npos; });
+
+        nodeSettings.Store(NodeValues(), 77);
+        controller.Update();
+        controller.Update();                          // nothing new: nothing more is said
+
+        const size_t after = std::count_if(sink.broadcasts.begin(), sink.broadcasts.end(), [](const std::string& m) { return m.find("remote.settings") != std::string::npos; });
+        EXPECT_EQ(after, before + 1);
+        EXPECT_TRUE(Broadcast("\"heightCm\":20"));
+    }
+
+    TEST_F(RemoteControllerTest, TheNodesStartAndStopLevelsDriveTheLevelModesOfAPumpBoard)
+    {
+        controller.SetRemoteActive(true);
+        nodeSettings.Store(NodeValues(), 1);          // 20 cm tank, margin 1: 100 % is 16 cm; starts at 5 cm, stops at 92 %
+
+        RemoteSnapshot node = NodeSays(true, false);
+        node.hasSensorRange = true;
+        node.sensor = SensorRange{3.0f, 450.0f};
+        node.levelCm = 4.0f;                          // below the node's start level (this board's own is 50)
+        remote.Store(node);
+
+        Command mode;
+        mode.type = CommandType::SettingsSet;
+        mode.id = 9;
+        std::strcpy(mode.values[0].name, "pumpMode");
+        mode.values[0].value = PumpDrive::Level;
+        mode.valueCount = 1;
+        controller.OnCommand(1, mode);
+        Command confirm = mode;
+        std::strcpy(confirm.values[0].name, "levelConfirmS");
+        confirm.values[0].value = 0;
+        controller.OnCommand(1, confirm);
+
+        controller.Update();
+        EXPECT_TRUE(relay.on);                        // 4 cm is at or below the node's 5 cm
+    }
+
+    TEST_F(RemoteControllerTest, TheNodesSettingsAreKeptInFlashAndComeBackOldAfterARestart)
+    {
+        controller.SetRemoteActive(true);
+        nodeSettings.Store(NodeValues(), 4321);
+        controller.Update();                          // taken in: kept in flash
+
+        RemoteSettings restarted{[this] { return nowMs; }};
+        App::Controller again{&relay, nullptr, nullptr, clock, store, log, sink};
+        again.Begin();
+        again.SetRemoteSettings(&restarted);
+
+        const auto view = restarted.Get();
+        EXPECT_TRUE(view.known);
+        EXPECT_FALSE(view.fresh);                     // used, but old until the node answers
+        EXPECT_EQ(view.nodeRevision, 4321u);
+        EXPECT_EQ(view.values.levelStopPercent, 92);
     }
 
     TEST_F(RemoteControllerTest, TheAutomaticPumpFollowsTheNodesSensors)
@@ -187,7 +264,6 @@ namespace
         EXPECT_FALSE(relay.on);
         const auto doc = State();
         EXPECT_TRUE(doc["data"]["level"]["cm"].isNull());
-        EXPECT_NEAR(doc["data"]["level"]["heightCm"].as<float>(), 140.0f, 0.001f);   // the tank is still the same tank
         EXPECT_TRUE(doc["data"]["weather"]["temperatureC"].isNull());
         EXPECT_TRUE(doc["data"]["xkc"].containsKey("low"));
         EXPECT_TRUE(doc["data"]["xkc"]["low"].isNull());

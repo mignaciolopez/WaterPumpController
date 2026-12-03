@@ -4,6 +4,8 @@
 
 #include <cstring>
 
+#include "core/RemoteSettings.h"
+
 namespace CE::Adapters::RemoteCodec
 {
     using namespace CE::Core;
@@ -50,13 +52,20 @@ namespace CE::Adapters::RemoteCodec
             out.hasLevel = true;
             out.levelValid = level["cm"].is<float>();
             out.levelCm = out.levelValid ? level["cm"].as<float>() : 0.0f;
-            out.heightCm = level["heightCm"].is<float>() ? level["heightCm"].as<float>() : 0.0f;
-            out.maxCm = level["maxCm"].is<float>() ? level["maxCm"].as<float>() : 0.0f;
             out.distanceCm = level["distanceCm"].is<float>() ? level["distanceCm"].as<float>() : 0.0f;
-            out.minCm = level["minCm"].is<float>() ? level["minCm"].as<float>() : 0.0f;
-            out.criticalCm = level["criticalCm"].is<float>() ? level["criticalCm"].as<float>() : 0.0f;
-            out.stopPercent = level["stopPercent"].is<float>() ? level["stopPercent"].as<float>() : 0.0f;
         }
+
+        if (root["sensor"].is<JsonObjectConst>())
+        {
+            const JsonObjectConst sensor = root["sensor"];
+            if (sensor["minDistanceCm"].is<float>() && sensor["maxDistanceCm"].is<float>())
+            {
+                out.hasSensorRange = true;
+                out.sensor = SensorRange{sensor["minDistanceCm"].as<float>(), sensor["maxDistanceCm"].as<float>()};
+            }
+        }
+
+        out.settingsRev = root["settingsRev"].is<uint32_t>() ? root["settingsRev"].as<uint32_t>() : 0;
 
         if (root["weather"].is<JsonObjectConst>())
         {
@@ -75,6 +84,24 @@ namespace CE::Adapters::RemoteCodec
         }
 
         snapshot = out;
+        return true;
+    }
+
+    bool DecodeNodeSettings(const char* body, const size_t length, Settings& values)
+    {
+        JsonDocument doc;
+        if (deserializeJson(doc, body, length) || !doc.is<JsonObject>()) return false;
+
+        Settings out = values;
+        const JsonObjectConst root = doc.as<JsonObjectConst>();
+        for (size_t i = 0; i < SettingFieldCount(); ++i)
+        {
+            const SettingField& field = SettingFieldAt(i);
+            if (!IsSensorSetting(field.name)) continue;
+            if (!root[field.name].is<int64_t>() || !AssignSetting(out, field.name, root[field.name].as<int64_t>())) return false;
+        }
+
+        values = out;
         return true;
     }
 }

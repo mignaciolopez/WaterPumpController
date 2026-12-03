@@ -6,6 +6,7 @@
 #include "core/DeviceInfo.h"
 #include "core/Messages.h"
 #include "core/PumpController.h"
+#include "core/RemoteSettings.h"
 #include "core/Settings.h"
 #include "core/ports/IWeatherSensor.h"
 
@@ -38,6 +39,9 @@ namespace CE::Adapters::Codec
 
     /// Temperature, humidity and heat index (0.1 resolution); all three are null while there is no valid reading.
     void FillWeather(JsonObject out, const Core::WeatherSample& weather);
+
+    /// The sensor node's settings as a pump board holds them: known, fresh, ageS (when fresh) and the sensor settings by name (when known).
+    void FillRemoteSettings(JsonObject out, const Core::RemoteSettingsView& view);
 
     /// The battery: connected, volts (0.01 resolution), percent and status (unknown, none, ok, low, critical). Volts and percent
     /// are null while there is no reading (volts) or no battery (percent).

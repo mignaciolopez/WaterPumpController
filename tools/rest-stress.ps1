@@ -17,10 +17,18 @@
 param(
     [string]$Ip = '192.168.100.247',
     [int]$Requests = 300,
-    [int]$DelayMs = 30
+    [int]$DelayMs = 30,
+    [string]$User = 'admin',        # the settings writes need a login
+    [string]$Password = 'admin'
 )
 
 $base = "http://$Ip/api/v1"
+
+$headers = @{}
+try {
+    $login = Invoke-RestMethod -Method Post -Uri "$base/login" -ContentType 'application/json' -Body (@{ user = $User; password = $Password } | ConvertTo-Json) -TimeoutSec 15
+    $headers = @{ Authorization = "Bearer $($login.token)" }
+} catch { Write-Host 'Could not log in: the PUT requests will answer 401.' -ForegroundColor Yellow }
 
 # Tells the three ways a board can stop answering apart. Call it after a short wait.
 function Show-BoardDiagnosis {
@@ -35,7 +43,7 @@ function Show-BoardDiagnosis {
 
 function Invoke-Status([string]$method, [string]$path, [string]$body, [string]$contentType) {
     try {
-        $params = @{ Uri = "$base$path"; Method = $method; UseBasicParsing = $true; TimeoutSec = 8 }
+        $params = @{ Uri = "$base$path"; Method = $method; UseBasicParsing = $true; TimeoutSec = 8; Headers = $headers }
         if ($body) { $params.Body = $body; $params.ContentType = $contentType }
         return [int](Invoke-WebRequest @params).StatusCode
     } catch {

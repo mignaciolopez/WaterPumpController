@@ -87,10 +87,11 @@
   #logBox .warn { color: #e0a84a; } #logBox .error { color: #ff7b6e; } #logBox .debug { color: #8a96a3; } #logBox .t { color: #6f7c89; }
   progress { width: 100%; height: 14px; margin-top: 10px; }
   .steps { margin: 10px 0 0; padding-left: 1.2em; } .steps li { color: var(--muted); } .steps li.done { color: var(--ok); } .steps li.now { color: var(--text); font-weight: 700; } .steps li.bad { color: var(--bad); font-weight: 700; }
-  .led-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-  .led-table th, .led-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .led-table th { white-space: nowrap; font-weight: 700; }
+  .led-table { width: 100%; border-collapse: collapse; margin: 8px 0; table-layout: fixed; }
+  .led-table th, .led-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  .led-table th { width: 28%; font-weight: 700; }          /* the name is short: it wraps; the text gets the rest of the width */
   .led-cell { width: 2.4em; }
+  @media (max-width: 640px) { .led-table th { width: 30%; font-size: .9rem; } .led-table td { font-size: .9rem; } }
   .dot { display: inline-block; width: 1.4em; height: 1.4em; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 2px var(--line); vertical-align: middle; }
   .dot.red { background: #e53935; } .dot.green { background: #2fb457; } .dot.blue { background: #2f7de1; } .dot.yellow { background: #f2c230; }
   .dot.blink { animation: ledblink 1s steps(1) infinite; }
@@ -103,8 +104,13 @@
   @keyframes ledbreathe { 0%, 100% { opacity: .12; } 50% { opacity: 1; } }
   @keyframes ledblink { 50% { opacity: .12; } }
   @media (prefers-reduced-motion: reduce) { .dot.blink, .dot.fast, .dot.breathe, .dot.greenblue, .dot.greenred { animation: none; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 .35em var(--card); } }
-  #view-manual .card { margin-top: 16px; } #view-manual .card:first-child { margin-top: 0; }
-  #view-manual ul { padding-left: 1.2em; } #view-manual li { margin: 4px 0; }
+  #view-guide .card { margin-top: 16px; } #view-guide .card:first-child { margin-top: 0; }
+  #view-guide ul, #view-guide ol { padding-left: 1.2em; } #view-guide li { margin: 4px 0; }
+  #view-guide [data-needs-login] > .card:first-child { margin-top: 16px; }
+  .guide-settings h3 { margin: 16px 0 6px; font-size: .95rem; }
+  .guide-settings dl { margin: 0; } .guide-settings dt { margin-top: 10px; font-weight: 700; }
+  .guide-settings dt .range { font-weight: 400; color: var(--muted); font-size: .85rem; margin-left: .4em; }
+  .guide-settings dd { margin: 2px 0 0; color: var(--muted); }
   code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: var(--bg); padding: 0 .3em; border-radius: 4px; }
   html[lang="es"] .m-en, html:not([lang="es"]) .m-es { display: none; }
   #offline { background: var(--bad); color: #fff; padding: 14px 16px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
@@ -151,7 +157,7 @@
   <nav>
     <a href="#status" data-view="status">Status</a>
     <a href="#settings" data-view="settings" data-needs-login>Settings</a>
-    <a href="#manual" data-view="manual">Manual</a>
+    <a href="#guide" data-view="guide">Guide</a>
     <a href="#log" data-view="log" data-needs-login>Log</a>
     <a href="#firmware" data-view="firmware" id="navFirmware" data-needs-login>Firmware</a>
   </nav>
@@ -384,12 +390,13 @@
   </section>
 
   <!-- ============================== MANUAL ============================== -->
-  <section id="view-manual" class="hidden">
+  <section id="view-guide" class="hidden">
 <div class="m-en">
   <div class="card">
-    <h2>Login</h2>
-    <p>Anyone on the network can see the <b>Status</b> and <b>Manual</b> pages and switch the pump on or off. <b>Settings</b>, <b>Log</b> and <b>Firmware</b> (and every change of a setting, of the WiFi or of the sensor node, a restart and a firmware update) need a login: press <i>Log in</i> at the top right. The first user is <b>admin</b> with the password <b>admin</b>; change it under <i>Settings &gt; General &gt; Account</i>. The password is kept only as a salted hash, never as text. The session ends after 30 minutes without use, at <i>Log out</i> or when the tab is closed; after 5 wrong attempts in a row the login waits one minute. The connection is plain HTTP, so use it on a network you trust.</p>
+    <h2>Logging in</h2>
+    <p>Anyone on the network can open <b>Status</b> and <b>Guide</b> and switch the pump on or off. To change settings, read the log or update the firmware, press <i>Log in</i> at the top right: <b>Settings</b>, <b>Log</b> and <b>Firmware</b> appear, and so do more sections at the bottom of this guide.</p>
   </div>
+
   <div class="card">
     <h2>Status LED</h2>
     <p>The LED on the device shows its state at a glance. When two rows apply, the one higher in the list wins.</p>
@@ -403,72 +410,106 @@
 <tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Green and blue, breathing</th><td>All fine, and the pump is running: the light fades slowly from green to blue and back.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Green, steady</th><td>All fine. The pump is stopped.</td></tr>
 </table>
-    <p class="muted">Wiring: red on GPIO 32 through 150 &Omega;, green on GPIO 33 through 100 &Omega;, blue on GPIO 22 through 100 &Omega;; the LED's long leg (common cathode) to GND. Green and blue LEDs drop about 3 V (red about 2 V), so on 3.3 V they get a smaller resistor, and they look brighter than the red one: if the yellow looks green, lower <code>ledYellowGreen</code> in the profile.</p>
   </div>
 
   <div class="card">
-    <h2>Status page</h2>
-    <p><b>Water level</b> is shown as a percentage of the tank (large) and in cm, measured from the bottom of the tank up. The dashed lines on the tank are the configured levels, in the same percent: <i>Critical</i> (red, where the pump starts at night in the level modes), <i>Min</i> (orange, where it starts by day) and <i>Stop</i> (green, where it stops). When the sensor has no valid reading, the last known level stays on screen, dimmed, with a spinning circle until a new reading arrives. <b>Pump</b> shows whether it is idle, running, resting or in a fault, and when it last started and stopped. <b>Level sensors (XKC)</b> shows, for the low and the high sensor, <i>Water Present</i>, <i>No Water</i>, <i>Water Approaching</i> (the sensor already sees water but is still waiting out its confirmation time, <i>xkcConfirmS</i>, before the pump reacts) or <i>Water Leaving</i> (the same wait, the other way: it no longer sees water but still counts as present); like the level, it keeps the last state with a spinner when a state is unknown. <b>WiFi</b> shows the network the device is on, its address, the latency to the router (measured every 5 seconds) and the signal strength. The <b>Pump</b> card has an on/off switch: it sends the same request as the buttons in Settings, so the safety rules still apply and a refused request puts the switch back. <b>Weather</b> is the temperature and humidity at the tank; like the level, when the sensor has no valid reading the last values stay dimmed with a spinning circle. <b>Device</b> shows the firmware version, how long it has been running, its clock and its free memory. The small dot at the top right says whether the page is receiving live updates.</p>
+    <h2>The Status page</h2>
+    <p>Each card appears only if the device has that part. The page updates live.</p>
+    <ul>
+      <li><b>Water level:</b> the percentage of the tank that is full (large) and the level in cm, measured from the bottom up. The dashed lines on the tank are the configured levels: <i>Critical</i> (red, where the pump starts at night), <i>Min</i> (orange, where it starts by day) and <i>Stop</i> (green, where it stops). If the sensor has no reading, the last level stays dimmed with a spinner. If the sensor reads a longer distance than the tank height, the page warns that the height setting does not fit the tank.</li>
+      <li><b>Level sensors:</b> the high and the low level sensor: <i>Water Present</i>, <i>No Water</i>, <i>Water Approaching</i> (it sees water, but not for long enough yet to count) or <i>Water Leaving</i>.</li>
+      <li><b>Pump:</b> <i>Idle</i>, <i>Running</i>, <i>Resting</i> (after running too long) or <i>Fault</i>, with a short explanation, when it was last switched on and off, and the switch that turns it on or off by hand. The safety rules below still apply to the switch.</li>
+      <li><b>Weather:</b> air temperature, humidity and how warm it feels.</li>
+      <li><b>Battery:</b> the charge in percent (large), the voltage and a bar that goes from red (empty) through yellow to green (full). <i>Low battery</i> and <i>Critical battery</i> appear under the levels set in Settings; <i>No battery connected</i> means the device does not see a battery.</li>
+      <li><b>Device:</b> the firmware version and whether it is confirmed, when it was built, how long it has been on, the device clock, free memory and, if the device uses a sensor node, whether the link works.</li>
+      <li><b>WiFi:</b> the network, the device's address, the delay to the router and the signal strength.</li>
+    </ul>
   </div>
 
   <div class="card">
     <h2>How the pump decides</h2>
+    <p>The <i>Pump mode</i> (Settings, Pump) says who starts and stops the pump:</p>
     <ul>
-      <li>It <b>starts</b> when the low sensor stops seeing water, and <b>stops</b> when the high sensor sees water.</li>
-      <li>A level sensor must read the same for <b>5 seconds</b> (setting <i>xkcConfirmS</i>) before the pump reacts to it, so a brief glitch does nothing. After power-up the pump waits for that too.</li>
-      <li>It will not start again within 10 seconds of stopping, and a stop request is not accepted within 10 seconds of starting.</li>
-      <li>After <b>20 minutes</b> of continuous running it stops and rests for <b>60 minutes</b> (both can be changed in Settings).</li>
-      <li>It stays off until the clock is set (about 30 seconds after power-up), and if the two sensors disagree.</li>
-      <li>The distance sensor shows the level, but it does not control the pump.</li>
+      <li><b>Manual:</b> only you, with the switch. The high level sensor and the time limits still stop it.</li>
+      <li><b>XKC sensors:</b> it starts when the low sensor stops seeing water and stops when the high sensor sees water.</li>
+      <li><b>Water level:</b> it starts when the level falls to the <i>Min</i> level (<i>Critical</i> at night) and stops at the <i>Stop</i> percent. The level sensors are ignored.</li>
+      <li><b>XKC sensors and water level:</b> the level sensors decide; the water level takes over only while they are not available.</li>
+    </ul>
+    <p>Always, in every mode:</p>
+    <ul>
+      <li>A reading must hold for a few seconds before the pump acts on it, so a brief glitch does nothing.</li>
+      <li>At night (the night hours in Settings) the pump starts by itself only if <i>Pump during night hours</i> is on. By hand it always can.</li>
+      <li>It will not start again right after stopping, and a stop request is not accepted right after starting.</li>
+      <li>After a long continuous run (20 minutes by default) it stops and rests (60 minutes by default).</li>
+      <li>It stays off until the clock is set (about 30 seconds after power-up), if the two level sensors disagree, if the sensor node does not answer, and for 5 minutes while a firmware update is installed.</li>
+      <li>After a restart the pump counts as stopped, so the waiting times still apply.</li>
     </ul>
   </div>
 
   <div class="card">
     <h2>When the device is not reachable</h2>
-    <p>The page asks the device for its state every second. If it does not answer (power cut, WiFi down), a large red <b>Not connected to the device</b> bar appears, the values are greyed out as the last ones received, and the page reconnects by itself as soon as the device answers. The page is also kept by your browser, so it still opens while the device is off. After a firmware update it offers to reload.</p>
+    <p>The page asks the device for its state every second. If it does not answer (power cut, WiFi down), a large red <b>Not connected to the device</b> bar appears, the values are greyed out, and the page reconnects by itself as soon as the device is back.</p>
   </div>
 
+  <div data-needs-login class="hidden">
   <div class="card">
-    <h2>Settings page</h2>
+    <h2>The Settings page</h2>
     <ul>
-      <li><b>Sub tabs:</b> <i>Pump</i> (the pump control and its settings), <i>Sensors</i> (the sensor node and the sensors' settings), <i>Network</i> (WiFi) and <i>General</i> (time zone, log and language). One <i>Save changes</i> button saves the settings of all of them. In the level modes, <i>levelConfirmS</i> (10 s) is how long a level must hold before the pump starts or stops.</li>
-      <li><b>Sensor node:</b> if the sensors are on another device, enter its IP address or its name (for example <i>Tanque.local</i>) here (only on a device set up for it). This device then takes the water level, the weather and the level-sensor states from it, once a second; the matching cards appear on the Status page as soon as the node has answered. If the node stops answering for longer than <i>remoteTimeoutS</i> (10 s by default) the pump is stopped and stays off, and the cards keep the last values with a spinning circle. Settings of the sensors cannot be changed here: they are greyed out, and the page shows where to change them.</li>
-      <li><b>Pump control:</b> switch the pump on or off by hand. The safety rules above still apply. The <i>Pump mode</i> chooses what drives it: <i>Manual</i> (only when you switch it on; the high sensor and the time limits still stop it), <i>XKC sensors</i> (starts when the low one sees no water, stops when the high one sees water), <i>Water level</i> (starts at or below minLevelCm, at night at or below criticalLevelCm, and stops at levelStopPercent of the full tank; the XKC sensors are ignored) or <i>XKC sensors and water level</i> (the XKC sensors drive it and the level takes over while they are unavailable). The <i>Pump during night hours</i> box allows or blocks automatic starts between nightStartHour and nightEndHour. In the level modes, a level missing for more than levelLostStopS seconds stops the pump. A device without a pump, a level sensor or a weather sensor simply does not show them: its cards and settings are left out.</li>
+      <li><b>Sub tabs:</b> <i>Pump</i> (the pump control and its settings), <i>Sensors</i> (the sensor node and the sensors), <i>Battery</i> (only on a device that has one), <i>Network</i> (WiFi and the network check) and <i>General</i> (time zone, log, language and your account). One <i>Save changes</i> button saves everything you changed; <i>Undo changes</i> goes back.</li>
+      <li><b>Greyed-out settings</b> do not apply to this device (it has no pump, no battery or its sensors are on another device). The page says why. A sensor setting that lives on the sensor node shows the node's real value (read from it when the page opens, and whenever it changes) and links to the node; it cannot be changed here. A setting that nothing owns is empty.</li>
+      <li><b>Sensor node:</b> if the sensors are on another device, enter its address or name (for example <i>Tanque.local</i>). This device then takes the water level, the weather and the level sensors from it. If the node stops answering, the pump is stopped and kept off until it answers.</li>
+      <li><b>Pump control:</b> the switch, the <i>Pump mode</i> and <i>Pump during night hours</i>.</li>
       <li><b>WiFi:</b> join another network. It is tried for 30 seconds; if it does not connect, the device goes back to the previous one. The device may get a new address: look for it in your router.</li>
-      <li><b>Settings:</b> every adjustable value, with its allowed range. Change what you need and press <i>Save changes</i>.</li>
-      <li><b>Language:</b> English or Spanish, at the bottom of Settings. It is remembered in this browser.</li>
     </ul>
   </div>
 
   <div class="card">
-    <h2>Firmware page</h2>
-    <ul>
-      <li><b>Firmware:</b> choose the <i>firmware.bin</i>: the page shows its version, when it was built and what it was built for, and compares it with the installed one (a file built for another kind of device is flagged). Then press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. The device restarts into the new firmware and tests it for about 2 minutes (yellow, breathing); if the test fails, it goes back to the previous version by itself. Open this page again to check the version.</li>
-      <li><b>Restart:</b> restarts the device, like its reset button. The restart switches the pump off, and it stays off until the device is running again. The page reconnects by itself.</li>
-    </ul>
+    <h2>Settings, one by one</h2>
+    <p class="muted">Each setting with its allowed range and its default, by sub tab.</p>
+    <div class="guide-settings"></div>
   </div>
 
   <div class="card">
-    <h2>Log page</h2>
-    <p>The device's latest messages, updated every 2 seconds, for finding out what happened. It shows the same lines as the serial monitor: the firmware's own and those of the libraries and the ESP-IDF (WiFi, HTTP client...), except the start-up text the boot ROM prints before the firmware runs and a crash report. <i>Follow new lines</i> keeps the view at the bottom; <i>Show debug lines</i> adds the very detailed ones; <i>Show library lines</i> (on by default) shows or hides the lines of the libraries and the ESP-IDF, the noisiest ones; like <i>Show REST calls</i> it is a setting of the device (<i>logLibraryLines</i>): with it off the device does not write those lines, to the serial monitor either; <i>Show REST calls</i> (off by default) adds a line for every routine request this page makes to the device (it switches the device's <i>logRoutineRequests</i> setting, so the device writes those lines only while it is checked); <i>Clear view</i> only empties this screen.</p>
+    <h2>Account</h2>
+    <p>The first user is <b>admin</b> with the password <b>admin</b>: change them under <i>Settings &gt; General &gt; Account</i> (a bar reminds you until you do). The password is kept only as a salted hash, never as text. A session ends after 30 minutes without use, at <i>Log out</i> or when the tab is closed. After 5 wrong attempts in a row the login waits one minute. The connection is plain HTTP, so use the device only on a network you trust.</p>
+  </div>
+
+  <div class="card">
+    <h2>Updating the firmware</h2>
+    <ol>
+      <li>In the <b>Firmware</b> page choose the <i>firmware.bin</i>. The page shows its version, when it was built and what it was built for, and compares it with the installed one; it warns if the file is for another kind of device.</li>
+      <li>Press <i>Upload and install</i>. The pump is switched off and stays off for 5 minutes. Do not switch the device off while the LED blinks yellow.</li>
+      <li>The device restarts and tests the new firmware for about 2 minutes.</li>
+      <li>If the test fails, the device goes back to the previous version by itself, and the page says so in red.</li>
+    </ol>
+    <p><i>Restart</i> restarts the device, like its reset button; the pump stays off until it is running again.</p>
+  </div>
+
+  <div class="card">
+    <h2>The Log page</h2>
+    <p>The device's latest messages, updated every 2 seconds, for finding out what happened. <i>Follow new lines</i> keeps the view at the bottom, <i>Show debug lines</i> adds the very detailed ones, <i>Show REST calls</i> adds a line for each request the page makes, <i>Show library lines</i> shows or hides the lines of the software the device is built on, and <i>Clear view</i> only empties the screen.</p>
   </div>
 
   <div class="card">
     <h2>If something looks wrong</h2>
     <ul>
-      <li><b>Red, steady:</b> check that the low sensor is at or below the high one, and their wiring. See the Log page.</li>
-      <li><b>Green and red, breathing fast:</b> the Log says which sensor has no data. Check its wiring and power.</li>
+      <li><b>Red, steady:</b> the level sensors disagree (the low one must be at or below the high one) or the sensor node is lost. See the Log page.</li>
+      <li><b>Green and red, breathing fast:</b> the Log says which sensor has no data.</li>
       <li><b>Yellow, steady for a long time:</b> no WiFi. Check the network and the signal.</li>
-      <li><b>The page does not open:</b> use the device's current address (see your router). Update the page after a WiFi change.</li>
+      <li><b>The pump will not start:</b> check the Pump card for a fault or a rest, the pump mode, and whether it is night with <i>Pump during night hours</i> off.</li>
+      <li><b>The battery says no battery connected:</b> the device does not see a voltage that looks like a battery.</li>
+      <li><b>The page does not open:</b> use the device's current address (see your router) or its name, for example <i>Tanque.local</i>.</li>
     </ul>
+  </div>
   </div>
 </div>
 
 <div class="m-es">
   <div class="card">
-    <h2>Inicio de sesión</h2>
-    <p>Cualquiera en la red puede ver las páginas <b>Estado</b> y <b>Manual</b> y encender o apagar la bomba. <b>Ajustes</b>, <b>Registro</b> y <b>Firmware</b> (y todo cambio de un ajuste, del WiFi o del nodo de sensores, un reinicio y una actualización de firmware) piden iniciar sesión: presione <i>Iniciar sesión</i> arriba a la derecha. El primer usuario es <b>admin</b> con la contraseña <b>admin</b>; cámbiela en <i>Ajustes &gt; General &gt; Cuenta</i>. La contraseña se guarda solo como un hash con sal, nunca como texto. La sesión termina tras 30 minutos sin uso, con <i>Cerrar sesión</i> o al cerrar la pestaña; tras 5 intentos fallidos seguidos el inicio de sesión espera un minuto. La conexión es HTTP simple: úsela en una red de confianza.</p>
+    <h2>Iniciar sesión</h2>
+    <p>Cualquiera en la red puede abrir <b>Estado</b> y <b>Guía</b> y encender o apagar la bomba. Para cambiar ajustes, leer el registro o actualizar el firmware, pulse <i>Iniciar sesión</i> arriba a la derecha: aparecen <b>Ajustes</b>, <b>Registro</b> y <b>Firmware</b>, y más secciones al final de esta guía.</p>
   </div>
+
   <div class="card">
     <h2>LED de estado</h2>
     <p>El LED del dispositivo muestra su estado de un vistazo. Cuando se cumplen dos filas, gana la que está más arriba en la lista.</p>
@@ -478,68 +519,101 @@
 <tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Amarillo, parpadeando</th><td>El firmware está instalado y el dispositivo se está reiniciando con él.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Amarillo, respirando</th><td>Se está probando el nuevo firmware (unos 2 minutos). Si la prueba falla, el dispositivo vuelve a la versión anterior.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow"></span></td><th>Amarillo, fijo</th><td>No está listo: iniciando, sin WiFi, o el reloj todavía no está en hora.</td></tr>
-<tr><td class="led-cell"><span class="dot greenred breathe-fast"></span></td><th>Verde y rojo, respirando rápido</th><td>Un sensor no tiene datos: el sensor de distancia, de clima o de nivel no da una lectura válida, o el nodo de sensores todavía no entregó un valor. No se avisa justo después de encender para los sensores del propio dispositivo; para los del nodo de sensores, de inmediato.</td></tr>
+<tr><td class="led-cell"><span class="dot greenred breathe-fast"></span></td><th>Verde y rojo, respirando rápido</th><td>Un sensor no tiene datos: el sensor de distancia, de clima o de nivel no da una lectura válida, o el nodo de sensores todavía no entregó un valor. No se avisa justo después de encender para los sensores del propio dispositivo; para los del nodo, de inmediato.</td></tr>
 <tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Verde y azul, respirando</th><td>Todo bien, y la bomba está funcionando: la luz pasa lentamente de verde a azul y vuelve.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Verde, fijo</th><td>Todo bien. La bomba está detenida.</td></tr>
 </table>
-    <p class="muted">Conexión: rojo en GPIO 32 con 150 &Omega;, verde en GPIO 33 con 100 &Omega;, azul en GPIO 22 con 100 &Omega;; la pata larga del LED (cátodo común) a GND. Los LED verde y azul caen unos 3 V (el rojo unos 2 V), por eso con 3,3 V llevan una resistencia menor y se ven más brillantes que el rojo: si el amarillo se ve verdoso, baje <code>ledYellowGreen</code> en el perfil.</p>
   </div>
 
   <div class="card">
-    <h2>Página de estado</h2>
-    <p><b>Nivel de agua</b> se muestra como porcentaje del tanque (grande) y en cm, medido desde el fondo del tanque hacia arriba. Las líneas discontinuas del tanque son los niveles configurados, en el mismo porcentaje: <i>Crítico</i> (rojo, donde la bomba arranca de noche en los modos de nivel), <i>Mín</i> (naranja, donde arranca de día) y <i>Parada</i> (verde, donde se detiene). Cuando el sensor no tiene una lectura válida, el último nivel conocido queda en pantalla, atenuado, con un círculo girando hasta que llegue una lectura nueva. <b>Bomba</b> indica si está en reposo, funcionando, descansando o con una falla, y cuándo arrancó y se detuvo por última vez. <b>Sensores de nivel (XKC)</b> muestra, para el sensor bajo y el alto, <i>Hay agua</i>, <i>Sin agua</i>, <i>Agua acercándose</i> (el sensor ya ve agua pero aún espera su tiempo de confirmación, <i>xkcConfirmS</i>, antes de que la bomba reaccione) o <i>Agua retirándose</i> (la misma espera al revés: ya no ve agua pero todavía cuenta como presente); igual que el nivel, conserva el último estado con un círculo girando cuando un estado es desconocido. <b>WiFi</b> muestra la red en la que está el dispositivo, su dirección, la latencia al router (medida cada 5 segundos) y la intensidad de la señal. La tarjeta de la <b>Bomba</b> tiene un interruptor de encendido y apagado: envía la misma solicitud que los botones de Ajustes, así que las reglas de seguridad siguen vigentes y, si se rechaza, el interruptor vuelve a su sitio. <b>Clima</b> es la temperatura y la humedad en el tanque; igual que el nivel, cuando el sensor no tiene una lectura válida los últimos valores quedan atenuados con un círculo girando. <b>Dispositivo</b> muestra la versión del firmware, cuánto tiempo lleva funcionando, su reloj y su memoria libre. El puntito de arriba a la derecha indica si la página recibe actualizaciones en vivo.</p>
+    <h2>La página de estado</h2>
+    <p>Cada tarjeta aparece solo si el dispositivo tiene esa parte. La página se actualiza en vivo.</p>
+    <ul>
+      <li><b>Nivel de agua:</b> el porcentaje del tanque que está lleno (grande) y el nivel en cm, medido desde el fondo hacia arriba. Las líneas discontinuas del tanque son los niveles configurados: <i>Crítico</i> (rojo, donde la bomba arranca de noche), <i>Mín</i> (naranja, donde arranca de día) y <i>Parada</i> (verde, donde se detiene). Si el sensor no tiene lectura, el último nivel se ve atenuado con un indicador giratorio. Si el sensor mide una distancia mayor que la altura del tanque, la página avisa que el ajuste de la altura no corresponde al tanque.</li>
+      <li><b>Sensores de nivel:</b> el sensor alto y el bajo: <i>Hay agua</i>, <i>Sin agua</i>, <i>Agua acercándose</i> (ve agua, pero todavía no el tiempo suficiente para que cuente) o <i>Agua retirándose</i>.</li>
+      <li><b>Bomba:</b> <i>En reposo</i>, <i>Funcionando</i>, <i>Descansando</i> (después de funcionar demasiado) o <i>Falla</i>, con una breve explicación, cuándo se encendió y apagó por última vez, y el interruptor que la enciende o apaga a mano. Las reglas de seguridad de abajo siguen valiendo para el interruptor.</li>
+      <li><b>Clima:</b> temperatura del aire, humedad y sensación térmica.</li>
+      <li><b>Batería:</b> la carga en porcentaje (grande), el voltaje y una barra que va de rojo (vacía) pasando por amarillo a verde (llena). <i>Batería baja</i> y <i>Batería crítica</i> aparecen según los niveles de Ajustes; <i>Sin batería conectada</i> significa que el dispositivo no ve una batería.</li>
+      <li><b>Dispositivo:</b> la versión del firmware y si está confirmada, cuándo se compiló, cuánto lleva encendido, el reloj del dispositivo, la memoria libre y, si usa un nodo de sensores, si el enlace funciona.</li>
+      <li><b>WiFi:</b> la red, la dirección del dispositivo, la demora hasta el router y la intensidad de la señal.</li>
+    </ul>
   </div>
 
   <div class="card">
     <h2>Cómo decide la bomba</h2>
+    <p>El <i>Modo de la bomba</i> (Ajustes, Bomba) dice quién la arranca y la detiene:</p>
     <ul>
-      <li><b>Arranca</b> cuando el sensor bajo deja de ver agua, y <b>se detiene</b> cuando el sensor alto ve agua.</li>
-      <li>Un sensor de nivel debe leer lo mismo durante <b>5 segundos</b> (ajuste <i>xkcConfirmS</i>) antes de que la bomba reaccione, así que un fallo breve no hace nada. Después de encender, la bomba también espera ese tiempo.</li>
-      <li>No vuelve a arrancar antes de 10 segundos desde que se detuvo, y no acepta una orden de parada antes de 10 segundos desde que arrancó.</li>
-      <li>Tras <b>20 minutos</b> de funcionamiento continuo se detiene y descansa <b>60 minutos</b> (ambos valores se cambian en Ajustes).</li>
-      <li>Permanece apagada hasta que el reloj esté en hora (unos 30 segundos después de encender) y si los dos sensores no coinciden.</li>
-      <li>El sensor de distancia muestra el nivel, pero no controla la bomba.</li>
+      <li><b>Manual:</b> solo usted, con el interruptor. El sensor de nivel alto y los límites de tiempo igual la detienen.</li>
+      <li><b>Sensores XKC:</b> arranca cuando el sensor bajo deja de ver agua y se detiene cuando el sensor alto ve agua.</li>
+      <li><b>Nivel de agua:</b> arranca cuando el nivel baja al nivel <i>Mín</i> (<i>Crítico</i> de noche) y se detiene en el porcentaje de <i>Parada</i>. Se ignoran los sensores de nivel.</li>
+      <li><b>Sensores XKC y nivel de agua:</b> deciden los sensores de nivel; el nivel de agua toma el mando solo mientras ellos no están disponibles.</li>
+    </ul>
+    <p>Siempre, en todos los modos:</p>
+    <ul>
+      <li>Una lectura debe mantenerse unos segundos antes de que la bomba actúe, así que un fallo breve no hace nada.</li>
+      <li>De noche (las horas de noche de Ajustes) la bomba arranca sola solo si <i>Bomba durante las horas nocturnas</i> está activada. A mano siempre se puede.</li>
+      <li>No vuelve a arrancar justo después de detenerse, y no acepta una parada justo después de arrancar.</li>
+      <li>Después de funcionar mucho tiempo seguido (20 minutos por defecto) se detiene y descansa (60 minutos por defecto).</li>
+      <li>Permanece apagada hasta que el reloj esté en hora (unos 30 segundos después de encender), si los dos sensores de nivel no coinciden, si el nodo de sensores no responde, y durante 5 minutos mientras se instala una actualización de firmware.</li>
+      <li>Después de un reinicio la bomba cuenta como detenida, así que los tiempos de espera siguen valiendo.</li>
     </ul>
   </div>
 
   <div class="card">
     <h2>Cuando el dispositivo no responde</h2>
-    <p>La página le pregunta su estado al dispositivo cada segundo. Si no responde (corte de energía, sin WiFi), aparece una barra roja grande <b>Sin conexión con el dispositivo</b>, los valores se ven en gris como los últimos recibidos, y la página se reconecta sola apenas el dispositivo responde. El navegador también guarda la página, así que abre aunque el dispositivo esté apagado. Después de una actualización de firmware ofrece recargarse.</p>
+    <p>La página le pregunta su estado al dispositivo cada segundo. Si no responde (corte de energía, sin WiFi), aparece una barra roja grande <b>Sin conexión con el dispositivo</b>, los valores se ven en gris, y la página se reconecta sola en cuanto el dispositivo vuelve.</p>
   </div>
 
+  <div data-needs-login class="hidden">
   <div class="card">
-    <h2>Página de ajustes</h2>
+    <h2>La página de ajustes</h2>
     <ul>
-      <li><b>Subpestañas:</b> <i>Bomba</i> (el control de la bomba y sus ajustes), <i>Sensores</i> (el nodo de sensores y los ajustes de los sensores), <i>Red</i> (WiFi) y <i>General</i> (zona horaria, registro e idioma). Un solo botón <i>Guardar cambios</i> guarda los ajustes de todos. En los modos de nivel, <i>levelConfirmS</i> (10 s) es cuánto debe mantenerse un nivel antes de que la bomba arranque o se detenga.</li>
-      <li><b>Nodo de sensores:</b> si los sensores están en otro dispositivo, escriba aquí su dirección IP (solo en un dispositivo preparado para eso). Este dispositivo toma de él el nivel de agua, el clima y los estados de los sensores de nivel, una vez por segundo; las tarjetas correspondientes aparecen en la página de Estado apenas el nodo responde. Si el nodo deja de responder por más de <i>remoteTimeoutS</i> (10 s por defecto) la bomba se detiene y permanece apagada, y las tarjetas conservan los últimos valores con un círculo girando. Los ajustes de los sensores no se pueden cambiar aquí: aparecen en gris y la página indica dónde cambiarlos.</li>
-      <li><b>Control de la bomba:</b> encender o apagar la bomba a mano. Las reglas de seguridad anteriores siguen vigentes. El <i>Modo de la bomba</i> elige qué la maneja: <i>Manual</i> (solo cuando usted la enciende; el sensor alto y los límites de tiempo igualmente la detienen), <i>Sensores XKC</i> (arranca con el bajo sin agua y se detiene con el alto con agua), <i>Nivel de agua</i> (arranca por debajo de minLevelCm, de noche por debajo de criticalLevelCm, y se detiene al porcentaje levelStopPercent del tanque lleno; ignora los XKC) o <i>Sensores XKC y nivel de agua</i> (manejan los XKC y el nivel los reemplaza mientras no están disponibles). La casilla <i>Bomba durante las horas nocturnas</i> permite o impide los arranques automáticos entre nightStartHour y nightEndHour. En los modos de nivel, si el nivel falta más de levelLostStopS segundos la bomba se detiene. Un dispositivo sin bomba, sin sensor de nivel o sin sensor de clima simplemente no los muestra: se omiten sus tarjetas y ajustes.</li>
+      <li><b>Subpestañas:</b> <i>Bomba</i> (el control de la bomba y sus ajustes), <i>Sensores</i> (el nodo de sensores y los sensores), <i>Batería</i> (solo en un dispositivo que tiene una), <i>Red</i> (WiFi y la comprobación de red) y <i>General</i> (zona horaria, registro, idioma y su cuenta). Un solo botón <i>Guardar cambios</i> guarda todo lo que cambió; <i>Deshacer cambios</i> vuelve atrás.</li>
+      <li><b>Los ajustes en gris</b> no se aplican a este dispositivo (no tiene bomba ni batería, o sus sensores están en otro dispositivo). La página dice por qué. Un ajuste de sensor que vive en el nodo de sensores muestra el valor real del nodo (se lee al abrir la página y cada vez que cambia) y enlaza a él; no se puede cambiar aquí. Un ajuste que nadie posee aparece vacío.</li>
+      <li><b>Nodo de sensores:</b> si los sensores están en otro dispositivo, escriba su dirección o su nombre (por ejemplo <i>Tanque.local</i>). Este dispositivo toma de él el nivel de agua, el clima y los sensores de nivel. Si el nodo deja de responder, la bomba se detiene y permanece apagada hasta que responda.</li>
+      <li><b>Control de la bomba:</b> el interruptor, el <i>Modo de la bomba</i> y <i>Bomba durante las horas nocturnas</i>.</li>
       <li><b>WiFi:</b> unirse a otra red. Se prueba durante 30 segundos; si no se conecta, el dispositivo vuelve a la anterior. Puede recibir otra dirección: búsquela en su router.</li>
-      <li><b>Ajustes:</b> todos los valores configurables, con su rango permitido. Cambie lo que necesite y pulse <i>Guardar cambios</i>.</li>
-      <li><b>Idioma:</b> inglés o español, al final de Ajustes. Se recuerda en este navegador.</li>
     </ul>
   </div>
 
   <div class="card">
-    <h2>Página de firmware</h2>
-    <ul>
-      <li><b>Firmware:</b> elija el <i>firmware.bin</i>: la página muestra su versión, cuándo se compiló y para qué se compiló, y la compara con la instalada (se avisa si el archivo es para otro tipo de dispositivo). Luego pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. El dispositivo se reinicia con el nuevo firmware y lo prueba unos 2 minutos (amarillo, respirando); si la prueba falla, vuelve solo a la versión anterior. Abra esta página otra vez para ver la versión.</li>
-      <li><b>Reiniciar:</b> reinicia el dispositivo, como su botón de reinicio. El reinicio apaga la bomba y permanece apagada hasta que el dispositivo vuelva a funcionar. La página se reconecta sola.</li>
-    </ul>
+    <h2>Ajustes, uno por uno</h2>
+    <p class="muted">Cada ajuste con su rango permitido y su valor por defecto, por subpestaña.</p>
+    <div class="guide-settings"></div>
   </div>
 
   <div class="card">
-    <h2>Página de registro</h2>
-    <p>Los últimos mensajes del dispositivo, actualizados cada 2 segundos, para saber qué ocurrió. Muestra las mismas líneas que el monitor serie: las del firmware y las de las bibliotecas y del ESP-IDF (WiFi, cliente HTTP...), salvo el texto de arranque que imprime la ROM antes de que corra el firmware y el informe de un fallo. <i>Seguir las líneas nuevas</i> mantiene la vista al final; <i>Mostrar líneas de depuración</i> agrega las muy detalladas; <i>Mostrar líneas de las bibliotecas</i> (activado por defecto) muestra u oculta las líneas de las bibliotecas y del ESP-IDF, las más ruidosas; como <i>Mostrar llamadas REST</i> es un ajuste del dispositivo (<i>logLibraryLines</i>): desmarcada, el dispositivo no escribe esas líneas, tampoco en el monitor serie; <i>Mostrar llamadas REST</i> (desactivado por defecto) agrega una línea por cada solicitud de rutina que hace esta página al dispositivo (cambia el ajuste <i>logRoutineRequests</i> del dispositivo, así que este escribe esas líneas solo mientras está marcada); <i>Limpiar la vista</i> solo vacía esta pantalla.</p>
+    <h2>Cuenta</h2>
+    <p>El primer usuario es <b>admin</b> con la contraseña <b>admin</b>: cámbielos en <i>Ajustes &gt; General &gt; Cuenta</i> (una barra se lo recuerda hasta que lo haga). La contraseña se guarda solo como un hash con sal, nunca como texto. La sesión termina tras 30 minutos sin uso, con <i>Cerrar sesión</i> o al cerrar la pestaña. Tras 5 intentos fallidos seguidos el inicio de sesión espera un minuto. La conexión es HTTP simple: use el dispositivo solo en una red de confianza.</p>
+  </div>
+
+  <div class="card">
+    <h2>Actualizar el firmware</h2>
+    <ol>
+      <li>En la página <b>Firmware</b> elija el <i>firmware.bin</i>. La página muestra su versión, cuándo se compiló y para qué se compiló, y la compara con la instalada; avisa si el archivo es para otro tipo de dispositivo.</li>
+      <li>Pulse <i>Subir e instalar</i>. La bomba se apaga y permanece apagada 5 minutos. No apague el dispositivo mientras el LED parpadea en amarillo.</li>
+      <li>El dispositivo se reinicia y prueba el nuevo firmware durante unos 2 minutos.</li>
+      <li>Si la prueba falla, el dispositivo vuelve solo a la versión anterior, y la página lo dice en rojo.</li>
+    </ol>
+    <p><i>Reiniciar</i> reinicia el dispositivo, como su botón de reinicio; la bomba permanece apagada hasta que vuelva a funcionar.</p>
+  </div>
+
+  <div class="card">
+    <h2>La página de registro</h2>
+    <p>Los últimos mensajes del dispositivo, actualizados cada 2 segundos, para saber qué ocurrió. <i>Seguir las líneas nuevas</i> mantiene la vista al final, <i>Mostrar líneas de depuración</i> agrega las muy detalladas, <i>Mostrar llamadas REST</i> agrega una línea por cada solicitud de la página, <i>Mostrar líneas de las bibliotecas</i> muestra u oculta las líneas del software sobre el que está hecho el dispositivo, y <i>Limpiar la vista</i> solo vacía la pantalla.</p>
   </div>
 
   <div class="card">
     <h2>Si algo parece estar mal</h2>
     <ul>
-      <li><b>Rojo, fijo:</b> compruebe que el sensor bajo esté a la misma altura o más abajo que el alto, y su cableado. Vea la página Registro.</li>
-      <li><b>Verde y rojo, respirando rápido:</b> el Registro indica qué sensor no tiene datos. Revise su cableado y alimentación.</li>
+      <li><b>Rojo, fijo:</b> los sensores de nivel no coinciden (el bajo debe estar a la misma altura o más abajo que el alto) o se perdió el nodo de sensores. Vea la página Registro.</li>
+      <li><b>Verde y rojo, respirando rápido:</b> el Registro indica qué sensor no tiene datos.</li>
       <li><b>Amarillo, fijo durante mucho tiempo:</b> no hay WiFi. Revise la red y la señal.</li>
-      <li><b>La página no abre:</b> use la dirección actual del dispositivo (véala en su router). Actualice la página después de cambiar el WiFi.</li>
+      <li><b>La bomba no arranca:</b> revise en la tarjeta Bomba si hay una falla o un descanso, el modo de la bomba, y si es de noche con <i>Bomba durante las horas nocturnas</i> desactivada.</li>
+      <li><b>La batería dice sin batería conectada:</b> el dispositivo no ve un voltaje que parezca una batería.</li>
+      <li><b>La página no abre:</b> use la dirección actual del dispositivo (véala en su router) o su nombre, por ejemplo <i>Tanque.local</i>.</li>
     </ul>
+  </div>
   </div>
 </div>
   </section>
@@ -594,7 +668,7 @@
 
 // ---------------------------------------------------------------- helpers
 const $ = id => document.getElementById(id);
-const S = { xkc: null, lastXkc: {}, remote: null, lastWeather: null, lastCm: null, online: true, lastOkAt: 0, wifi: null, pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
+const S = { nodeSettings: null, nodeSettingsAsked: false, xkc: null, lastXkc: {}, remote: null, lastWeather: null, lastCm: null, online: true, lastOkAt: 0, wifi: null, pump: null, level: null, sensor: null, weather: null, settings: null, info: null, spec: null,
             clockOffset: 0, mode: 'offline', ws: null, editing: {} };
 
 const ERRORS = {
@@ -628,7 +702,7 @@ const ES = {
   'Pump': 'Bomba', 'Sensors': 'Sensores', 'Network': 'Red', 'General': 'General', 'Pump settings': 'Ajustes de la bomba',
   'Sensor settings': 'Ajustes de los sensores', 'Network settings': 'Ajustes de red', 'General settings': 'Ajustes generales',
   'The settings of all the groups are loaded from the device\'s own API description and saved together. Values are checked against the ranges the firmware enforces.': 'Los ajustes de todos los grupos se cargan de la descripción de la API del propio dispositivo y se guardan juntos. Los valores se comprueban contra los rangos que exige el firmware.',
-  'Pump mode': 'Modo de la bomba', 'Manual': 'Manual', 'XKC sensors': 'Sensores XKC', 'Water level': 'Nivel de agua',
+  'Pump mode': 'Modo de la bomba', 'Manual': 'Manual', 'Guide': 'Guía', 'Settings, one by one': 'Ajustes, uno por uno', 'XKC sensors': 'Sensores XKC', 'Water level': 'Nivel de agua',
   'XKC sensors and water level': 'Sensores XKC y nivel de agua', 'Pump during night hours': 'Bomba durante las horas nocturnas',
   'Water level: the pump starts when the level is low and stops at the set percent of the full tank. The XKC sensors are ignored.': 'Nivel de agua: la bomba arranca cuando el nivel está bajo y se detiene al porcentaje indicado del tanque lleno. Los sensores XKC se ignoran.',
   'This device has no water level: it only runs when you switch it on.': 'Este dispositivo no tiene nivel de agua: solo funciona cuando usted la enciende.',
@@ -680,6 +754,7 @@ const ES = {
   'Reading… showing the last known values': 'Leyendo… se muestran los últimos valores conocidos',
   'Reading… showing the last known level': 'Leyendo… se muestra el último nivel conocido',
   'Waiting for the first reading…': 'Esperando la primera lectura…',
+  'The value is the sensor node\'s.': 'El valor es el del nodo de sensores.', 'The value is the last one read from the sensor node: it may be old.': 'El valor es el último leído del nodo de sensores: puede estar desactualizado.',
   'Battery': 'Batería', 'Battery settings': 'Ajustes de la batería', 'No battery connected.': 'Sin batería conectada.', 'Low battery.': 'Batería baja.', 'Critical battery.': 'Batería crítica.',
   'This device has no battery.': 'Este dispositivo no tiene batería.',
   'Not connected to the device': 'Sin conexión con el dispositivo',
@@ -944,6 +1019,7 @@ function handleEvent(message) {
     case 'tank.level': S.level = message.data; break;
     case 'tank.weather': S.weather = message.data; break;
     case 'tank.battery': S.battery = message.data; break;
+    case 'remote.settings': S.nodeSettings = message.data; fillSettingsForm(false); break;   // the sensor node's settings, as the board holds them
     case 'tank.xkc': S.xkc = message.data; break;
     case 'settings.changed': S.settings = message.data; fillSettingsForm(false); break;
     default: return;
@@ -986,9 +1062,21 @@ const FAULTS = {
   sensorInconsistent: 'The two level sensors disagree (the high one sees water, the low one does not). Check the XKC sensors.'
 };
 
+// The tank's scale (its height, the margin and the start and stop levels) is in the settings of the device that has the distance sensor: this
+// device's own, or, on a board that takes the level from a sensor node, the node's, as the board holds them. The level readings do not carry it.
+function levelScale() {
+  const f = features();
+  const fromNode = f && f.remote && !f.levelLocal;
+  const source = fromNode ? (S.nodeSettings && S.nodeSettings.known ? S.nodeSettings.settings : null) : S.settings;
+  if (!source || source.heightCm === undefined) return null;
+  return { height: source.heightCm, margin: source.distanceMarginCm, min: source.minLevelCm, critical: source.criticalLevelCm, stop: source.levelStopPercent };
+}
+
 function renderStatus() {
-  const height = (S.level && S.level.heightCm) || (S.settings ? S.settings.heightCm : null);   // the level says which tank it belongs to
-  const full = (S.level && S.level.maxCm) || height;                      // 100 %: the highest level the sensor can show (not the whole height)
+  const scale = levelScale();
+  const height = scale ? scale.height : null;
+  const sensorMin = S.sensor ? S.sensor.minDistanceCm : null;
+  const full = scale && sensorMin !== null ? Math.max(0, scale.height - (sensorMin + scale.margin)) : 0;   // 100 %: the highest level the sensor can show (not the whole height)
   const reading = S.level ? S.level.cm : null;
   if (reading !== null && reading !== undefined) S.lastCm = reading;      // remembered for while the sensor has no valid reading
   const waiting = reading === null || reading === undefined;
@@ -997,13 +1085,18 @@ function renderStatus() {
   const water = $('water');
   $('levelSpin').classList.toggle('hidden', !waiting);
   $('levelBig').classList.toggle('old', waiting && cm !== null);
-  if (cm !== null && height) {
+  if (cm !== null && full) {
     const pct = Math.max(0, Math.min(100, cm / full * 100));
     water.style.height = pct + '%';                                       // the tank keeps showing the last level
     $('levelPct').textContent = Math.round(pct);
     $('level').textContent = num(cm);
     const distance = S.level && S.level.distanceCm ? S.level.distanceCm : height - cm;     // what the sensor really measured
     $('levelDistance').textContent = tr('Water is {0} cm below the sensor', num(distance));
+  } else if (cm !== null) {                                               // the level is known but not the tank's scale yet: the reading only
+    water.style.height = '0';
+    $('levelPct').textContent = '–';
+    $('level').textContent = num(cm);
+    $('levelDistance').textContent = S.level && S.level.distanceCm ? tr('Water is {0} cm below the sensor', num(S.level.distanceCm)) : '';
   } else {
     water.style.height = '0';
     $('levelPct').textContent = '–';
@@ -1012,13 +1105,8 @@ function renderStatus() {
   }
   // The configured levels as marks on the tank, in percent of the full tank (the same scale as the big number): where the pump
   // starts by day (min), at night (critical) and where it stops (levelStopPercent).
-  const st = S.settings;
   const pctOf = (levelCm) => Math.round(Math.max(0, Math.min(100, levelCm / full * 100)));
-  // The levels belong to the tank the sensor looks into: when the level carries them (a sensor node says them), those are used,
-  // not this device's own settings, so every page shows the same marks for the same tank.
-  const own = S.level && S.level.stopPercent !== undefined;
-  const levels = own ? { critical: S.level.criticalCm, min: S.level.minCm, stop: S.level.stopPercent }
-                     : st ? { critical: st.criticalLevelCm, min: st.minLevelCm, stop: st.levelStopPercent } : null;
+  const levels = scale ? { critical: scale.critical, min: scale.min, stop: scale.stop } : null;
   const marks = (levels && full) ? [
     ['markCritical', 'Critical', pctOf(levels.critical)],
     ['markMin', 'Min', pctOf(levels.min)],
@@ -1148,9 +1236,42 @@ function whyDisabled(need) {
                       weatherLocal: 'The weather sensor is not on this device.', level: 'This device has no water level (no distance sensor and no sensor node).', remote: 'This device does not use a sensor node.', battery: 'This device has no battery.' }[need] || '') };
 }
 
+// The sensor node's settings as the board holds them (GET /remote/settings). `refresh` makes the board read them from the node again;
+// what arrives then comes as the event remote.settings.
+async function loadNodeSettings(refresh) {
+  S.nodeSettingsAsked = true;
+  try {
+    const r = await api('GET', '/remote/settings' + (refresh ? '?refresh=1' : ''));
+    if (r.status === 200) { S.nodeSettings = r.data; fillSettingsForm(false); render(); }
+  } catch (e) { /* the device is busy: the next time */ }
+}
+
+// The Settings page was opened: the settings are read again, from this device and, for the sensors', from the sensor node.
+async function onSettingsOpened() {
+  try {
+    const r = await api('GET', '/settings');
+    if (r.status === 200) { S.settings = r.data; fillSettingsForm(false); render(); }
+  } catch (e) { /* the last values stay */ }
+  const f = features();
+  if (f && f.remote) loadNodeSettings(true);
+}
+
+// A setting this device does not own is shown with its real value: the sensor node's (as the board holds it), or empty when nothing owns it.
+function fillDisabledValues() {
+  const f = features();
+  const node = f && f.remote && S.nodeSettings && S.nodeSettings.known ? S.nodeSettings.settings : null;
+  for (const name of Object.keys(fields)) {
+    const field = fields[name];
+    if (!field.input.disabled) continue;
+    const owned = SENSOR_SETTINGS.includes(SETTING_NEEDS[name]);
+    field.input.value = owned && node && node[name] !== undefined ? node[name] : '';
+  }
+}
+
 function applyFeatures() {
   const f = features();
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
+  if (f && f.remote && !S.nodeSettingsAsked) loadNodeSettings(false);       // at least once at start
   show('levelCard', f && f.level);
   show('xkcCard', f && f.xkc);
   show('pumpCard', f && f.pump);
@@ -1177,12 +1298,24 @@ function applyFeatures() {
       const reason = whyDisabled(need);
       why.append(document.createTextNode(reason.text + ' '));
       if (reason.link) { const a = document.createElement('a'); a.href = reason.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = reason.link; why.append(a); }
+      if (SENSOR_SETTINGS.includes(need) && f && f.remote && S.nodeSettings && S.nodeSettings.known)
+        why.append(document.createTextNode(' ' + (S.nodeSettings.fresh ? tr('The value is the sensor node\'s.') : tr('The value is the last one read from the sensor node: it may be old.'))));
     }
   }
+  fillDisabledValues();
   renderPumpAuto();
 }
 
-function render() { renderStatus(); renderFirmware(); renderXkc(); renderNode(); applyFeatures(); }
+// The distance sensor's range comes with the state, not with the level events: a device that learns it later (a pump board whose sensor node
+// has just answered) asks for the state again, not more often than every 5 seconds.
+let rangeAsked = 0;
+function needRange() {
+  if (S.sensor || !S.level || Date.now() - rangeAsked < 5000) return;
+  rangeAsked = Date.now();
+  api('GET', '/state').then(r => { if (r.status === 200) { if (!r.data.sensor) rangeAsked = Date.now() + 25000; applyState(r.data); } }).catch(() => { /* the next time */ });
+}
+
+function render() { renderStatus(); renderFirmware(); renderXkc(); renderNode(); applyFeatures(); needRange(); }
 setInterval(() => { if (!wifiWatching) loadWifi(); }, 5000);                 // the WiFi widget on the Status page lives on it
 
 // ---------------------------------------------------------------- status: the XKC level sensors
@@ -1300,6 +1433,33 @@ function showSettingsGroup(group) {
 for (const b of document.querySelectorAll('#settingsTabs button')) b.onclick = () => showSettingsGroup(b.dataset.group);
 try { const g = localStorage.getItem('settingsGroup'); if (g && $('group-' + g)) showSettingsGroup(g); } catch (e) { /* the first tab */ }
 
+// ---------------------------------------------------------------- the Guide: every setting, from the OpenAPI document
+function renderGuideSettings() {
+  const boxes = document.querySelectorAll('.guide-settings');
+  if (!S.spec) return;
+  const props = S.spec.components.schemas.Settings.properties;
+  const titles = { pump: tr('Pump'), sensors: tr('Sensors'), battery: tr('Battery'), network: tr('Network'), general: tr('General') };
+  for (const box of boxes) {
+    box.textContent = '';
+    for (const group of SETTING_GROUPS) {
+      const names = Object.keys(props).filter(n => { const g = SETTING_GROUP[n] || 'general'; return (g === 'remote' ? 'sensors' : g) === group; });   // the node's settings sit in the Sensors tab
+      if (!names.length) continue;
+      const h = document.createElement('h3'); h.textContent = titles[group]; box.append(h);
+      const dl = document.createElement('dl');
+      for (const name of names) {
+        const p = props[name];
+        const dt = document.createElement('dt'); dt.textContent = name;
+        const range = document.createElement('span'); range.className = 'range';
+        range.textContent = tr('{0} to {1}, default {2}', p.minimum, p.maximum, p.default);
+        dt.append(range);
+        const dd = document.createElement('dd'); dd.textContent = LANG === 'es' && ES_SETTINGS[name] ? ES_SETTINGS[name] : p.description;
+        dl.append(dt, dd);
+      }
+      box.append(dl);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- admin: settings, built from the OpenAPI document
 let fields = {};          // name -> { input, original }
 
@@ -1308,6 +1468,7 @@ async function loadSpec() {
     const r = await fetch('/api/v1/openapi.json');
     S.spec = await r.json();
     buildSettingsForm();
+    renderGuideSettings();
   } catch (e) {
     for (const g of SETTING_GROUPS) $('settingsForm-' + g).textContent = tr('Could not load the settings description from the device.');
   }
@@ -1347,6 +1508,7 @@ function fillSettingsForm(force) {
     if (force || !dirty) f.input.value = S.settings[name];
     f.original = S.settings[name];
   }
+  fillDisabledValues();
   syncLogRest();
   renderPumpAuto();
   updateSettingsButtons();
@@ -1697,9 +1859,17 @@ $('restartBtn').onclick = async () => {
 let logNext = 0, logBusy = false;
 const MAX_LOG_ROWS = 400;
 
-function logTime(ms) {
-  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
-  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') + '.' + String(ms % 1000).padStart(3, '0');
+// The time of a log line: the date and time of day in the device's local time (its utcOffsetHours) when the clock was set, as
+// 2026-12-03 14:32:07; before that, the time since the device started, as +00:00:05.
+function logTime(line) {
+  const two = n => String(n).padStart(2, '0');
+  if (line.time) {
+    const offset = S.settings && Number.isFinite(S.settings.utcOffsetHours) ? S.settings.utcOffsetHours : 0;
+    const d = new Date((line.time + offset * 3600) * 1000);
+    return d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()) + ' ' + two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()) + ':' + two(d.getUTCSeconds());
+  }
+  const s = Math.floor(line.ms / 1000);
+  return '+' + two(Math.floor(s / 3600)) + ':' + two(Math.floor(s % 3600 / 60)) + ':' + two(s % 60);
 }
 
 async function pollLog() {
@@ -1718,7 +1888,7 @@ async function pollLog() {
         if (line.level === 'debug' && !showDebug) continue;
         const row = document.createElement('div');
         row.className = line.level + (line.tag === 'REST' ? ' rest' : '') + (line.system ? ' sys' : '');   // library lines can be hidden too   // REST lines can be hidden (the page itself makes many calls)
-        const t = document.createElement('span'); t.className = 't'; t.textContent = logTime(line.ms) + ' ';
+        const t = document.createElement('span'); t.className = 't'; t.textContent = logTime(line) + ' ';
         row.append(t, document.createTextNode((line.tag ? '[' + line.tag + '] ' : '') + line.message));
         box.append(row);
       }
@@ -1872,6 +2042,7 @@ function applyLanguage() {
     f.help.textContent = LANG === 'es' && ES_SETTINGS[name] ? ES_SETTINGS[name] : f.spec.description;
     f.range.textContent = tr('{0} to {1}, default {2}', f.spec.minimum, f.spec.maximum, f.spec.default);
   }
+  renderGuideSettings();
   if (S.wifi) renderWifi(S.wifi);
   render();
 }
@@ -1937,11 +2108,15 @@ $('pwSave').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- navigation
+let lastView = '';
 function route() {
   let view = (location.hash || '#status').slice(1);
   if (view === 'admin') view = 'settings';                     // the Settings tab used to be called Admin: old links keep working
+  if (view === 'manual') view = 'guide';                       // ... and the Guide tab used to be called Manual
   if (NEEDS_LOGIN.includes(view) && !AUTH.token) { location.hash = '#status'; view = 'status'; }
-  for (const section of ['status', 'settings', 'manual', 'log', 'firmware']) $('view-' + section).classList.toggle('hidden', section !== view);
+  if (view === 'settings' && lastView !== 'settings') onSettingsOpened();      // once each time the Settings tab opens
+  lastView = view;
+  for (const section of ['status', 'settings', 'guide', 'log', 'firmware']) $('view-' + section).classList.toggle('hidden', section !== view);
   for (const a of document.querySelectorAll('nav a')) a.classList.toggle('active', a.dataset.view === view);
 }
 window.addEventListener('hashchange', () => { route(); pollLog(); });

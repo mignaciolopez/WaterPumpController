@@ -41,9 +41,7 @@ namespace CE::App
 
         bool SameLevel(const LevelState& a, const LevelState& b)
         {
-            return a.valid == b.valid && (!a.valid || Tenth(a.cm) == Tenth(b.cm)) && a.heightCm == b.heightCm && a.maxCm == b.maxCm &&
-                   Tenth(a.distanceCm) == Tenth(b.distanceCm) && a.minCm == b.minCm && a.criticalCm == b.criticalCm &&
-                   a.stopPercent == b.stopPercent;
+            return a.valid == b.valid && (!a.valid || Tenth(a.cm) == Tenth(b.cm)) && Tenth(a.distanceCm) == Tenth(b.distanceCm);
         }
 
         float Rounded(const float cm)
@@ -72,6 +70,16 @@ namespace CE::App
         _tank.SetExternalLevel(false, false, 0.0f, 0.0f);
         UseXkc();
         ++_revision;
+    }
+
+    void Controller::SetRemoteSettings(RemoteSettings* settings)
+    {
+        _nodeSettings = settings;
+        if (settings == nullptr) return;
+
+        Settings kept;
+        uint32_t revision = 0;
+        if (LoadRemoteSettings(_store, kept, revision)) settings->Restore(kept, revision);
     }
 
     // Which XKC sensors are in use: the ones this device has; for the ones it lacks, the sensor node's (when one is set).
@@ -106,21 +114,42 @@ namespace CE::App
             if (changed) ++_revision;
         }
 
-        if (_remoteHasLevel) _remoteLevel = LevelState{fresh && snapshot.levelValid, snapshot.levelCm, snapshot.heightCm, snapshot.distanceCm, snapshot.maxCm,
-                                                      snapshot.minCm, snapshot.criticalCm, snapshot.stopPercent};
-        // A device without a distance sensor drives the pump by the node's level (the level modes).
-        _tank.SetExternalLevel(!_hasLevelSensor && _remoteHasLevel, _remoteLevel.valid, _remoteLevel.cm, _remoteLevel.maxCm,
-                               _remoteLevel.minCm, _remoteLevel.criticalCm, _remoteLevel.stopPercent);
+        if (_remoteHasLevel) _remoteLevel = LevelState{fresh && snapshot.levelValid, snapshot.levelCm, snapshot.distanceCm};
+
+        // What the node's distance sensor can measure: without a sensor of its own this device shows the node's range.
+        if (!_hasLevelSensor && snapshot.hasSensorRange && !(snapshot.sensor == _sensorRange)) SetSensorRange(snapshot.sensor);
+
+        // The node's settings: a copy read at start, when the Settings page opened or when the node said they changed (kept in flash).
+        RemoteSettingsView node;
+        if (_nodeSettings != nullptr)
+        {
+            node = _nodeSettings->Get();
+            if (node.generation != _nodeSettingsGeneration)
+            {
+                _nodeSettingsGeneration = node.generation;
+                if (node.fresh) SaveRemoteSettings(_store, node.values, node.nodeRevision);
+                ++_revision;
+            }
+        }
+
+        // A device without a distance sensor drives the pump by the node's level (the level modes), with the node's scale and levels
+        // from its settings; until it has them, with this device's own.
+        float maxCm = 0.0f, minCm = 0.0f, criticalCm = 0.0f, stopPercent = 0.0f;
+        if (node.known && _sensorRange.IsKnown())
+        {
+            maxCm = MaxLevelCm(node.values, _sensorRange);
+            minCm = static_cast<float>(node.values.minLevelCm);
+            criticalCm = static_cast<float>(node.values.criticalLevelCm);
+            stopPercent = static_cast<float>(node.values.levelStopPercent);
+        }
+        _tank.SetExternalLevel(!_hasLevelSensor && _remoteHasLevel, _remoteLevel.valid, _remoteLevel.cm, maxCm, minCm, criticalCm, stopPercent);
         if (_remoteHasWeather && !_hasWeatherSensor) _weather = fresh && snapshot.weather.valid ? snapshot.weather : WeatherSample{};
     }
 
     LevelState Controller::Level() const
     {
         if (_hasLevelSensor)
-            return LevelState{_tank.HasLevel(), _tank.LevelCm(), static_cast<float>(_settings.heightCm),
-                              _tank.HasLevel() ? _tank.MedianDistanceCm() : 0.0f, _tank.MaxLevelCm(),
-                              static_cast<float>(_settings.minLevelCm), static_cast<float>(_settings.criticalLevelCm),
-                              static_cast<float>(_settings.levelStopPercent)};
+            return LevelState{_tank.HasLevel(), _tank.LevelCm(), _tank.HasLevel() ? _tank.MedianDistanceCm() : 0.0f};
         if (_remoteActive && _remoteHasLevel) return _remoteLevel;
         return LevelState{};
     }
@@ -322,7 +351,8 @@ namespace CE::App
                 const BatteryState battery = Battery();
                 _sink.Send(clientId, Codec::EncodeStateResponse(command.id, _hasPump ? &_pump.State() : nullptr,
                                                                 HasLevelSensor() ? &level : nullptr, _sensorRange, WeatherOrNull(),
-                                                                xkc.low || xkc.high ? &xkc : nullptr, _hasBattery ? &battery : nullptr));
+                                                                xkc.low || xkc.high ? &xkc : nullptr, _hasBattery ? &battery : nullptr,
+                                                                SettingsRevision(_settings)));
                 break;
             }
             case CommandType::SettingsGet:
@@ -451,6 +481,12 @@ namespace CE::App
             _lastPublishedWeather = _weather;
             ++_revision;
             _sink.Broadcast(Codec::EncodeTankWeatherEvent(_weather));
+        }
+
+        if (_nodeSettings != nullptr && _remoteActive && _nodeSettingsGeneration != _nodeSettingsPublished)
+        {
+            _nodeSettingsPublished = _nodeSettingsGeneration;
+            _sink.Broadcast(Codec::EncodeRemoteSettingsEvent(_nodeSettings->Get()));
         }
 
         if (_hasBattery)

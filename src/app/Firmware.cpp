@@ -109,7 +109,8 @@ namespace CE::App
             _remoteSensors.emplace([] { return static_cast<uint32_t>(millis()); });
             _remoteLow.emplace(*_remoteSensors, Core::RemoteFloatSwitch::Which::Low, "XKC_Y23 Low (sensor node)");
             _remoteHigh.emplace(*_remoteSensors, Core::RemoteFloatSwitch::Which::High, "XKC_Y23 High (sensor node)");
-            _remoteClient.emplace(*_remoteSensors, _log);
+            _nodeSettings.emplace([] { return static_cast<uint32_t>(millis()); });
+            _remoteClient.emplace(*_remoteSensors, *_nodeSettings, _log);
             _remoteClient->SetBusyCheck([this] { return _ota.Busy(); });   // no polling of the node while a firmware arrives
             _controller->SetRemoteSensors(&*_remoteSensors, &*_remoteLow, &*_remoteHigh);
         }
@@ -118,6 +119,7 @@ namespace CE::App
     bool Firmware::Begin()
     {
         Serial.begin(115200);
+        _logBuffer.SetTimeSource([this]() -> int64_t { return _clock.IsSynced() ? _clock.NowS() : 0; });   // the log lines carry the time of day once it is set
         Adapters::LogCapture::Install(&_logBuffer);   // from the start: the web page's log gets every line the serial monitor shows
 
         // An impossible profile (two devices on one pin, a pump without a network...) is refused before anything is touched.
@@ -169,6 +171,7 @@ namespace CE::App
         ShareSettings();
         if (_remoteSensors)
         {
+            _controller->SetRemoteSettings(&*_nodeSettings);   // the copy kept in flash from the last run, until the node has been asked
             std::string address;
             Core::LoadRemoteAddress(_store, address);
             _remoteAddress = address;
@@ -236,7 +239,13 @@ namespace CE::App
         _rest.SetRestart([this] { return RequestRestart(); });
         _ota.SetOnInstalled([this] { _restartAtMs = std::max<uint32_t>(1, millis() + kRestartAfterUpdateMs); });
         if (_remoteSensors)
+        {
             _rest.SetRemote([this] { return ReadRemoteStatus(); }, [this](const std::string& address) { return ApplyRemote(address); });
+            _rest.SetRemoteSettings([this](const bool refresh) {
+                if (refresh) _nodeSettings->RequestSync();      // the Settings page opened: read them again now
+                return _nodeSettings->Get();
+            });
+        }
         _rest.SetLogSource(&_logBuffer);
         _rest.SetInfoProvider([this] { return ReadDeviceInfo(); });
 
@@ -555,7 +564,7 @@ namespace CE::App
             Adapters::RestCodec::EncodeState(_controller->HasPump() ? &_controller->GetPumpState() : nullptr,
                                              _controller->HasLevelSensor() ? &level : nullptr, _controller->GetSensorRange(),
                                              _controller->WeatherOrNull(), xkc.low || xkc.high ? &xkc : nullptr,
-                                             _controller->HasBattery() ? &battery : nullptr),
+                                             _controller->HasBattery() ? &battery : nullptr, Core::SettingsRevision(_controller->GetSettings())),
             Adapters::RestCodec::EncodeSettings(_controller->GetSettings()));
     }
 

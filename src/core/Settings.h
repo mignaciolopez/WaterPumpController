@@ -106,6 +106,14 @@ namespace CE::Core
     /// Reads one field by name. Returns false if the name is unknown.
     bool GetSetting(const Settings& settings, const char* name, int64_t& value);
 
+    /// Sets one field by name from a value read elsewhere (the sensor node's copy): the range is checked, the rules between fields
+    /// are not (the copy is one the node already accepted). False when the name is unknown or the value is out of range.
+    bool AssignSetting(Settings& settings, const char* name, int64_t value);
+
+    /// A number that changes whenever any setting changes (a hash of every value; never 0). It says "something changed", not what or
+    /// in which direction; two devices with the same settings have the same number.
+    uint32_t SettingsRevision(const Settings& settings);
+
     /// Cross-field consistency (field ranges are checked on write).
     /// Rules: critical < min < height, remotePollS < remoteTimeoutS, and batteryCriticalPercent < batteryLowPercent.
     bool IsConsistent(const Settings& settings);

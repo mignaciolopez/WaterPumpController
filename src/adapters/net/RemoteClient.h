@@ -6,6 +6,7 @@
 #include <string>
 
 #include "core/RemoteSensors.h"
+#include "core/RemoteSettings.h"
 #include "core/ports/ILog.h"
 
 namespace CE::Adapters
@@ -16,7 +17,8 @@ namespace CE::Adapters
     class RemoteClient
     {
     public:
-        RemoteClient(Core::RemoteSensors& sensors, Core::ILog& log) : _sensors(sensors), _log(log) {}
+        RemoteClient(Core::RemoteSensors& sensors, Core::RemoteSettings& settings, Core::ILog& log)
+            : _sensors(sensors), _settings(settings), _log(log) {}
 
         /// Sets (or, when empty, clears) the address. Safe to call from any task.
         void SetAddress(const std::string& address);
@@ -40,8 +42,10 @@ namespace CE::Adapters
         static void Task(void* self);
         void Loop();
         bool Poll(const std::string& address, std::string& error);
+        bool ReadSettings(const std::string& address, uint32_t revision, std::string& error);
 
         Core::RemoteSensors& _sensors;
+        Core::RemoteSettings& _settings;
         Core::ILog& _log;
 
         mutable std::mutex _mutex;
@@ -49,5 +53,6 @@ namespace CE::Adapters
         std::string _error;
         std::function<bool()> _busy;
         std::atomic<uint32_t> _pollEveryMs{5000};
+        bool _settingsFailureLogged = false;     // only the client task touches it
     };
 }

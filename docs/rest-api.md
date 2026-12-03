@@ -15,6 +15,7 @@ request/response calls. Nothing is pushed to the client; for live updates use th
 | `POST` | `/api/v1/restart` | `{}` | Restarts the device about 1.5 s after the answer (the pump is switched off by the restart) |
 | `GET` | `/api/v1/remote` | - | The sensor node this device takes sensor data from: address, whether it answers, last answer, last error |
 | `PUT` | `/api/v1/remote` | `{"address":"192.168.100.50"}` (or a name: `"Tanque.local"`) | Sets (or, empty, clears) the sensor node. `404 NOT_AVAILABLE` on a device that cannot have one |
+| `GET` | `/api/v1/remote/settings` | - | The sensor node's sensor settings as this device holds them (`?refresh=1` reads them again from the node). `404 NOT_AVAILABLE` on a device that cannot have a node |
 | `GET` | `/api/v1/wifi` | - | The WiFi connection (network, address, signal; never the password) |
 | `PUT` | `/api/v1/wifi` | `{"ssid":"..","password":".."}` | Tries another network; kept if it connects in 30 s, otherwise reverted |
 | `GET` | `/api/v1/info` | - | Firmware version, slot, update state, uptime, memory |
@@ -41,6 +42,9 @@ input: `minDistanceCm` (the closest it can measure, 3 for the A02YYUW) and `maxD
 describes the **distance** from the sensor to the water. The level is `heightCm - distance`, so it can range from
 `max(0, heightCm - maxDistanceCm)` up to `heightCm - minDistanceCm` (137 for the default height of 140). The block is
 only present when the device knows the sensor's range, and it is not repeated in the pushed events.
+
+The `battery` block (`connected`, `volts` with 0.01 resolution, `percent`, `status`: unknown, none, ok, low or critical) is only present on a
+device whose profile has a battery; `volts` and `percent` are `null` before the first reading, and `percent` also with no battery connected.
 
 The `weather` block (temperature in degrees Celsius, relative humidity in percent, and the heat index, all with
 0.1 resolution) is only present when the device has a DHT sensor. While there is no valid reading (just after boot, or

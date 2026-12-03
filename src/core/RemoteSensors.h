@@ -5,6 +5,7 @@
 #include <mutex>
 
 #include "core/Messages.h"
+#include "core/SensorRange.h"
 #include "core/ports/IWeatherSensor.h"
 
 namespace CE::Core
@@ -25,12 +26,10 @@ namespace CE::Core
         bool hasLevel = false;
         bool levelValid = false;
         float levelCm = 0.0f;
-        float heightCm = 0.0f;
-        float maxCm = 0.0f;
         float distanceCm = 0.0f;
-        float minCm = 0.0f;
-        float criticalCm = 0.0f;
-        float stopPercent = 0.0f;
+        bool hasSensorRange = false;      // the node said what its distance sensor can measure
+        SensorRange sensor;
+        uint32_t settingsRev = 0;         // changes whenever the node's settings change (0 = the node did not say)
 
         bool hasWeather = false;
         WeatherSample weather;

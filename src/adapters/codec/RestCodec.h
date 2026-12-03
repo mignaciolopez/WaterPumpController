@@ -11,6 +11,7 @@
 #include "core/WifiConfig.h"
 #include "core/Messages.h"
 #include "core/Battery.h"
+#include "core/RemoteSettings.h"
 #include "core/ports/IWeatherSensor.h"
 
 /// JSON bodies and status codes of the REST interface (see docs/rest-api.md).
@@ -32,8 +33,11 @@ namespace CE::Adapters::RestCodec
     /// Each of `pump`, `level` and `weather` is left out when it is null (the device does not have it).
     std::string EncodeState(const Core::PumpState* pump, const Core::LevelState* level,
                             const Core::SensorRange& sensor = {}, const Core::WeatherSample* weather = nullptr,
-                            const Core::XkcState* xkc = nullptr, const Core::BatteryState* battery = nullptr);
+                            const Core::XkcState* xkc = nullptr, const Core::BatteryState* battery = nullptr, uint32_t settingsRev = 0);
     std::string EncodeSettings(const Core::Settings& settings);
+
+    /// GET /api/v1/remote/settings: the sensor node's settings as this device holds them.
+    std::string EncodeRemoteSettings(const Core::RemoteSettingsView& view);
 
     /// The firmware and the device: version, slot, update state, uptime, memory.
     std::string EncodeInfo(const Core::DeviceInfo& info);

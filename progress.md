@@ -419,6 +419,17 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 - HTTPS is on hold (the user's decision): a browser-trusted certificate on a LAN device needs a real domain or a private CA, and flash is at about 92 %.
 - The compact OpenAPI document is at 40,767 of the 40,960 bytes the test allows: the next addition has to trim it.
 
+## Documentation brought up to date (December 2026)
+- The web page's **Manual** tab is now **Guide** (`#guide`; an old `#manual` link still works). The public part explains the LED, the Status page values, how the pump decides and what to do when the device is not reachable; after login more sections appear in the same tab: the Settings page, every setting one by one (built from the device's own OpenAPI description and the Spanish texts, so it cannot drift), the account, updating, the log and troubleshooting. The LED table keeps a narrow name column and wide text on a phone. No wiring, PWM/UART or protocol details in the Guide.
+- `README.md` rewritten to match the firmware (pump modes, night, sensor node, battery, profiles and their pins, login, mDNS names, the generated settings table, updating, troubleshooting). `constitution.md` updated (profiles in use, the login replacing "no authentication", `utcOffsetHours`, the real architecture, new rules from what we learned: exact-size JSON, bounded answers, route and settings capacity, the OpenAPI size, flash budget). New `specs.md` from the SDD template (user stories, business rules, data model, key API contract, out of scope, decision log from the git history). `docs/protocol.md` and `docs/rest-api.md` got the battery and the full settings table.
+- `tools/ota.ps1` and `tools/rest-stress.ps1` log in first (`-User`, `-Password`, `admin` / `admin` by default): an update and a settings write need a session. The C# example client has no login and can only read.
+
+## The tank's scale is synced, not sent (December 2026)
+- The level readings (`tank.level`, `GET /state`) carry only `cm` and `distanceCm`. `heightCm`, `maxCm`, `minCm`, `criticalCm` and `stopPercent` are gone from them; the page computes 100 % as `heightCm - sensor.minDistanceCm - distanceMarginCm` from the settings of the device that has the sensor (its own, or the node's through the board) and the state's `sensor` block.
+- A pump board keeps a copy of the node's 10 sensor settings (`core/RemoteSettings`, `IsSensorSetting`): read from the node's `GET /api/v1/settings` at start, when the Settings page opens (`GET /api/v1/remote/settings?refresh=1`) and when the node's `settingsRev` (a hash of all its settings, in its state) changes; kept in flash (`node.*` keys); the level modes use it (`Tank::SetExternalLevel` gets the scale and the levels from it); each new copy is the event `remote.settings`. A failed read is retried at the next poll and said once in the log.
+- The page: greyed settings show the owner's value (the node's, read-only, with a note that says whether it may be old) or are empty when nothing owns them; the Settings tab re-reads the device's settings and asks the board to re-read the node's each time it opens.
+- The OpenAPI document is at 40,306 of the 40,960 bytes its test allows (long descriptions were shortened).
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

@@ -20,6 +20,7 @@
 #include "core/RemoteConfig.h"
 #include "core/RemoteFloatSwitch.h"
 #include "core/RemoteSensors.h"
+#include "core/RemoteSettings.h"
 #include "core/UpdateHealth.h"
 #include "core/WifiConfig.h"
 #include "adapters/net/RestApi.h"
@@ -117,6 +118,7 @@ namespace CE::App
 
         // The sensor node (another device that has the sensors): only built when the profile can use one.
         std::optional<Core::RemoteSensors> _remoteSensors;
+        std::optional<Core::RemoteSettings> _nodeSettings;   // the sensor node's settings, as this board holds them
         std::optional<Core::RemoteFloatSwitch> _remoteLow;
         std::optional<Core::RemoteFloatSwitch> _remoteHigh;
         std::optional<Adapters::RemoteClient> _remoteClient;

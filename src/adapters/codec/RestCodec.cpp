@@ -42,7 +42,7 @@ namespace CE::Adapters::RestCodec
     }
 
     std::string EncodeState(const PumpState* pump, const LevelState* level, const SensorRange& sensor,
-                            const WeatherSample* weather, const XkcState* xkc, const BatteryState* battery)
+                            const WeatherSample* weather, const XkcState* xkc, const BatteryState* battery, const uint32_t settingsRev)
     {
         JsonDocument doc;
         if (pump != nullptr) Codec::FillPump(doc["pump"].to<JsonObject>(), *pump);
@@ -51,6 +51,7 @@ namespace CE::Adapters::RestCodec
         if (weather != nullptr) Codec::FillWeather(doc["weather"].to<JsonObject>(), *weather);
         if (xkc != nullptr) Codec::FillXkc(doc["xkc"].to<JsonObject>(), *xkc);
         if (battery != nullptr) Codec::FillBattery(doc["battery"].to<JsonObject>(), *battery);
+        if (settingsRev != 0) doc["settingsRev"] = settingsRev;
         return Serialize(doc);
     }
 
@@ -167,6 +168,13 @@ namespace CE::Adapters::RestCodec
         return Serialize(doc);
     }
 
+    std::string EncodeRemoteSettings(const RemoteSettingsView& view)
+    {
+        JsonDocument doc;
+        Codec::FillRemoteSettings(doc.to<JsonObject>(), view);
+        return Serialize(doc);
+    }
+
     std::string EncodeRemote(const RemoteStatus& status)
     {
         JsonDocument doc;
@@ -259,6 +267,7 @@ namespace CE::Adapters::RestCodec
             const JsonObject item = out.add<JsonObject>();
             item["seq"] = line.seq;
             item["ms"] = line.ms;
+            if (line.epochS > 0) item["time"] = line.epochS;   // the clock was set when it was written; left out before
             switch (line.level)
             {
                 case LogLevel::Debug: item["level"] = "debug"; break;

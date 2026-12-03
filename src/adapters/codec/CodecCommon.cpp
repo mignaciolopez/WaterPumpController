@@ -69,17 +69,7 @@ namespace CE::Adapters::Codec
 
         if (level.valid) out["cm"] = tenth(level.cm);
         else out["cm"] = nullptr;
-        if (level.heightCm > 0.0f) out["heightCm"] = tenth(level.heightCm);
-        if (level.maxCm > 0.0f) out["maxCm"] = tenth(level.maxCm);
         if (level.valid && level.distanceCm > 0.0f) out["distanceCm"] = tenth(level.distanceCm);
-        // The levels the pump works with, in the tank's own scale (left out while not known; 0 is a level too, so they are
-        // sent together with the height).
-        if (level.heightCm > 0.0f)
-        {
-            out["minCm"] = tenth(level.minCm);
-            out["criticalCm"] = tenth(level.criticalCm);
-            out["stopPercent"] = tenth(level.stopPercent);
-        }
     }
 
     void FillXkc(const JsonObject out, const XkcState& xkc)
@@ -134,6 +124,21 @@ namespace CE::Adapters::Codec
         out["temperatureC"] = std::round(weather.temperatureC * 10.0f) / 10.0f;
         out["humidity"] = std::round(weather.humidity * 10.0f) / 10.0f;
         out["heatIndexC"] = std::round(weather.heatIndexC * 10.0f) / 10.0f;
+    }
+
+    void FillRemoteSettings(const JsonObject out, const RemoteSettingsView& view)
+    {
+        out["known"] = view.known;
+        out["fresh"] = view.fresh;
+        if (view.fresh) out["ageS"] = view.ageS;
+        if (!view.known) return;
+
+        const JsonObject settings = out["settings"].to<JsonObject>();
+        for (size_t i = 0; i < SettingFieldCount(); ++i)
+        {
+            const SettingField& field = SettingFieldAt(i);
+            if (IsSensorSetting(field.name)) settings[field.name] = view.values.*(field.member);
+        }
     }
 
     void FillBattery(const JsonObject out, const BatteryState& battery)

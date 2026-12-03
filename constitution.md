@@ -1,22 +1,27 @@
 # Project Constitution: WaterPumpController
 
-Firmware for an ESP32 that monitors water-tank level and controls a pump.
+Firmware for ESP32 boards that monitor water-tank level and control a pump: a pump board (relay) and a sensor node (level, weather,
+battery), each described by a device profile. `specs.md` says what the firmware does; this document says how it is built.
 This document is the source of truth for architecture and rules. Changes to it need explicit approval.
 
 ## Tech Stack
-- **Target:** ESP32 (`esp32u-devkit` first; any ESP32 with FreeRTOS via a device profile)
-- **Build:** PlatformIO, official `espressif32` platform (Arduino core 2.x, GCC 8.4), Arduino framework.
+- **Target:** ESP32 and ESP32-C3 boards (any with FreeRTOS via a device profile). Profiles in use: `esp32u-devkit` and `esp32-devkit-v1`
+  (pump boards), `esp32-c3-supermini` (the sensor node) and `example-sensor-node` (an example, not for production).
+- **Build:** PlatformIO, official `espressif32` platform (6.13, Arduino core 2.0.17, GCC 8.4), Arduino framework.
   Language standard: **C++17** (`-std=gnu++17`), the same for the ESP32 build and the native tests.
   Moving to a newer standard requires switching platform (pioarduino) and needs approval.
 - **Test:** PlatformIO `native` env + GoogleTest (runs on the PC, no hardware). Unity is not used.
 - **Libraries:** ArduinoJson, ESP32Ping (watchdog rule). The HTTP server is the `esp_http_server` that ships with the ESP32
   core (REST and WebSocket); ESPAsyncWebServer and AsyncTCP were removed because they corrupted the heap when connections closed.
-  Adafruit DHT sensor library and Adafruit Unified Sensor are used by the DHT weather adapter.
+  Adafruit DHT sensor library and Adafruit Unified Sensor are used by the DHT weather adapter. From the ESP32 core: ESPmDNS (the
+  `<name>.local` names), Update and HTTPClient (firmware updates, polling the sensor node) and mbedTLS (the password hash).
   Removed: WiFiManager, NewPing (the old HC-SR04 driver is gone; A02YYUW_PWM/A02YYUW_UART replace it).
 - **Storage:** SPIFFS, behind the `IStore` port
 - **Time:** SNTP (ESP-IDF), behind the `IClock` port
-- **Supported pin profile:** ESP32 only. The ESP32-C3 profile is dropped.
-- **Time zone:** the `utcOffsetMinutes` setting (local = UTC + offset, no daylight saving).
+- **Supported profiles:** ESP32 (`esp32u-devkit`, `esp32-devkit-v1`) and ESP32-C3 (`esp32-c3-supermini`, the sensor node). One profile
+  per environment, chosen with a `PROFILE_*` flag (`app/ActiveProfile.h`); every part of a profile is optional (`kNoPin` / `None`).
+- **Time zone:** the `utcOffsetHours` setting (local = UTC + offset, whole hours, no daylight saving).
+- **Flash budget:** the firmware uses about 95 % of the update slot. A new feature that needs flash must say what it removes.
 
 ## Architecture Principles
 Ports and adapters (hexagonal) with an event bus.
@@ -24,28 +29,37 @@ Ports and adapters (hexagonal) with an event bus.
 ```
 src/
   core/            Pure C++17. NO Arduino, ESP-IDF, FreeRTOS or ArduinoJson includes.
-    ports/           IDistanceSensor, IWeatherSensor, IFloatSwitch, ISwitch, IClock, IStore, ILog, INetwork, IRestarter
+    ports/           IDistanceSensor, IWeatherSensor, IFloatSwitch, ISwitch, IBatteryMeter, IPasswordHasher, IClock, IStore, ILog,
+                     INetwork, IRestarter, IStatusLed, IMessageSink
     PumpController   state machine: Idle -> Running -> Cooldown -> Fault
+    Battery          Li-ion percent from the voltage, status (ok / low / critical / none)
+    Auth             the login: one user, salted hash, in-memory sessions, lockout after repeated failures
+    RemoteSensors    the sensor node's readings as this device sees them (age, timeout)
+    LogBuffer        the log kept in memory for the Log tab (bounded answers)
     LevelFilter      median filter
-    Tank             one sensor + one pump + rules; repeatable unit
+    Tank             one sensor + one pump + rules; repeatable unit. Pump modes: Manual, XKC, Level, XKC and Level
     rules/           Rule interface + rules (level, max on-time, night mode, network watchdog)
     Settings         field table (name, ptr, min, max, default); drives validation and (de)serialization
   adapters/        Implement the ports. May use Arduino/ESP-IDF.
-    sensors/         A02YYUW_PWM, A02YYUW_UART (+ frame parser), XKC_Y23, DHTDevice (temperature/humidity)
-    actuators/       Relay
+    sensors/         A02YYUW_PWM, A02YYUW_UART (+ frame parser), XKC_Y23, DHTDevice (temperature/humidity), AdcBattery
+    actuators/       Relay, RgbLed
     storage/         SpiffsStore
-    platform/        SntpClock, FreeRtosScheduler, WiFi/Network, Ping
-    net/             HttpServer (esp_http_server), WebSocketServer (/ws/v1), RestApi (/api/v1), shared CommandQueue and SnapshotCache (later: MQTT)
+    platform/        SntpClock, WifiNetwork (+ mDNS), EspLog and LogCapture, EspPasswordHasher, restart, firmware info
+    net/             HttpServer (esp_http_server), WebSocketServer (/ws/v1), RestApi (/api/v1), OtaApi, WebUi, RemoteClient (polls the
+                     sensor node), shared CommandQueue and SnapshotCache (later: MQTT)
     codec/           Wire formats: CodecV1 (WebSocket), RestCodec (REST), CodecCommon (shared JSON shapes), OpenApi (the REST description)
   app/             Composition root and application logic.
     Controller       wires core pieces, turns commands/state changes into protocol messages (testable)
     Firmware         builds the adapters, owns the tasks (control, sensor, network)
-    Profile          per-device pins, distance sensor type (A02YYUW_PWM or A02YYUW_UART), credentials, network setup
-    profiles/        one header per device (Esp32UDevKit.h); pins are commented with the sensor they belong to
-                     (XKC_Y23 Low / High, A02YYUW RX / TX)
+    Profile          per-device pins, distance sensor type (A02YYUW_PWM or A02YYUW_UART), battery pin and divider, hostname,
+                     credentials, network setup; ProfileCheck refuses an invalid one at start
+    profiles/        one header per device (Esp32UDevKit.h, Esp32DevKitV1.h, Esp32C3SuperMini.h, ExampleSensorNode.h); pins are
+                     commented with the part they belong to
     (main.cpp creates Firmware with a profile)
-test/              Native tests for core/ and codec/
-docs/protocol.md   Wire protocol specification
+web/index.html     The whole web page (embedded in the firmware; English and Spanish)
+test/              Native tests for core/, codec/ and the controller
+specs.md           What the firmware does: user stories, rules, data model, API, decisions
+docs/              protocol.md (WebSocket), rest-api.md (REST), openapi.json (generated; see below)
 ```
 
 Rules of the dependency direction:
@@ -59,16 +73,27 @@ Rules of the dependency direction:
   (a new rule or port implementation is the extension point).
 
 ## REST interface
-Specified in `docs/rest-api.md` (`/api/v1/state`, `/api/v1/settings`, `/api/v1/pump`). It uses the same commands,
-data shapes and error codes as the WebSocket protocol. Reads come from a cache refreshed by the control task;
-writes go through the same command queue and wait for the control task's result. There is no authentication
-(a decision of the project owner): the device must stay on a trusted network. Write requests require
-`Content-Type: application/json` and the device sends no CORS headers.
+Specified in `docs/rest-api.md` (state, settings, pump, info, log, wifi, remote, restart, firmware, login, logout, session, password, openapi). It uses
+the same commands, data shapes and error codes as the WebSocket protocol. Reads come from a cache refreshed by the control task; writes
+go through the same command queue and wait for the control task's result. Write requests require `Content-Type: application/json` and the
+device sends no CORS headers.
+
+### Access and login
+- **Open, no login:** the reads (`state`, `settings`, `info`, `wifi`, `remote`, `openapi.json`) and switching the pump (`POST /pump`,
+  WebSocket `pump.set`). The Status page and the sensor node poll need them.
+- **Login required:** `PUT` settings / wifi / remote, `POST` restart / firmware / password, `GET /log`, and WebSocket `settings.set`. Every **new**
+  write endpoint needs the login (`HttpServer::Authorized`) unless the project owner says otherwise here.
+- **The login** (`core/Auth`): one user, `admin` / `admin` until changed; the password is kept only as a salted PBKDF2-HMAC-SHA256 hash
+  (never as text); sessions are random tokens in memory (`Authorization: Bearer`, `/ws/v1?token=`), 30 minutes idle, at most 4; 5 wrong
+  attempts in a row lock the login for a minute. Passwords and tokens are never written to the log.
+- **Plain HTTP** (a decision of the project owner): HTTPS is not implemented, so the device must stay on a trusted network and port 80
+  must never be exposed to the internet.
 
 ## Keeping the REST description honest
 `GET /api/v1/openapi.json` (`adapters/codec/OpenApi.cpp`) is built from the firmware's own tables (settings, error codes,
 pump modes). Adding or changing an endpoint, a state field or a setting means updating the description in the same change;
-`test_openapi` checks it against the tables (new endpoints, such as `/info`, `/log` and `/firmware`, are described there too), and `docs/openapi.json` must be regenerated (see `docs/rest-api.md`).
+`test_openapi` checks it against the tables (every endpoint is described there) and its size, and `docs/openapi.json` must be regenerated (see `docs/rest-api.md`). The compact
+document is built in memory in one allocation, so it must stay under the size the test allows (40 KB).
 
 ## Protocol (versioned JSON)
 Full specification lives in `docs/protocol.md`.
@@ -83,6 +108,7 @@ Full specification lives in `docs/protocol.md`.
 {"id":7,"ok":false,"err":"PUMP_COOLDOWN"}
 ```
 - Every command gets exactly one response with the same `id` (a small integer chosen by the client).
+- Events: `pump.state`, `tank.level`, `tank.xkc`, `tank.weather`, `tank.battery`, `settings.changed`, and on a board with a sensor node `remote.settings`.
 - Events carry no timestamp by default; state payloads include times only when they are part of the state
   (e.g. `onSince`, Unix seconds UTC). Clients may request a full snapshot with `{"cmd":"state.get","id":1}`.
 - Breaking changes need a new path version; additive fields do not.
@@ -97,7 +123,13 @@ Full specification lives in `docs/protocol.md`.
 - Validate all external input (commands, settings, stored files) against the Settings field table
 - Check and propagate return values of every `Setup()`/IO call (`[[nodiscard]]`)
 - Document every public interface (port, event topic, command) with a short comment
-- Keep the code compiling (`pio run` and `pio test -e native`) at every commit
+- Keep the code compiling (`pio run` for every environment and `pio test -e native`) at every commit
+- Build every JSON answer in one allocation of its exact size (`reserve(measureJson(doc))`) and keep answers bounded (the log answer
+  is capped at about 6 KB): a long-running device has the memory, but not in one big block
+- Catch `std::bad_alloc` where a large answer is built inside an HTTP handler, and answer 503 instead of aborting
+- When adding a route, count the routes: `HttpServer`'s `max_uri_handlers` must stay above them (too few and the server does not start)
+- When adding a setting, keep the settings table under `Command::kMaxSettingValues` and update the OpenAPI description, the Spanish texts
+  and the docs in the same change
 
 ### ASK FIRST:
 - Before adding any new third-party library
@@ -114,7 +146,8 @@ Full specification lives in `docs/protocol.md`.
 - Never hardcode secrets (WiFi credentials, tokens); use `secrets.h` (git-ignored) or provisioning
 - Never block a task with long delays in the control loop (no `delay()` there)
 - Never turn the pump on without checking the high-level sensor and the cooldown state
-- Never add features outside the agreed spec
+- Never add features outside the agreed spec (`specs.md`)
+- Never write a password, a session token or the WiFi password to the log or to an answer
 - Never commit generated `.pio/` content
 
 ## Code Style
@@ -129,10 +162,11 @@ Full specification lives in `docs/protocol.md`.
 - No dynamic allocation in the control loop after startup
 
 ## Error Handling Standards
-- `core` returns explicit results (`bool` or a small `Result`/error-code enum); exceptions are not used
+- `core` returns explicit results (`bool` or a small `Result`/error-code enum); exceptions are not used (the only exception handling is
+  `std::bad_alloc` at the edge, where an HTTP answer or the OpenAPI document is built)
 - Protocol errors use the `err` field of the response with a stable code:
   `BAD_REQUEST`, `UNKNOWN_COMMAND`, `UNKNOWN_FIELD`, `INVALID_VALUE`,
-  `PUMP_COOLDOWN`, `PUMP_TOO_SOON`, `HIGH_LEVEL`, `PUMP_FAULT`, `NOT_AVAILABLE`, `INTERNAL`
+  `PUMP_COOLDOWN`, `PUMP_TOO_SOON`, `HIGH_LEVEL`, `PUMP_FAULT`, `NOT_AVAILABLE`, `UNAUTHORIZED` (401), `TOO_MANY_ATTEMPTS` (429), `INTERNAL`
 - Every error is logged once, at the layer that handles it
 - A failed `Setup()` of a non-critical adapter (e.g. network) must not stop the pump logic from running safely
 
@@ -143,13 +177,17 @@ Full specification lives in `docs/protocol.md`.
 - Hardware, time, storage and network are replaced with fakes (`FakeClock`, `FakeSwitch`, `FakeStore`, `FakeSensor`)
 - Required cases for `PumpController`: min switch interval, max on-time then cooldown, cooldown expiry,
   high-level cutoff, low-level start, sensor fault, state restore after reboot
+- Required cases for `Tank`: every pump mode (including the night and confirmation rules), level lost, a level from the sensor node
+- Required cases for `Auth`: default login, wrong password, lockout, session expiry, password change, nothing stored as text
 
 ## Settings Standards
 - One field table describes every setting: name, type, default, min, max
 - The same table drives validation, persistence and the protocol
 - Invalid values are rejected with `INVALID_VALUE`; the previous value is kept
+- Rules between settings are checked together (`criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS`,
+  `batteryCriticalPercent < batteryLowPercent`)
 
-## Migration Plan
+## Migration Plan (completed)
 1. Add `[env:native]`, `core/ports`, fakes, and `PumpController` with tests
 2. `LevelFilter`, `Settings` field table, rules, `Tank`
 3. Codec + `docs/protocol.md` with tests
