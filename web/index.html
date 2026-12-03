@@ -153,7 +153,7 @@
 <body>
 <div id="top">
 <header>
-  <h1>Water Tank</h1>
+  <h1 id="pageName">Water Tank</h1>
   <nav>
     <a href="#status" data-view="status">Status</a>
     <a href="#settings" data-view="settings" data-needs-login>Settings</a>
@@ -1008,10 +1008,12 @@ async function loadAll() {
   }
 }
 
-// The tab's title is the device's name (without .local), so several devices in tabs can be told apart; until it is known, the page's own.
+// The tab's title and the heading are the device's name (without .local), so several devices can be told apart; until it is known, the
+// page's own ("Water Tank", which the language switch translates: the heading is only touched once there is a name).
 function setTitle() {
   const name = S.info && S.info.device && S.info.device.hostname;
   document.title = name || tr('Water Tank');
+  if (name) $('pageName').textContent = name;
 }
 
 function applyInfo(info) {
