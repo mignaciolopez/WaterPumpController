@@ -21,7 +21,8 @@ This document is the source of truth for architecture and rules. Changes to it n
 - **Supported profiles:** ESP32 (`esp32u-devkit`, `esp32-devkit-v1`) and ESP32-C3 (`esp32-c3-supermini`, the sensor node). One profile
   per environment, chosen with a `PROFILE_*` flag (`app/ActiveProfile.h`); every part of a profile is optional (`kNoPin` / `None`).
 - **Time zone:** the `utcOffsetHours` setting (local = UTC + offset, whole hours, no daylight saving).
-- **Flash budget:** the firmware uses about 95 % of the update slot. A new feature that needs flash must say what it removes.
+- **Flash budget:** the pump boards use about 86 % of the update slot and the SuperMini sensor node about 81 %. A new feature that needs flash must say what it removes.
+- **Power:** the SuperMini sensor node runs on a battery and a solar panel: its profile has the WiFi radio sleeping between beacons and the CPU at 80 MHz (`wifiModemSleep`, `cpuMhz`). A change that adds periodic radio traffic or CPU work on the node says what it costs.
 
 ## Architecture Principles
 Ports and adapters (hexagonal) with an event bus.
@@ -92,8 +93,8 @@ device sends no CORS headers.
 ## Keeping the REST description honest
 `GET /api/v1/openapi.json` (`adapters/codec/OpenApi.cpp`) is built from the firmware's own tables (settings, error codes,
 pump modes). Adding or changing an endpoint, a state field or a setting means updating the description in the same change;
-`test_openapi` checks it against the tables (every endpoint is described there) and its size, and `docs/openapi.json` must be regenerated (see `docs/rest-api.md`). The compact
-document is built in memory in one allocation, so it must stay under the size the test allows (40 KB).
+`test_openapi` checks it against the tables (every endpoint is described there) and its size, and `docs/openapi.json` must be regenerated (see `docs/rest-api.md`). The firmware does not build the document: it embeds the committed `docs/openapi.json` compressed (`scripts/build_info.py`), so that
+file must be regenerated before building a firmware after the API changed. (The 40 KB limit of the test remains, for the generator.)
 
 ## Protocol (versioned JSON)
 Full specification lives in `docs/protocol.md`.

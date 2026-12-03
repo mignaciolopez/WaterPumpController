@@ -10,6 +10,9 @@
 #include "adapters/codec/OpenApi.h"
 #include "adapters/codec/RestCodec.h"
 
+extern const char kOpenApiStart[] asm("_binary_web_openapi_json_gz_start");
+extern const char kOpenApiEnd[] asm("_binary_web_openapi_json_gz_end");
+
 namespace CE::Adapters
 {
     namespace
@@ -27,15 +30,6 @@ namespace CE::Adapters
 
     bool RestApi::Begin()
     {
-        try
-        {
-            _openApi = OpenApi::BuildDocument();
-        }
-        catch (const std::bad_alloc&)
-        {
-            _openApi.clear();   // not enough memory for the description: the device still works, the page falls back to nothing
-        }
-
         const httpd_uri_t routes[] = {
             {"/api/v1/state",    HTTP_GET,  &RestApi::OnState,       this},
             {"/api/v1/settings", HTTP_GET,  &RestApi::OnSettingsGet, this},
@@ -116,9 +110,9 @@ namespace CE::Adapters
     {
         RestApi* self = Self(req);
         self->_http.LogRequest(req, nullptr);
-        if (self->_openApi.empty()) return self->_http.Respond(req, 503, RestCodec::EncodeError(Core::ErrorCode::Internal));   // it could not be built
+        // The description is a file embedded in the firmware, compressed (see scripts/build_info.py): nothing is built in memory.
         // A public description with no device data: any web page may read it (Swagger UI hosted elsewhere, for example).
-        return self->_http.Respond(req, 200, self->_openApi, true);
+        return self->_http.RespondGzip(req, "application/json", kOpenApiStart, static_cast<size_t>(kOpenApiEnd - kOpenApiStart), true);
     }
 
     esp_err_t RestApi::OnPump(httpd_req_t* req)

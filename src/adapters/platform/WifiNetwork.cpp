@@ -38,7 +38,7 @@ namespace CE::Adapters
         if (!hostname.empty()) WiFi.setHostname(hostname.c_str());   // before the mode: the station interface takes it as its DHCP name
         WiFi.mode(WIFI_STA);
         if (!hostname.empty() && MDNS.begin(hostname.c_str())) MDNS.addService("http", "tcp", 80);   // <hostname>.local, announced once there is an IP
-        WiFi.setSleep(false);  // no radio power saving: it can make the board unreachable under bursts of traffic
+        WiFi.setSleep(_modemSleep);  // off (the default): the radio listens all the time, which keeps a board reachable under bursts of traffic
         WiFi.setAutoReconnect(true);
 
         const Core::WifiCredentials credentials = Credentials();

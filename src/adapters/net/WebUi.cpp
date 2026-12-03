@@ -5,17 +5,12 @@
 
 #include "adapters/platform/EspFirmware.h"
 
-// Placed by board_build.embed_txtfiles in platformio.ini (NUL-terminated).
-extern const char kIndexStart[] asm("_binary_web_index_html_start");
-extern const char kIndexEnd[] asm("_binary_web_index_html_end");
+// The page, gzip-compressed by scripts/build_info.py and placed by board_build.embed_files in platformio.ini.
+extern const char kIndexStart[] asm("_binary_web_index_html_gz_start");
+extern const char kIndexEnd[] asm("_binary_web_index_html_gz_end");
 
 namespace CE::Adapters
 {
-    namespace
-    {
-        constexpr const char* kBuildPlaceholder = "__BUILD__";   // in web/index.html: <meta name="page-build" content="__BUILD__">
-    }
-
     bool WebUi::Begin()
     {
         const httpd_uri_t routes[] = {
@@ -49,17 +44,9 @@ namespace CE::Adapters
             return httpd_resp_send(req, nullptr, 0);
         }
 
+        // The build marker the page compares with the firmware's (<meta name="page-build">) was put into it when it was built.
         httpd_resp_set_type(req, "text/html; charset=utf-8");
-
-        const size_t length = static_cast<size_t>(kIndexEnd - kIndexStart) - 1;   // minus the terminating NUL
-        const char* marker = strstr(kIndexStart, kBuildPlaceholder);
-        if (marker == nullptr) return httpd_resp_send(req, kIndexStart, length);
-
-        const size_t before = static_cast<size_t>(marker - kIndexStart);
-        const size_t markerLength = strlen(kBuildPlaceholder);
-        if (httpd_resp_send_chunk(req, kIndexStart, before) != ESP_OK) return ESP_FAIL;
-        if (httpd_resp_send_chunk(req, build.c_str(), build.size()) != ESP_OK) return ESP_FAIL;
-        if (httpd_resp_send_chunk(req, marker + markerLength, length - before - markerLength) != ESP_OK) return ESP_FAIL;
-        return httpd_resp_send_chunk(req, nullptr, 0);
+        httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+        return httpd_resp_send(req, kIndexStart, static_cast<ssize_t>(kIndexEnd - kIndexStart));
     }
 }

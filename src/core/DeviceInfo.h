@@ -69,6 +69,7 @@ namespace CE::Core
         int64_t timeUnix = 0;               // the device's clock (Unix seconds, UTC)
         bool timeSynced = false;
         uint32_t uptimeS = 0;
+        std::string hostname;      // the name it answers to on the network, without ".local" (empty = none)
         std::string resetReason;            // why it last restarted: "poweron", "software", "panic", ...
         uint32_t freeHeap = 0;
         uint32_t minFreeHeap = 0;           // the lowest free heap since start

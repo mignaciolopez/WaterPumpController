@@ -83,6 +83,7 @@ namespace CE::App
         // The sensor node's address, changed from the web page: the HTTP task hands it over, the control task switches to it.
         Core::ErrorCode RequestRestart();
         Core::ErrorCode ApplyRemote(const std::string& address);
+        void ApplyCpuSpeed();
         Core::RemoteStatus ReadRemoteStatus();
         void StepRemote();
 
@@ -152,6 +153,7 @@ namespace CE::App
         std::atomic<uint32_t> _weatherDelayMs{30000};
         std::atomic<uint32_t> _networkDelayMs{60000};
         std::atomic<uint16_t> _maxReconnects{10};
+        std::atomic<uint32_t> _latencyAskedAtMs{0};    // when a page last asked for the WiFi status (0 = never): the router is pinged only while one does
         std::atomic<int32_t> _gatewayLatencyMs{-1};   // round trip to the router, measured by the network task
 
         // Firmware update: the HTTP task asks, the control task (which owns the pump) does.

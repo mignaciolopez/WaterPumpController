@@ -44,5 +44,7 @@ namespace CE::App
         /* hostname       */ "Esp32",     // reachable as Esp32.local (mDNS)
         /* batteryPin     */ 34,                // GPIO 34 (ADC1, input only): the battery through two 100 kOhm resistors
         /* batteryDividerRatio */ 2.0f,           // (100k + 100k) / 100k
+        /* wifiModemSleep */ false,               // mains powered: the radio listens all the time (it answers fastest)
+        /* cpuMhz         */ 0,                   // the core's default
     };
 }

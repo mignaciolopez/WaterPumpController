@@ -21,6 +21,9 @@ namespace CE::Adapters
         /// The name announced on the LAN as <hostname>.local (mDNS), also the DHCP name. Before Begin(). Empty = none.
         void SetHostname(const std::string& hostname);
 
+        /// The radio sleeps between the router's beacons (about 100 ms): far less current, and a request can wait up to a beacon. Before Begin().
+        void SetModemSleep(const bool on) { _modemSleep = on; }
+
         void Begin();
 
         /// Drops the current connection and connects with these credentials.
@@ -45,5 +48,6 @@ namespace CE::Adapters
         mutable std::mutex _mutex;
         Core::WifiCredentials _credentials;
         std::string _hostname;
+        bool _modemSleep = false;
     };
 }

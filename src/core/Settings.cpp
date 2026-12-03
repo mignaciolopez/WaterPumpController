@@ -38,6 +38,7 @@ namespace CE::Core
             {"batteryReadS",             &Settings::batteryReadS,               1,   3600, "Seconds between battery measurements (each is the average of several samples)."},
             {"batteryLowPercent",        &Settings::batteryLowPercent,          2,   99,   "A battery at or below this percent is low. Must stay above batteryCriticalPercent."},
             {"batteryCriticalPercent",   &Settings::batteryCriticalPercent,     1,   98,   "A battery at or below this percent is critical. Must stay below batteryLowPercent."},
+            {"cpuMhz",                   &Settings::cpuMhz,                     0,   240,  "CPU speed in MHz, applied at the next restart: 0 = the device's default, or 80, 160 or 240 (the ESP32-C3 has 80 and 160 only). A lower speed uses less power."},
             {"logRoutineRequests",       &Settings::logRoutineRequests,         0,   1,    "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."},
             {"logLibraryLines",          &Settings::logLibraryLines,            0,   1,    "1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear."},
         };
@@ -85,7 +86,8 @@ namespace CE::Core
         return settings.criticalLevelCm < settings.minLevelCm &&
                settings.minLevelCm < settings.heightCm &&
                settings.remotePollS < settings.remoteTimeoutS &&
-               settings.batteryCriticalPercent < settings.batteryLowPercent;
+               settings.batteryCriticalPercent < settings.batteryLowPercent &&
+               (settings.cpuMhz == 0 || settings.cpuMhz == 80 || settings.cpuMhz == 160 || settings.cpuMhz == 240);
     }
 
     bool AssignSetting(Settings& settings, const char* name, const int64_t value)

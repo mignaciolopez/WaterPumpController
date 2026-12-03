@@ -166,8 +166,8 @@ through a voltage divider. It shows a **Battery** card on its Status page (perce
 - **Percent:** from the Li-ion curve: 4.20 V = 100 %, 3.95 = 75, 3.80 = 50, 3.70 = 25, 3.50 = 5, 3.30 = 0, straight lines between
   the points. It is the charge of a resting cell: while charging the reading is higher than the real charge, and charging itself is not
   detected.
-- **Status:** `ok`, `low` (at or below `batteryLowPercent`), `critical` (at or below `batteryCriticalPercent`), `none` (below 2 V: no
-  battery connected) or `unknown` (no reading yet). The state carries it in a `battery` block and the `tank.battery` event.
+- **Status:** `ok`, `low` (at or below `batteryLowPercent`), `critical` (at or below `batteryCriticalPercent`), `none` (below 2 V or above 4.8 V: no
+  battery connected; a pin left floating reads high) or `unknown` (no reading yet). The state carries it in a `battery` block and the `tank.battery` event.
 
 ## Hardware
 
@@ -255,6 +255,17 @@ colours are dimmed with PWM so they can be mixed and faded: yellow is full red p
 255; lower it if the yellow looks green) and the pump's breathing is a cross-fade from green to blue. The resistors differ per colour
 because the LED chips differ (red drops about 2 V, green and blue about 3 V): keep every channel under about 10 mA. For a common-anode
 LED set `ledCommonAnode` to `true`; to leave the LED out set the three pins to `kNoPin`. The Guide tab of the web page shows this table.
+
+### Power use
+
+Each profile says how the board uses power: `wifiModemSleep` (the WiFi radio sleeps between the router's beacons, about 100 ms, instead
+of listening all the time: far less current, and a request can wait up to a beacon for its answer) and `cpuMhz` (the CPU speed the device
+starts with, 0 = the core's default). The setting `cpuMhz` (Settings > General) overrides the profile's speed **at the next restart**
+(0 = the profile's; 80, 160 or 240; the ESP32-C3 has 80 and 160 only, and logs a warning if asked for more). The SuperMini sensor node, which runs on a battery and a solar panel, has the radio sleeping and the CPU at 80 MHz; the
+mains-powered pump boards keep the radio always listening, which answers fastest. The SuperMini build also uses info-level library
+logging (`CORE_DEBUG_LEVEL=3`) and leaves out the code that polls a sensor node (`WPC_NO_REMOTE_CLIENT`). The router is pinged for the
+latency shown on the page only while a page is asking for it. What the sensors themselves draw (the A02YYUW and the XKC sensors are on all
+the time) is not reduced by the firmware.
 
 ## Getting started
 
@@ -391,7 +402,7 @@ The device also **pushes events**: `pump.state`, `tank.level`, `tank.xkc`, `tank
 ### Settings
 
 Change any of these with `PUT /api/v1/settings` (or `settings.set` over the WebSocket), or in the Settings tab. They are saved in flash.
-Rules: `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` and `batteryCriticalPercent < batteryLowPercent`.
+Rules: `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` and `batteryCriticalPercent < batteryLowPercent`, and `cpuMhz` one of 0, 80, 160, 240.
 This table is generated from the firmware's own list.
 
 **Pump** (Settings > Pump)
@@ -447,6 +458,7 @@ This table is generated from the firmware's own list.
 | Name | Default | Range | Meaning |
 |---|---|---|---|
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving. |
+| `cpuMhz` | 0 | 0..240 | CPU speed in MHz, applied at the next restart: 0 = the device's default, or 80, 160 or 240 (the ESP32-C3 has 80 and 160 only). A lower speed uses less power. |
 | `logRoutineRequests` | 0 | 0..1 | 1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default. |
 | `logLibraryLines` | 1 | 0..1 | 1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear. |
 
@@ -484,7 +496,7 @@ in the serial monitor and the web log.
    shows it in red (and a red dot on the Firmware tab), and `GET /api/v1/info` shows `update.last = rolledBack` and why.
 5. Open the page again to check the version.
 
-The first firmware with this feature must be flashed over USB once. While a file is arriving the device answers no other request (one
+The first firmware with this feature must be flashed over USB once. The web page and the API description are embedded in the firmware compressed (gzip): the build makes `web/index.html.gz` and `web/openapi.json.gz` (git-ignored) from `web/index.html` and the committed `docs/openapi.json`, so regenerate `docs/openapi.json` (`OPENAPI_UPDATE=1 pio test -e native -f test_openapi`) before building a firmware after the API changed. While a file is arriving the device answers no other request (one
 HTTP task), so the page pauses; the pump is already off by then. A weak USB cable or supply makes the board brown out and roll back:
 that is not a firmware fault.
 

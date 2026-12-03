@@ -446,7 +446,7 @@ namespace CE::Adapters::OpenApi
                 battery["description"] = "The battery (the WebSocket event tank.battery). Only on a device whose profile has one.";
                 Required(battery, {"connected", "volts", "percent", "status"});
                 const JsonObject p = battery["properties"].to<JsonObject>();
-                Property(p, "connected", "boolean", "The voltage looks like a battery (2 V or more).");
+                Property(p, "connected", "boolean", "The voltage looks like a battery (2 to 4.8 V).");
                 NullableNumber(p, "volts", "The battery voltage, calibration included. null before the first reading.");
                 NullableNumber(p, "percent", "The charge, from the Li-ion curve. null before the first reading or with no battery.");
                 const JsonObject status = p["status"].to<JsonObject>();
@@ -562,6 +562,7 @@ namespace CE::Adapters::OpenApi
             Property(d, "timeSynced", "boolean", "The clock has been set from the internet.");
             Property(d, "uptimeS", "integer", "Seconds since the last start.");
             Property(d, "resetReason", "string", "Why it last restarted: poweron, software, panic, taskWatchdog, brownout...");
+            Property(d, "hostname", "string", "The name it answers to on the network, without .local. Left out when it has none.");
             Property(d, "freeHeap", "integer", "Free memory in bytes.");
             Property(d, "minFreeHeap", "integer", "The lowest free memory in bytes since the last start.");
         }

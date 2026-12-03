@@ -70,6 +70,9 @@ namespace CE::Core
         int32_t batteryLowPercent        = 20;   // at or below: a low battery
         int32_t batteryCriticalPercent   = 10;   // at or below: a critical battery (must be below the low one)
 
+        // Power
+        int32_t cpuMhz                   = 0;    // CPU speed, applied at the next restart: 0 = the device's default (its profile), else 80, 160 or 240
+
         // Logging
         int32_t logRoutineRequests       = 0;    // 1 = log the web page's routine GETs (info, state, settings, wifi)
         int32_t logLibraryLines          = 1;    // 1 = the serial monitor and the web log carry the libraries' and the ESP-IDF's lines too
@@ -115,7 +118,7 @@ namespace CE::Core
     uint32_t SettingsRevision(const Settings& settings);
 
     /// Cross-field consistency (field ranges are checked on write).
-    /// Rules: critical < min < height, remotePollS < remoteTimeoutS, and batteryCriticalPercent < batteryLowPercent.
+    /// Rules: critical < min < height, remotePollS < remoteTimeoutS, batteryCriticalPercent < batteryLowPercent, and cpuMhz is 0, 80, 160 or 240.
     bool IsConsistent(const Settings& settings);
 
     /// Applies all updates to a copy, validates the result, and commits only if everything is valid.

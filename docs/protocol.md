@@ -124,7 +124,7 @@ start, when the Settings page opened, or because the node's `settingsRev` change
 
 ### `tank.battery`
 Pushed when the battery state changes (only on a device whose profile has a battery). `volts` has a 0.01 resolution; `volts` and
-`percent` are `null` before the first reading, `percent` also while no battery is connected. `status` is `unknown`, `none` (below 2 V: no
+`percent` are `null` before the first reading, `percent` also while no battery is connected. `status` is `unknown`, `none` (below 2 V or above 4.8 V: no
 battery connected), `ok`, `low` or `critical` (the thresholds are settings).
 
 ```json
@@ -168,11 +168,12 @@ Same data object as the `settings.get` response.
 | `batteryReadS` | 10 | 1..3600 | Seconds between battery measurements (each is the average of several samples). |
 | `batteryLowPercent` | 20 | 2..99 | A battery at or below this percent is low. Must stay above batteryCriticalPercent. |
 | `batteryCriticalPercent` | 10 | 1..98 | A battery at or below this percent is critical. Must stay below batteryLowPercent. |
+| `cpuMhz` | 0 | 0..240 | CPU speed in MHz, applied at the next restart: 0 = the device's default, or 80, 160 or 240 (the ESP32-C3 has 80 and 160 only). A lower speed uses less power. |
 | `logRoutineRequests` | 0 | 0..1 | 1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default. |
 | `logLibraryLines` | 1 | 0..1 | 1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear. |
 
 Rules between settings: `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` and
-`batteryCriticalPercent < batteryLowPercent`. The table in `src/core/Settings.cpp` is the source of truth; this table is generated from it
+`batteryCriticalPercent < batteryLowPercent` and `cpuMhz` one of 0, 80, 160, 240. The table in `src/core/Settings.cpp` is the source of truth; this table is generated from it
 (through `docs/openapi.json`) and must match it. `settings.set` needs a live session: connect to `/ws/v1?token=<token>` (the token
 `POST /api/v1/login` gives); without one it answers `UNAUTHORIZED`.
 

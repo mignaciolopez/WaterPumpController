@@ -256,6 +256,19 @@ TEST(SettingsTest, TheTankIsFullWhereTheSensorCanStillRead)
     EXPECT_FLOAT_EQ(LevelFromDistanceCm(5.0f, s, a02yyuw) / MaxLevelCm(s, a02yyuw), 1.0f);
 }
 
+TEST(SettingsTest, TheCpuSpeedIsTheDevicesDefaultUntilSetToOneTheChipHas)
+{
+    Settings s;
+    EXPECT_EQ(s.cpuMhz, 0);
+
+    for (const int64_t mhz : {80, 160, 240, 0})
+        EXPECT_EQ(SetSetting(s, "cpuMhz", mhz), SettingResult::Ok) << mhz;
+    EXPECT_EQ(SetSetting(s, "cpuMhz", 100), SettingResult::Inconsistent);      // not a speed the chip has
+    EXPECT_EQ(SetSetting(s, "cpuMhz", 241), SettingResult::OutOfRange);
+    EXPECT_EQ(SetSetting(s, "cpuMhz", -1), SettingResult::OutOfRange);
+    EXPECT_EQ(s.cpuMhz, 0);
+}
+
 TEST(SettingsTest, TheSensorNodeIsAskedEveryFiveSecondsByDefault)
 {
     const Settings s;

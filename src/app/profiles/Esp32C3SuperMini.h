@@ -50,5 +50,7 @@ namespace CE::App
         /* hostname       */ "Tanque",     // reachable as Tanque.local (mDNS)
         /* batteryPin    */ 2,                     // GPIO 2 (ADC1): the battery through two 100 kOhm resistors (R1 to the battery +, R2 to GND)
         /* batteryDividerRatio */ 2.0f,           // (100k + 100k) / 100k
+        /* wifiModemSleep */ true,                // battery and solar powered: the radio sleeps between beacons
+        /* cpuMhz         */ 80,                  // the C3 runs WiFi at 80 MHz: about 10 mA less than at 160
     };
 }

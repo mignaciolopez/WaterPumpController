@@ -36,7 +36,8 @@ namespace CE::App
         constexpr uint32_t kFirstWeatherReadDelayMs = 2000;  // a DHT needs a moment after power-up
         constexpr uint32_t kWeatherRetryDht11Ms = 1000;      // while the weather sensor fails: try again this often (DHT11: 1 s)
         constexpr uint32_t kWeatherRetryDht22Ms = 2000;      // (DHT22 cannot be read more often than every 2 s)
-        constexpr uint32_t kLatencyEveryMs = 5000;           // how often the router is pinged for the latency shown on the page
+        constexpr uint32_t kLatencyEveryMs = 5000;           // how often the router is pinged for the latency shown on the page...
+        constexpr uint32_t kLatencyWatchMs = 15000;          // ... while a page has asked for it in the last this long (a ping is a radio transmission)
         constexpr uint32_t kSensorPollMs = 100;              // how often the sensor task checks whether a reading is due
 
         // Serial 0 is the console, so anything but 1 selects UART2 (a chip with only two UARTs, like the ESP32-C3, has just Serial1).
@@ -163,6 +164,7 @@ namespace CE::App
         }
 
         _controller->Begin();
+        ApplyCpuSpeed();     // the saved setting, or the profile's: before WiFi starts and anything times itself
         _controller->SetWeatherSensorPresent(_weatherSensor != nullptr);
         _controller->SetBatteryPresent(_battery.has_value());
         if (_battery) _battery->Begin();
@@ -225,6 +227,8 @@ namespace CE::App
             _wifiSaved = true;
         }
         _wifi.SetHostname(_profile.hostname != nullptr ? _profile.hostname : "");
+        _wifi.SetModemSleep(_profile.wifiModemSleep);
+        _log.Log(Core::LogLevel::Info, kTag, (std::string("Power: CPU ") + std::to_string(getCpuFrequencyMhz()) + " MHz, WiFi radio " + (_profile.wifiModemSleep ? "sleeps between beacons" : "always listening")).c_str());
         _wifi.Begin();
 
         if (!_commands.Begin())
@@ -384,6 +388,17 @@ namespace CE::App
         return Core::ErrorCode::None;
     }
 
+    // The CPU speed: the setting cpuMhz when it is not 0 (it takes effect at the next restart: this runs once, at start), else the profile's.
+    void Firmware::ApplyCpuSpeed()
+    {
+        const int32_t saved = _controller->GetSettings().cpuMhz;
+        const uint32_t wanted = saved != 0 ? static_cast<uint32_t>(saved) : _profile.cpuMhz;
+        if (wanted == 0 || wanted == getCpuFrequencyMhz()) return;
+
+        if (!setCpuFrequencyMhz(wanted))
+            _log.Log(Core::LogLevel::Warn, kTag, ("This chip cannot run at " + std::to_string(wanted) + " MHz: staying at " + std::to_string(getCpuFrequencyMhz()) + " MHz").c_str());
+    }
+
     Core::ErrorCode Firmware::ApplyRemote(const std::string& address)
     {
         if (!_remoteSensors) return Core::ErrorCode::NotAvailable;
@@ -447,6 +462,7 @@ namespace CE::App
         status.ip = _wifi.Ip();
         status.rssiDbm = _wifi.RssiDbm();
         status.gateway = _wifi.Gateway();
+        _latencyAskedAtMs = std::max<uint32_t>(1, millis());       // a page is watching: the router is pinged for the next while
         status.latencyMs = status.connected ? _gatewayLatencyMs.load() : -1;
 
         std::lock_guard<std::mutex> lock(_wifiMutex);
@@ -528,6 +544,7 @@ namespace CE::App
         Core::DeviceInfo info;
         info.firmware = Adapters::EspFirmware::Read();
         Adapters::EspFirmware::FillRuntime(info);
+        info.hostname = _profile.hostname != nullptr ? _profile.hostname : "";
         info.update = ReadUpdateStatus();
         const Core::XkcState xkc = _controller->Xkc();
         info.features.pump = _controller->HasPump();
@@ -753,7 +770,8 @@ namespace CE::App
             vTaskDelay(pdMS_TO_TICKS(kLatencyEveryMs));
             if (_ota.Busy()) continue;        // an upload keeps the HTTP task busy: do not ping or restart in the middle of it
 
-            _gatewayLatencyMs = _wifi.PingGatewayMs();
+            const uint32_t asked = _latencyAskedAtMs.load();
+            if (asked != 0 && static_cast<uint32_t>(millis() - asked) < kLatencyWatchMs) _gatewayLatencyMs = _wifi.PingGatewayMs();
 
             if (Core::PeriodElapsed(millis(), lastWatchdogAt, _networkDelayMs.load()))
             {

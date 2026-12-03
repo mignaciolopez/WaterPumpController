@@ -39,5 +39,7 @@ namespace CE::App
         /* hostname       */ "Sensores",     // reachable as Sensores.local (mDNS)
         /* batteryPin    */ kNoPin,                // no battery on this device
         /* batteryDividerRatio */ 1.0f,
+        /* wifiModemSleep */ false,               // mains powered: the radio listens all the time (it answers fastest)
+        /* cpuMhz         */ 0,                   // the core's default
     };
 }

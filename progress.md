@@ -430,6 +430,11 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 - The page: greyed settings show the owner's value (the node's, read-only, with a note that says whether it may be old) or are empty when nothing owns them; the Settings tab re-reads the device's settings and asks the board to re-read the node's each time it opens.
 - The OpenAPI document is at 40,306 of the 40,960 bytes its test allows (long descriptions were shortened).
 
+## Size and power (December 2026)
+- The web page and the OpenAPI description are embedded gzip-compressed (`scripts/build_info.py` writes `web/index.html.gz`, with the build marker put in at build time, and `web/openapi.json.gz` from `docs/openapi.json`; `board_build.embed_files`; served with `Content-Encoding: gzip`). `adapters/codec/OpenApi.cpp` is no longer part of the firmware (only the tests), which also frees the 40 KB the boot-time document held in RAM. The SuperMini and the example node are built without the sensor-node polling code (`WPC_NO_REMOTE_CLIENT`, a stub with the same interface). The SuperMini builds with `CORE_DEBUG_LEVEL=3`.
+- Flash: SuperMini 95.9 % to 80.7 % (1,257,296 to 1,057,578 bytes), ESP-32U 96.4 % to 86.0 %.
+- Power, per profile: `wifiModemSleep` (radio sleeps between beacons) and `cpuMhz` (80 on the SuperMini); the router is pinged for the page's latency only while a page asks (15 s window). Not measured on hardware: the current figures are datasheet estimates.
+
 ## Decisions at the end
 - The 2-second heap check in `Firmware.cpp` (`kHeapCheckEveryLoops`) stays for a few days of normal use, then it can be
   set to 0 or removed.

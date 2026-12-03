@@ -9,7 +9,7 @@ namespace CE::Core
     enum class BatteryStatus : uint8_t
     {
         Unknown,        // no reading yet
-        NotConnected,   // the voltage is so low that nothing can be wired to the pin
+        NotConnected,   // the voltage is too low or too high for a cell: nothing is wired to the pin (a pin left floating reads high)
         Ok,
         Low,            // at or below batteryLowPercent
         Critical        // at or below batteryCriticalPercent
@@ -22,7 +22,7 @@ namespace CE::Core
     struct BatteryState
     {
         bool known = false;              // a reading exists
-        bool connected = false;          // the voltage looks like a battery (at or above kNoBatteryBelowMv)
+        bool connected = false;          // the voltage looks like a battery (from kNoBatteryBelowMv to kNoBatteryAboveMv)
         int32_t mv = 0;                  // the battery voltage in millivolts, calibration included
         int32_t percent = 0;             // 0..100, from the Li-ion curve (0 while not connected)
         BatteryStatus status = BatteryStatus::Unknown;
@@ -30,6 +30,9 @@ namespace CE::Core
 
     /// Below this a pin wired to a divider with no battery behind it, or one that floats, reads: there is no battery.
     inline constexpr int32_t kNoBatteryBelowMv = 2000;
+
+    /// Above this no 1S Li-ion cell can be: a pin left floating (the chip's own pull-up holds it high), or a pin wired to the wrong place.
+    inline constexpr int32_t kNoBatteryAboveMv = 4800;
 
     /// Charge of a 1S Li-ion/LiPo cell resting at this voltage: 4.20 V = 100 %, 3.95 = 75, 3.80 = 50, 3.70 = 25, 3.50 = 5,
     /// 3.30 = 0, straight lines between those points. Closer to the real charge than one straight line from empty to full.

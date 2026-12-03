@@ -101,6 +101,7 @@ namespace CE::Adapters::RestCodec
         device["timeSynced"] = info.timeSynced;
         device["uptimeS"] = info.uptimeS;
         device["resetReason"] = info.resetReason;
+        if (!info.hostname.empty()) device["hostname"] = info.hostname;
         device["freeHeap"] = info.freeHeap;
         device["minFreeHeap"] = info.minFreeHeap;
 

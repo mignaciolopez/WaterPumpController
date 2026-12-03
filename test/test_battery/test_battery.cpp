@@ -94,6 +94,20 @@ namespace
         EXPECT_TRUE(EvaluateBattery(2000, settings).connected);
     }
 
+    TEST(EvaluateBatteryTest, AReadingNoCellCanGiveIsNoBatteryEither)
+    {
+        const Settings settings;                                    // a pin left floating reads high: 5.79 V with the divider's ratio of 2
+        for (const int32_t mv : {4801, 5790, 6600})
+        {
+            const BatteryState state = EvaluateBattery(mv, settings);
+            EXPECT_FALSE(state.connected) << mv;
+            EXPECT_EQ(state.status, BatteryStatus::NotConnected) << mv;
+            EXPECT_EQ(state.percent, 0) << mv;
+        }
+        EXPECT_TRUE(EvaluateBattery(4800, settings).connected);     // the limit itself is still a battery
+        EXPECT_TRUE(EvaluateBattery(4200, settings).connected);
+    }
+
     TEST(BatteryStatusNameTest, TheWireNames)
     {
         EXPECT_STREQ(BatteryStatusName(BatteryStatus::Unknown), "unknown");

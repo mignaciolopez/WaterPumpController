@@ -225,7 +225,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 
 ### BR-010: Battery status
 **Given** a battery reading (the measured voltage times the divider ratio plus `batteryCalibrationMv`)
-**When** the voltage is below 2.0 V
+**When** the voltage is below 2.0 V or above 4.8 V (a pin left floating reads high)
 **Then** the status is `none` (no battery connected) and there is no percent
 **And** otherwise the percent comes from the Li-ion curve (4.20 V = 100 %, 3.95 = 75, 3.80 = 50, 3.70 = 25, 3.50 = 5, 3.30 = 0)
 **And** the status is `critical` at or below `batteryCriticalPercent`, `low` at or below `batteryLowPercent`, else `ok`; `unknown` before the first reading
@@ -497,3 +497,8 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 **Date:** 12/03/2026
 **Decision:** The level readings carry only `cm` and `distanceCm`. The scale and levels are settings of the device that has the sensor; a pump board reads the node's sensor settings at start, when the Settings page opens and when the node's `settingsRev` changes, keeps them in flash, and announces them with `remote.settings`. Settings a device does not own are read-only and show the owner's value, or are empty when nothing owns them
 **Rationale:** Sending the same constants with every level update was waste; the revision number is one integer in a poll that already happens, so a change reaches the board within one poll without a second connection (flash is nearly full)
+
+### DEC-018: Size and power on the battery node
+**Date:** 12/03/2026
+**Decision:** The page and the API description are embedded compressed; the SuperMini profile has the WiFi radio sleeping between beacons and the CPU at 80 MHz, builds without the node-polling code and logs library lines at info level; the pump boards keep the radio always listening; the router is pinged only while a page asks for the latency
+**Rationale:** The sensor node runs on a battery and a solar panel, and the WiFi radio listening all the time was the largest consumer; flash was at 96 % (commit follows)

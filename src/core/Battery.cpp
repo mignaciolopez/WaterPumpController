@@ -53,7 +53,7 @@ namespace CE::Core
         BatteryState state;
         state.known = true;
         state.mv = rawMv + settings.batteryCalibrationMv;
-        state.connected = state.mv >= kNoBatteryBelowMv;
+        state.connected = state.mv >= kNoBatteryBelowMv && state.mv <= kNoBatteryAboveMv;
 
         if (!state.connected)
         {

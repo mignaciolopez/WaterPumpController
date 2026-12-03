@@ -163,6 +163,23 @@ namespace CE::Adapters
         return httpd_resp_send(req, body.c_str(), static_cast<ssize_t>(body.size()));
     }
 
+    esp_err_t HttpServer::RespondGzip(httpd_req_t* req, const char* contentType, const char* data, const size_t size, const bool allowAnyOrigin)
+    {
+        if (!Quiet(req))
+        {
+            char message[224];
+            std::snprintf(message, sizeof(message), "%s %s -> 200 (%u bytes, gzip)", http_method_str(static_cast<http_method>(req->method)), req->uri,
+                          static_cast<unsigned>(size));
+            _log.Log(Core::LogLevel::Info, "REST", message);
+        }
+
+        httpd_resp_set_status(req, "200 OK");
+        httpd_resp_set_type(req, contentType);
+        httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+        if (allowAnyOrigin) httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+        return httpd_resp_send(req, data, static_cast<ssize_t>(size));
+    }
+
     void HttpServer::OnClose(httpd_handle_t handle, const int socketFd)
     {
         HttpServer* self = Self(handle);

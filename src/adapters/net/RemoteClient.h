@@ -11,6 +11,21 @@
 
 namespace CE::Adapters
 {
+#ifdef WPC_NO_REMOTE_CLIENT
+    /// A build for a device that never takes sensor data from another one (the sensor node): the same interface, doing nothing, so the
+    /// code that polls a node (and the HTTP client library it needs) is not part of the firmware.
+    class RemoteClient
+    {
+    public:
+        RemoteClient(Core::RemoteSensors&, Core::RemoteSettings&, Core::ILog&) {}
+        void SetAddress(const std::string&) {}
+        std::string Address() const { return std::string(); }
+        std::string LastError() const { return std::string(); }
+        void SetBusyCheck(std::function<bool()>) {}
+        void SetPollEveryMs(uint32_t) {}
+        [[nodiscard]] bool Begin() { return true; }
+    };
+#else
     /// Fetches GET /api/v1/state from the sensor node about once a second and hands the answer to RemoteSensors. It does
     /// nothing while no address is set. It runs in a task of its own: a request can take a second or two when the node is
     /// off, and nothing else may wait for it.
@@ -55,4 +70,5 @@ namespace CE::Adapters
         std::atomic<uint32_t> _pollEveryMs{5000};
         bool _settingsFailureLogged = false;     // only the client task touches it
     };
+#endif
 }

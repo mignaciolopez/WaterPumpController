@@ -1,5 +1,7 @@
 #include "adapters/net/RemoteClient.h"
 
+#ifndef WPC_NO_REMOTE_CLIENT
+
 #include <Arduino.h>
 #include <HTTPClient.h>
 #include <WiFi.h>
@@ -206,3 +208,4 @@ namespace CE::Adapters
         }
     }
 }
+#endif

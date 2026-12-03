@@ -69,6 +69,13 @@ namespace CE::App
         /// The pin must be an ADC1 pin (ADC2 does not work with WiFi on). `batteryDividerRatio` is (R1 + R2) / R2.
         uint8_t batteryPin;
         float   batteryDividerRatio;
+
+        /// Power use. `wifiModemSleep`: the WiFi radio sleeps between the router's beacons (about 100 ms) instead of listening all the time:
+        /// a few times less current, and a request can wait up to a beacon for its answer. `cpuMhz`: the CPU speed this device starts with
+        /// (0 = the core's default; 80 and 160 on the ESP32-C3, 80, 160 and 240 on the ESP32). The setting cpuMhz (General) overrides it at the
+        /// next restart.
+        bool     wifiModemSleep;
+        uint16_t cpuMhz;
     };
 
     constexpr bool HasPump(const Profile& p) { return p.pumpRelayPin != kNoPin; }

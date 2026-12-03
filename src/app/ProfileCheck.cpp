@@ -41,6 +41,9 @@ namespace CE::App
         if (HasBattery(p) && !(p.batteryDividerRatio >= 1.0f))
             report.errors.push_back("the battery divider ratio must be 1 or more ((R1 + R2) / R2)");
 
+        if (p.cpuMhz != 0 && p.cpuMhz != 80 && p.cpuMhz != 160 && p.cpuMhz != 240)
+            report.errors.push_back("the CPU speed must be 0 (the default), 80, 160 or 240 MHz");
+
         // One pin, one job.
         std::vector<PinUse> uses;
         const auto add = [&uses](const uint8_t pin, const char* what) {

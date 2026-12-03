@@ -114,6 +114,5 @@ namespace CE::Adapters
         std::function<Core::ErrorCode()> _restart;
         std::function<Core::ErrorCode(const std::string&)> _remoteApply;
         std::function<Core::ErrorCode(const Core::WifiCredentials&)> _wifiApply;
-        std::string _openApi;   // built once in Begin(): it never changes while the firmware runs
     };
 }

@@ -1117,7 +1117,7 @@
         "properties": {
           "connected": {
             "type": "boolean",
-            "description": "The voltage looks like a battery (2 V or more)."
+            "description": "The voltage looks like a battery (2 to 4.8 V)."
           },
           "volts": {
             "type": "number",
@@ -1261,6 +1261,7 @@
           "batteryReadS",
           "batteryLowPercent",
           "batteryCriticalPercent",
+          "cpuMhz",
           "logRoutineRequests",
           "logLibraryLines"
         ],
@@ -1468,6 +1469,13 @@
             "default": 10,
             "description": "A battery at or below this percent is critical. Must stay below batteryLowPercent."
           },
+          "cpuMhz": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 240,
+            "default": 0,
+            "description": "CPU speed in MHz, applied at the next restart: 0 = the device's default, or 80, 160 or 240 (the ESP32-C3 has 80 and 160 only). A lower speed uses less power."
+          },
           "logRoutineRequests": {
             "type": "integer",
             "minimum": 0,
@@ -1663,6 +1671,12 @@
             "minimum": 1,
             "maximum": 98,
             "default": 10
+          },
+          "cpuMhz": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 240,
+            "default": 0
           },
           "logRoutineRequests": {
             "type": "integer",
@@ -1861,6 +1875,10 @@
               "resetReason": {
                 "type": "string",
                 "description": "Why it last restarted: poweron, software, panic, taskWatchdog, brownout..."
+              },
+              "hostname": {
+                "type": "string",
+                "description": "The name it answers to on the network, without .local. Left out when it has none."
               },
               "freeHeap": {
                 "type": "integer",

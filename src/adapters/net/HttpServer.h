@@ -46,6 +46,10 @@ namespace CE::Adapters
         /// `hideBody`: an answer that holds a secret (a session token): it is not written to the log.
         esp_err_t Respond(httpd_req_t* req, int status, const std::string& body, bool allowAnyOrigin = false, bool hideBody = false);
 
+        /// Sends bytes that are already gzip-compressed (the embedded page and API description), with the type of what they hold.
+        /// Logs like Respond. `allowAnyOrigin` as there.
+        esp_err_t RespondGzip(httpd_req_t* req, const char* contentType, const char* data, size_t size, bool allowAnyOrigin = false);
+
         /// The login that protects the writes, the log and the updates. Without one nothing is allowed.
         void SetAuth(Core::Auth* auth) { _auth = auth; }
         Core::Auth* Auth() const { return _auth; }

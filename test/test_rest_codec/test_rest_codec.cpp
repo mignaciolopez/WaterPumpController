@@ -181,6 +181,7 @@ TEST(RestCodecEncodeTest, InfoCarriesTheFirmwareTheUpdateAndTheDevice)
     info.timeSynced = true;
     info.uptimeS = 77;
     info.resetReason = "software";
+    info.hostname = "Tanque";
     info.freeHeap = 200000;
     info.minFreeHeap = 183000;
 
@@ -197,6 +198,7 @@ TEST(RestCodecEncodeTest, InfoCarriesTheFirmwareTheUpdateAndTheDevice)
     EXPECT_EQ(doc["device"]["time"].as<long long>(), 1795875075LL);
     EXPECT_TRUE(doc["device"]["timeSynced"].as<bool>());
     EXPECT_STREQ(doc["device"]["resetReason"], "software");
+    EXPECT_STREQ(doc["device"]["hostname"], "Tanque");
 }
 
 TEST(RestCodecEncodeTest, InfoHasANullTestTimeWhenNothingIsBeingTested)
