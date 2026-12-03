@@ -31,6 +31,7 @@ namespace CE::Core
             {"utcOffsetHours",           &Settings::utcOffsetHours,             -12, 14,   "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."},
             {"xkcConfirmS",              &Settings::xkcConfirmS,                0,   60,   "Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once."},
             {"remoteTimeoutS",           &Settings::remoteTimeoutS,             2,   120,  "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner."},
+            {"remotePollS",              &Settings::remotePollS,                1,   120,  "Seconds between the requests to the sensor node. Must stay below remoteTimeoutS."},
             {"watchdogDelayS",           &Settings::watchdogDelayS,             10,  3600, "Seconds between network checks (a ping to the router)."},
             {"maxReconnects",            &Settings::maxReconnects,              1,   100,  "Failed reconnect rounds in a row before the board restarts."},
             {"logRoutineRequests",       &Settings::logRoutineRequests,         0,   1,    "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."},
@@ -78,7 +79,8 @@ namespace CE::Core
     bool IsConsistent(const Settings& settings)
     {
         return settings.criticalLevelCm < settings.minLevelCm &&
-               settings.minLevelCm < settings.heightCm;
+               settings.minLevelCm < settings.heightCm &&
+               settings.remotePollS < settings.remoteTimeoutS;
     }
 
     SettingResult SetSettings(Settings& settings, const SettingUpdate* updates, const size_t count)
@@ -138,6 +140,9 @@ namespace CE::Core
         int64_t chosen = 0, legacy = 0;
         if (!store.GetI64("set.pumpMode", chosen) && store.GetI64("set.pumpAutomatic", legacy))
             candidate.pumpMode = legacy != 0 ? PumpDrive::Xkc : PumpDrive::Manual;
+
+        // A device that saved a short remoteTimeoutS before remotePollS existed must not lose all its settings for it.
+        if (candidate.remotePollS >= candidate.remoteTimeoutS) candidate.remotePollS = std::max<int32_t>(1, candidate.remoteTimeoutS - 1);
 
         if (IsConsistent(candidate)) settings = candidate;
     }

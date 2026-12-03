@@ -256,4 +256,42 @@ TEST(SettingsTest, TheTankIsFullWhereTheSensorCanStillRead)
     EXPECT_FLOAT_EQ(LevelFromDistanceCm(5.0f, s, a02yyuw) / MaxLevelCm(s, a02yyuw), 1.0f);
 }
 
+TEST(SettingsTest, TheSensorNodeIsAskedEveryFiveSecondsByDefault)
+{
+    const Settings s;
+    EXPECT_EQ(s.remotePollS, 5);
+    EXPECT_LT(s.remotePollS, s.remoteTimeoutS);
+}
+
+TEST(SettingsTest, ThePollDelayHasItsRangeAndStaysBelowTheTimeout)
+{
+    Settings s;
+    EXPECT_EQ(SetSetting(s, "remotePollS", 0), SettingResult::OutOfRange);
+    EXPECT_EQ(SetSetting(s, "remotePollS", 121), SettingResult::OutOfRange);
+    EXPECT_EQ(SetSetting(s, "remotePollS", 9), SettingResult::Ok);                 // below the timeout of 10
+    EXPECT_EQ(SetSetting(s, "remotePollS", 10), SettingResult::Inconsistent);      // not below it
+    EXPECT_EQ(s.remotePollS, 9);
+
+    // Raising the timeout and the delay together is one change.
+    const SettingUpdate both[] = {{"remoteTimeoutS", 60}, {"remotePollS", 30}};
+    EXPECT_EQ(SetSettings(s, both, 2), SettingResult::Ok);
+    // ... and lowering the timeout under the delay is refused.
+    EXPECT_EQ(SetSetting(s, "remoteTimeoutS", 40), SettingResult::Ok);
+    EXPECT_EQ(SetSetting(s, "remoteTimeoutS", 30), SettingResult::Inconsistent);
+}
+
+TEST(SettingsTest, ASavedShortTimeoutFromBeforeThePollSettingExistedStillLoads)
+{
+    Fakes::FakeStore store;
+    store.SetI64("set.remoteTimeoutS", 3);          // there was no remotePollS yet: its default of 5 would not fit
+    store.SetI64("set.heightCm", 99);
+    store.Commit();
+
+    Settings s;
+    LoadSettings(store, s);
+    EXPECT_EQ(s.heightCm, 99);                      // the other saved settings were not thrown away
+    EXPECT_EQ(s.remoteTimeoutS, 3);
+    EXPECT_EQ(s.remotePollS, 2);                    // brought under the timeout
+}
+
 #include "../support/Main.h"

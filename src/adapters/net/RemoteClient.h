@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -27,6 +28,9 @@ namespace CE::Adapters
         /// While this says true (a firmware is being installed) nothing is fetched, and the time does not count against the node.
         void SetBusyCheck(std::function<bool()> busy) { _busy = std::move(busy); }
 
+        /// Milliseconds between the requests (the setting remotePollS). Safe to call from any task.
+        void SetPollEveryMs(const uint32_t ms) { _pollEveryMs = ms; }
+
         /// Starts the task.
         [[nodiscard]] bool Begin();
 
@@ -44,5 +48,6 @@ namespace CE::Adapters
         std::string _address;
         std::string _error;
         std::function<bool()> _busy;
+        std::atomic<uint32_t> _pollEveryMs{5000};
     };
 }

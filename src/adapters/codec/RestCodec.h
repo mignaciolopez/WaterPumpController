@@ -17,7 +17,7 @@
 namespace CE::Adapters::RestCodec
 {
     /// Larger request bodies are rejected.
-    constexpr size_t kMaxBodyBytes = 512;
+    constexpr size_t kMaxBodyBytes = 768;
 
     /// Body of POST /api/v1/pump: {"on":true}
     /// {"ssid":"...","password":"..."}; password may be left out for an open network.

@@ -687,7 +687,7 @@ namespace CE::Adapters::OpenApi
                     property["minimum"] = field.min;
                     property["maximum"] = field.max;
                     property["default"] = defaults.*(field.member);
-                    property["description"] = field.description;
+                    if (properties == fullProperties) property["description"] = field.description;   // said once: the update takes the same names
                 }
             }
         }

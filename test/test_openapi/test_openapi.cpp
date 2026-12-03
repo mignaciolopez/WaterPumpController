@@ -161,8 +161,9 @@ TEST(OpenApiDocumentTest, TheSettingsSchemaIsBuiltFromTheFirmwareTable)
             EXPECT_EQ(p["minimum"].as<int>(), field.min) << field.name;
             EXPECT_EQ(p["maximum"].as<int>(), field.max) << field.name;
             EXPECT_EQ(p["default"].as<int>(), defaults.*(field.member)) << field.name;
-            EXPECT_GT(std::string(p["description"] | "").size(), 10u) << field.name;
         }
+        // The meaning is said once (in Settings, which the page reads); the update takes the same names.
+        EXPECT_GT(std::string(settings["properties"][field.name]["description"] | "").size(), 10u) << field.name;
     }
 }
 

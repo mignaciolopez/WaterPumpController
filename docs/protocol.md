@@ -132,12 +132,13 @@ Same data object as the `settings.get` response.
 | `nightStartHour` | 22 | 0..23 | Currently unused (night mode is off) |
 | `nightEndHour` | 8 | 0..23 | Currently unused (night mode is off) |
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset (whole hours, no daylight saving). -3 = UTC-3 |
+| `remotePollS` | 5 | 1..120 | Seconds between the requests to the sensor node (must stay below `remoteTimeoutS`) |
 | `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks (ping to the router) |
 | `maxReconnects` | 10 | 1..100 | Failed reconnect rounds before the device restarts |
 | `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor must read the same before the pump reacts (0 = at once) |
 | `logRoutineRequests` | 0 | 0..1 | 1 = log the web page's routine reads (`GET` info, state, settings, wifi, log) |
 
-Rule between settings: `criticalLevelCm < minLevelCm < heightCm`.
+Rules between settings: `criticalLevelCm < minLevelCm < heightCm`, and `remotePollS < remoteTimeoutS`.
 The table in `src/core/Settings.cpp` is the source of truth; this table must match it.
 
 ## Error codes

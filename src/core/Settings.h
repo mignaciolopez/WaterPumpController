@@ -62,6 +62,7 @@ namespace CE::Core
 
         // Sensors on another device (the sensor node): how long without fresh data before they count as lost
         int32_t remoteTimeoutS           = 10;
+        int32_t remotePollS              = 5;
 
         // Logging
         int32_t logRoutineRequests       = 0;    // 1 = log the web page's routine GETs (info, state, settings, wifi)
@@ -100,7 +101,7 @@ namespace CE::Core
     bool GetSetting(const Settings& settings, const char* name, int64_t& value);
 
     /// Cross-field consistency (field ranges are checked on write).
-    /// Rule: critical < min < max <= height.
+    /// Rules: critical < min < height, and remotePollS < remoteTimeoutS.
     bool IsConsistent(const Settings& settings);
 
     /// Applies all updates to a copy, validates the result, and commits only if everything is valid.

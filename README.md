@@ -270,7 +270,7 @@ to see its events arrive.
 ### Settings
 
 Change any of these with `PUT /api/v1/settings` (or `settings.set` over the WebSocket). They are saved in flash.
-Rule: `criticalLevelCm < minLevelCm < heightCm`.
+Rules: `criticalLevelCm < minLevelCm < heightCm`, and `remotePollS < remoteTimeoutS`.
 
 | Name | Default | Range | Meaning |
 |---|---|---|---|
@@ -294,6 +294,7 @@ Rule: `criticalLevelCm < minLevelCm < heightCm`.
 | `nightStartHour` | 22 | 0..23 | *Currently unused* (night mode is off) |
 | `nightEndHour` | 8 | 0..23 | *Currently unused* (night mode is off) |
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this (whole hours, no daylight saving) |
+| `remotePollS` | 5 | 1..120 | Seconds between the requests to the sensor node (must stay below `remoteTimeoutS`) |
 | `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks |
 | `maxReconnects` | 10 | 1..100 | Failed reconnect rounds before the board restarts |
 | `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor (XKC_Y23) must read the same before the pump reacts to it; a shorter glitch is ignored. 0 = react at once |
@@ -503,7 +504,7 @@ Avoid GPIO 2, 8 and 9 (strapping; 9 is the BOOT button, 8 the on-board LED) and 
 - One tank and one pump per board.
 - Local time uses a fixed offset (`utcOffsetHours`): **no daylight saving**.
 - At most 6 simultaneous connections (REST and WebSocket together); the one idle the longest is dropped when more
-  arrive. REST bodies are limited to 512 bytes, WebSocket messages to 1024 bytes.
+  arrive. REST bodies are limited to 768 bytes, WebSocket messages to 1024 bytes.
 - A WebSocket client receives nothing when it connects; it has to ask with `state.get`.
 - Only the ESP-32U board, the XKC_Y23 level sensors and the A02YYUW in pulse mode have been tested on hardware.
 - Settings saved by older firmware versions are not migrated.

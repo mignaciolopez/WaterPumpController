@@ -10,7 +10,6 @@ namespace CE::Adapters
 {
     namespace
     {
-        constexpr uint32_t kPollEveryMs = 1000;
         constexpr uint32_t kIdleMs = 500;
         constexpr int32_t kTimeoutMs = 1500;     // connecting, and then reading the answer
         constexpr uint32_t kStack = 7168;
@@ -143,7 +142,7 @@ namespace CE::Adapters
                 if (_address == address) _error = ok ? std::string() : error;   // not if the address changed meanwhile
             }
 
-            vTaskDelay(pdMS_TO_TICKS(kPollEveryMs));
+            vTaskDelay(pdMS_TO_TICKS(_pollEveryMs.load()));
         }
     }
 }

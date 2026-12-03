@@ -26,7 +26,7 @@ request/response calls. Nothing is pushed to the client; for live updates use th
 | `GET` | `/api/v1/session` | - | `{"authenticated":true,"user":"admin","isDefault":true}`: is the token sent a live session? |
 | `POST` | `/api/v1/password` | `{"current":"..","password":"..","user":".."}` | Changes the password (and, optionally, the user). Needs a login and the current password |
 
-Write requests (`POST`, `PUT`) must send `Content-Type: application/json` and a body of at most 512 bytes.
+Write requests (`POST`, `PUT`) must send `Content-Type: application/json` and a body of at most 768 bytes.
 
 ### GET /api/v1/state
 ```

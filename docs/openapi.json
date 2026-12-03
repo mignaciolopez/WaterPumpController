@@ -1189,6 +1189,7 @@
           "utcOffsetHours",
           "xkcConfirmS",
           "remoteTimeoutS",
+          "remotePollS",
           "watchdogDelayS",
           "maxReconnects",
           "logRoutineRequests",
@@ -1349,6 +1350,13 @@
             "default": 10,
             "description": "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner."
           },
+          "remotePollS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120,
+            "default": 5,
+            "description": "Seconds between the requests to the sensor node. Must stay below remoteTimeoutS."
+          },
           "watchdogDelayS": {
             "type": "integer",
             "minimum": 10,
@@ -1389,183 +1397,163 @@
             "type": "integer",
             "minimum": 20,
             "maximum": 450,
-            "default": 140,
-            "description": "Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance."
+            "default": 140
           },
           "minLevelCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 450,
-            "default": 50,
-            "description": "Level at or below which the pump starts by day (level modes). Set on the device that has the distance sensor. Must stay above criticalLevelCm."
+            "default": 50
           },
           "criticalLevelCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 450,
-            "default": 20,
-            "description": "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Set on the device that has the distance sensor. Must stay below minLevelCm."
+            "default": 20
           },
           "distanceMarginCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 50,
-            "default": 2,
-            "description": "Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin."
+            "default": 2
           },
           "filteredDistanceOffsetCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 100,
-            "default": 0,
-            "description": "Added to the measured distance before the level is computed, in cm."
+            "default": 0
           },
           "radarDelayS": {
             "type": "integer",
             "minimum": 1,
             "maximum": 3600,
-            "default": 1,
-            "description": "Seconds between distance readings."
+            "default": 1
           },
           "medianWindow": {
             "type": "integer",
             "minimum": 1,
             "maximum": 15,
-            "default": 5,
-            "description": "Number of distance readings the median is taken over."
+            "default": 5
           },
           "weatherDelayS": {
             "type": "integer",
             "minimum": 2,
             "maximum": 3600,
-            "default": 30,
-            "description": "Seconds between temperature and humidity readings (a DHT sensor needs at least 2)."
+            "default": 30
           },
           "pumpMinRunS": {
             "type": "integer",
             "minimum": 0,
             "maximum": 600,
-            "default": 10,
-            "description": "Minimum seconds the pump runs before a stop request is accepted."
+            "default": 10
           },
           "pumpMinRestartS": {
             "type": "integer",
             "minimum": 0,
             "maximum": 600,
-            "default": 10,
-            "description": "Minimum seconds the pump stays off before it may start again."
+            "default": 10
           },
           "pumpMaxTimeOnM": {
             "type": "integer",
             "minimum": 1,
             "maximum": 240,
-            "default": 20,
-            "description": "Longest continuous run in minutes; then the pump is stopped and put on cooldown."
+            "default": 20
           },
           "pumpCooldownTimeM": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1440,
-            "default": 60,
-            "description": "Minutes the pump is locked out after a maximum-run stop."
+            "default": 60
           },
           "pumpMode": {
             "type": "integer",
             "minimum": 0,
             "maximum": 3,
-            "default": 1,
-            "description": "0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors, the level taking over while they are unavailable."
+            "default": 1
           },
           "pumpAtNight": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1,
-            "default": 1,
-            "description": "1 = the pump may start by itself at night; 0 = it never does (by hand it still can)."
+            "default": 1
           },
           "levelStopPercent": {
             "type": "integer",
             "minimum": 1,
             "maximum": 100,
-            "default": 95,
-            "description": "Level modes: stop at or above this percent of the full tank. Set on the device that has the distance sensor."
+            "default": 95
           },
           "levelLostStopS": {
             "type": "integer",
             "minimum": 5,
             "maximum": 3600,
-            "default": 60,
-            "description": "Level modes: seconds without a level before a running pump is stopped."
+            "default": 60
           },
           "levelConfirmS": {
             "type": "integer",
             "minimum": 0,
             "maximum": 600,
-            "default": 10,
-            "description": "Level modes: seconds the level must stay at or below the start level, or at or above the stop percent, before the pump starts or stops. 0 = at once."
+            "default": 10
           },
           "nightStartHour": {
             "type": "integer",
             "minimum": 0,
             "maximum": 23,
-            "default": 22,
-            "description": "Local hour the night starts (see pumpAtNight)."
+            "default": 22
           },
           "nightEndHour": {
             "type": "integer",
             "minimum": 0,
             "maximum": 23,
-            "default": 8,
-            "description": "Local hour the night ends (see pumpAtNight)."
+            "default": 8
           },
           "utcOffsetHours": {
             "type": "integer",
             "minimum": -12,
             "maximum": 14,
-            "default": -3,
-            "description": "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."
+            "default": -3
           },
           "xkcConfirmS": {
             "type": "integer",
             "minimum": 0,
             "maximum": 60,
-            "default": 5,
-            "description": "Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once."
+            "default": 5
           },
           "remoteTimeoutS": {
             "type": "integer",
             "minimum": 2,
             "maximum": 120,
-            "default": 10,
-            "description": "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner."
+            "default": 10
+          },
+          "remotePollS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120,
+            "default": 5
           },
           "watchdogDelayS": {
             "type": "integer",
             "minimum": 10,
             "maximum": 3600,
-            "default": 60,
-            "description": "Seconds between network checks (a ping to the router)."
+            "default": 60
           },
           "maxReconnects": {
             "type": "integer",
             "minimum": 1,
             "maximum": 100,
-            "default": 10,
-            "description": "Failed reconnect rounds in a row before the board restarts."
+            "default": 10
           },
           "logRoutineRequests": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1,
-            "default": 0,
-            "description": "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."
+            "default": 0
           },
           "logLibraryLines": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1,
-            "default": 1,
-            "description": "1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear."
+            "default": 1
           }
         }
       },

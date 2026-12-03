@@ -275,6 +275,7 @@ namespace CE::App
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;
         if (_remoteSensors) _remoteSensors->SetTimeoutMs(static_cast<uint32_t>(settings.remoteTimeoutS) * 1000);
+        if (_remoteClient) _remoteClient->SetPollEveryMs(static_cast<uint32_t>(settings.remotePollS) * 1000);
         if (_lowConfirmed) _lowConfirmed->SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
         if (_highConfirmed) _highConfirmed->SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
         _maxReconnects = static_cast<uint16_t>(settings.maxReconnects);
