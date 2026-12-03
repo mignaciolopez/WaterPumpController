@@ -14,7 +14,10 @@ namespace CE::Adapters::CodecV1
     {
         std::string Serialize(const JsonDocument& doc)
         {
+            // One allocation of exactly the size: a string that grows by pushing characters doubles its buffer, and the old
+            // one is still held while the new one is made (std::bad_alloc on a device that has run for a while).
             std::string out;
+            out.reserve(measureJson(doc));
             serializeJson(doc, out);
             return out;
         }
@@ -91,7 +94,8 @@ namespace CE::Adapters::CodecV1
     }
 
     std::string EncodeStateResponse(const int32_t id, const PumpState* pump, const LevelState* level,
-                                    const SensorRange& sensor, const WeatherSample* weather, const XkcState* xkc)
+                                    const SensorRange& sensor, const WeatherSample* weather, const XkcState* xkc,
+                                    const BatteryState* battery)
     {
         JsonDocument doc;
         doc["id"] = id;
@@ -102,6 +106,7 @@ namespace CE::Adapters::CodecV1
         if (sensor.IsKnown()) Codec::FillSensor(data["sensor"].to<JsonObject>(), sensor);
         if (weather != nullptr) Codec::FillWeather(data["weather"].to<JsonObject>(), *weather);
         if (xkc != nullptr) Codec::FillXkc(data["xkc"].to<JsonObject>(), *xkc);
+        if (battery != nullptr) Codec::FillBattery(data["battery"].to<JsonObject>(), *battery);
         return Serialize(doc);
     }
 
@@ -143,6 +148,14 @@ namespace CE::Adapters::CodecV1
         JsonDocument doc;
         doc["event"] = "tank.weather";
         Codec::FillWeather(doc["data"].to<JsonObject>(), weather);
+        return Serialize(doc);
+    }
+
+    std::string EncodeTankBatteryEvent(const BatteryState& battery)
+    {
+        JsonDocument doc;
+        doc["event"] = "tank.battery";
+        Codec::FillBattery(doc["data"].to<JsonObject>(), battery);
         return Serialize(doc);
     }
 

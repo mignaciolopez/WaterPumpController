@@ -68,4 +68,28 @@ TEST(LogBufferTest, TruncatesLongMessagesAndToleratesNull)
     EXPECT_EQ(lines[1].message, "");
 }
 
+TEST(LogBufferTest, AnAnswerCanBeBoundedInBytes)
+{
+    LogBuffer log;
+    const std::string text(150, 'x');
+    for (int i = 0; i < 40; ++i) log.Add(i, LogLevel::Info, "REST", text.c_str());
+
+    const auto lines = log.Since(0, 100, 1000);                 // about 214 bytes a line: four of them fit
+    EXPECT_EQ(lines.size(), 4u);
+    EXPECT_EQ(lines.front().seq, 1u);
+    EXPECT_EQ(lines.back().seq, 4u);                            // the rest comes with the next ask, from line 4 on
+
+    const auto next = log.Since(lines.back().seq, 100, 1000);
+    EXPECT_EQ(next.front().seq, 5u);                            // nothing lost, nothing repeated
+}
+
+TEST(LogBufferTest, ABoundedAnswerAlwaysHasAtLeastOneLine)
+{
+    LogBuffer log;
+    log.Add(1, LogLevel::Info, "A", std::string(180, 'y').c_str());
+    log.Add(2, LogLevel::Info, "A", "short");
+
+    EXPECT_EQ(log.Since(0, 100, 10).size(), 1u);                // bigger than the budget, but never an empty answer that would never end
+}
+
 #include "../support/Main.h"

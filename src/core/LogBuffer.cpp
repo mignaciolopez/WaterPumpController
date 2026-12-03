@@ -31,6 +31,24 @@ namespace CE::Core
         return out;
     }
 
+    std::vector<LogLine> LogBuffer::Since(const uint32_t after, const size_t max, const size_t maxBytes) const
+    {
+        std::vector<LogLine> out;
+        size_t bytes = 0;
+        std::lock_guard<std::mutex> lock(_mutex);
+        for (const LogLine& line : _lines)
+        {
+            if (line.seq <= after) continue;
+            if (out.size() >= max) break;
+
+            const size_t size = line.message.size() + line.tag.size() + 64;   // the text and what the JSON adds around it
+            if (!out.empty() && bytes + size > maxBytes) break;
+            bytes += size;
+            out.push_back(line);
+        }
+        return out;
+    }
+
     uint32_t LogBuffer::LastSeq() const
     {
         std::lock_guard<std::mutex> lock(_mutex);

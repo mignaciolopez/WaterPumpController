@@ -74,6 +74,7 @@
   input[type=number] { width: 7.5em; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
   input.changed { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
   .msg { margin-top: 10px; padding: 8px 12px; border-radius: 6px; background: var(--line); }
+  .msg.warn { background: color-mix(in srgb, var(--warn) 25%, transparent); }
   .msg.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); }
   .msg.bad { background: color-mix(in srgb, var(--bad) 20%, transparent); }
   .setting { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -115,6 +116,9 @@
   .big.pct .unit { font-size: 1.6rem; font-weight: 700; margin-left: .1em; }
   .big.pct.old { opacity: .6; }
   #weatherBody.old { opacity: .6; }
+  .batbar { height: 16px; margin-top: 12px; border-radius: 8px; background: var(--line); overflow: hidden; }
+  .batfill { height: 100%; width: 0; border-radius: 8px; transition: width .6s ease, background-color .6s ease; }
+  #batteryBody .msg { margin-top: 10px; }
   .cm { font-size: 1.15rem; }
   .spinner { display: inline-block; width: .5em; height: .5em; margin-left: .35em; vertical-align: middle; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -224,6 +228,16 @@
         <div class="muted" id="weatherNote"></div>
       </div>
 
+      <div class="card hidden" id="batteryCard">
+        <h2>Battery</h2>
+        <div id="batteryBody">
+          <div class="big pct"><span id="batPct">–</span><span class="unit">%</span></div>
+          <div class="muted cm"><span id="batVolts">–</span> V</div>
+          <div class="batbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="batBar"><div class="batfill" id="batFill"></div></div>
+          <div class="msg hidden" id="batNote"></div>
+        </div>
+      </div>
+
       <div class="card">
         <h2>Device</h2>
         <div class="row"><span>Firmware</span><span><span id="version">–</span> <span class="tag" id="imageState"></span></span></div>
@@ -250,6 +264,7 @@
     <div class="subtabs" id="settingsTabs" role="tablist">
       <button type="button" data-group="pump" class="active">Pump</button>
       <button type="button" data-group="sensors">Sensors</button>
+      <button type="button" data-group="battery" id="tabBattery" class="hidden">Battery</button>
       <button type="button" data-group="network">Network</button>
       <button type="button" data-group="general">General</button>
     </div>
@@ -304,6 +319,13 @@
     </div>
     </div>
 
+    <div class="group hidden" id="group-battery">
+    <div class="card">
+      <h2>Battery settings</h2>
+      <div id="settingsForm-battery"><span class="muted">Loading…</span></div>
+    </div>
+    </div>
+
     <div class="group hidden" id="group-network">
     <div class="card" style="margin-bottom:16px">
       <h2>WiFi</h2>
@@ -351,7 +373,7 @@
     </div>
 
     <div class="card" style="margin-top:16px">
-      <p class="muted">The settings of all four groups are loaded from the device's own API description and saved together. Values are checked against the ranges the firmware enforces.</p>
+      <p class="muted">The settings of all the groups are loaded from the device's own API description and saved together. Values are checked against the ranges the firmware enforces.</p>
       <div class="actions">
         <button id="settingsSave" disabled>Save changes</button>
         <button id="settingsRevert" class="secondary" disabled>Undo changes</button>
@@ -605,7 +627,7 @@ const ES = {
   'Show library lines': 'Mostrar líneas de las bibliotecas',
   'Pump': 'Bomba', 'Sensors': 'Sensores', 'Network': 'Red', 'General': 'General', 'Pump settings': 'Ajustes de la bomba',
   'Sensor settings': 'Ajustes de los sensores', 'Network settings': 'Ajustes de red', 'General settings': 'Ajustes generales',
-  'The settings of all four groups are loaded from the device\'s own API description and saved together. Values are checked against the ranges the firmware enforces.': 'Los ajustes de los cuatro grupos se cargan de la descripción de la API del propio dispositivo y se guardan juntos. Los valores se comprueban contra los rangos que exige el firmware.',
+  'The settings of all the groups are loaded from the device\'s own API description and saved together. Values are checked against the ranges the firmware enforces.': 'Los ajustes de todos los grupos se cargan de la descripción de la API del propio dispositivo y se guardan juntos. Los valores se comprueban contra los rangos que exige el firmware.',
   'Pump mode': 'Modo de la bomba', 'Manual': 'Manual', 'XKC sensors': 'Sensores XKC', 'Water level': 'Nivel de agua',
   'XKC sensors and water level': 'Sensores XKC y nivel de agua', 'Pump during night hours': 'Bomba durante las horas nocturnas',
   'Water level: the pump starts when the level is low and stops at the set percent of the full tank. The XKC sensors are ignored.': 'Nivel de agua: la bomba arranca cuando el nivel está bajo y se detiene al porcentaje indicado del tanque lleno. Los sensores XKC se ignoran.',
@@ -658,6 +680,8 @@ const ES = {
   'Reading… showing the last known values': 'Leyendo… se muestran los últimos valores conocidos',
   'Reading… showing the last known level': 'Leyendo… se muestra el último nivel conocido',
   'Waiting for the first reading…': 'Esperando la primera lectura…',
+  'Battery': 'Batería', 'Battery settings': 'Ajustes de la batería', 'No battery connected.': 'Sin batería conectada.', 'Low battery.': 'Batería baja.', 'Critical battery.': 'Batería crítica.',
+  'This device has no battery.': 'Este dispositivo no tiene batería.',
   'Not connected to the device': 'Sin conexión con el dispositivo',
   'Waiting for the device…': 'Esperando al dispositivo…',
   'Last contact {0} ago. Trying again every second…': 'Último contacto hace {0}. Reintentando cada segundo…',
@@ -771,6 +795,10 @@ const ES_SETTINGS = {
   watchdogDelayS: 'Segundos entre comprobaciones de red (un ping al router).',
   maxReconnects: 'Rondas fallidas de reconexión seguidas antes de reiniciar la placa.',
   xkcConfirmS: 'Segundos que un sensor de nivel (XKC_Y23) debe leer lo mismo antes de que la bomba reaccione: un fallo más corto se ignora. 0 = reaccionar al instante.',
+  batteryCalibrationMv: 'Milivoltios que se suman al voltaje medido de la batería, para que coincida con un multímetro.',
+  batteryReadS: 'Segundos entre mediciones de la batería (cada una es el promedio de varias muestras).',
+  batteryLowPercent: 'Una batería en este porcentaje o menos está baja. Debe ser mayor que batteryCriticalPercent.',
+  batteryCriticalPercent: 'Una batería en este porcentaje o menos está crítica. Debe ser menor que batteryLowPercent.',
   remotePollS: 'Segundos entre una consulta y otra al nodo de sensores. Debe ser menor que remoteTimeoutS.',
   remoteTimeoutS: 'Segundos sin datos frescos del nodo de sensores antes de considerar perdidos sus sensores: la bomba se detiene y permanece apagada, y los widgets muestran los últimos valores con un círculo girando.',
   pumpMode: '0 = solo a mano, 1 = sensores XKC, 2 = nivel de agua (se ignoran los XKC), 3 = sensores XKC, con el nivel como reemplazo mientras no están disponibles.',
@@ -887,7 +915,7 @@ function show(box, text, kind) {
 
 // ---------------------------------------------------------------- state
 function applyState(data) {
-  S.pump = data.pump; S.level = data.level; S.sensor = data.sensor || null; S.weather = data.weather || null; S.xkc = data.xkc || null;
+  S.pump = data.pump; S.level = data.level; S.sensor = data.sensor || null; S.weather = data.weather || null; S.xkc = data.xkc || null; S.battery = data.battery || null;
   render();
 }
 
@@ -915,6 +943,7 @@ function handleEvent(message) {
     case 'pump.state': S.pump = message.data; break;
     case 'tank.level': S.level = message.data; break;
     case 'tank.weather': S.weather = message.data; break;
+    case 'tank.battery': S.battery = message.data; break;
     case 'tank.xkc': S.xkc = message.data; break;
     case 'settings.changed': S.settings = message.data; fillSettingsForm(false); break;
     default: return;
@@ -1047,6 +1076,25 @@ function renderStatus() {
     $('weatherNote').textContent = tr('This device has no temperature sensor.');
   }
 
+  // The battery: the percent big, the volts small, and a bar whose colour follows the charge: red at 0 %, yellow at 50 %, green at
+  // 100 % (a straight run through the hues 0, 60 and 120).
+  const b = S.battery;
+  if (b) {
+    const known = b.status !== 'unknown' && b.status !== undefined;
+    const pct = b.percent === null || b.percent === undefined ? null : Math.max(0, Math.min(100, b.percent));
+    $('batPct').textContent = pct === null ? '–' : pct;
+    $('batVolts').textContent = b.volts === null || b.volts === undefined ? '–' : num(b.volts, 2);
+    const fill = $('batFill');
+    fill.style.width = (pct === null ? 0 : pct) + '%';
+    fill.style.backgroundColor = pct === null ? 'transparent' : 'hsl(' + Math.round(pct * 1.2) + ', 75%, 45%)';
+    $('batBar').setAttribute('aria-valuenow', pct === null ? 0 : pct);
+    const note = $('batNote');
+    const text = { none: tr('No battery connected.'), low: tr('Low battery.'), critical: tr('Critical battery.'), unknown: tr('Waiting for the first reading…') }[b.status] || '';
+    note.textContent = text;
+    note.className = 'msg ' + (b.status === 'critical' || b.status === 'none' ? 'bad' : b.status === 'low' ? 'warn' : '');
+    if (!text || b.status === 'ok') note.classList.add('hidden');
+  }
+
   const i = S.info;
   if (i) {
     $('version').textContent = i.firmware.version;
@@ -1078,6 +1126,7 @@ const SETTING_NEEDS = {
   filteredDistanceOffsetCm: 'levelLocal', radarDelayS: 'levelLocal', medianWindow: 'levelLocal',
   weatherDelayS: 'weatherLocal',
   remoteTimeoutS: 'remote', remotePollS: 'remote',
+  batteryCalibrationMv: 'battery', batteryReadS: 'battery', batteryLowPercent: 'battery', batteryCriticalPercent: 'battery',
   pumpMode: 'never', pumpAtNight: 'never'                 // have their own controls in the pump card
 };
 // Which sub tab of Settings each setting is shown in (a setting not listed goes to General).
@@ -1087,6 +1136,7 @@ const SETTING_GROUP = {
   pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
   heightCm: 'sensors', distanceMarginCm: 'sensors', filteredDistanceOffsetCm: 'sensors', radarDelayS: 'sensors', medianWindow: 'sensors',
   weatherDelayS: 'sensors', xkcConfirmS: 'sensors', remoteTimeoutS: 'sensors', remotePollS: 'remote',
+  batteryCalibrationMv: 'battery', batteryReadS: 'battery', batteryLowPercent: 'battery', batteryCriticalPercent: 'battery',
   watchdogDelayS: 'network', maxReconnects: 'network'
 };
 const SENSOR_SETTINGS = ['xkcLocal', 'levelLocal', 'weatherLocal'];    // these live on the sensor node when there is one
@@ -1095,7 +1145,7 @@ function whyDisabled(need) {
   const nodeAddress = S.remote && S.remote.address;
   if (SENSOR_SETTINGS.includes(need) && nodeAddress) return { text: tr('This device does not have this sensor: change it on the sensor node.'), link: 'http://' + nodeAddress };
   return { text: tr({ pump: 'This device has no pump.', xkcLocal: 'The level sensors are not on this device.', levelLocal: 'The distance sensor is not on this device.',
-                      weatherLocal: 'The weather sensor is not on this device.', level: 'This device has no water level (no distance sensor and no sensor node).', remote: 'This device does not use a sensor node.' }[need] || '') };
+                      weatherLocal: 'The weather sensor is not on this device.', level: 'This device has no water level (no distance sensor and no sensor node).', remote: 'This device does not use a sensor node.', battery: 'This device has no battery.' }[need] || '') };
 }
 
 function applyFeatures() {
@@ -1105,6 +1155,9 @@ function applyFeatures() {
   show('xkcCard', f && f.xkc);
   show('pumpCard', f && f.pump);
   show('weatherCard', f && f.weather);
+  show('batteryCard', f && f.battery);
+  show('tabBattery', f && f.battery);                           // the Battery settings only on a device that has one
+  if (f && !f.battery && !$('group-battery').classList.contains('hidden')) showSettingsGroup('sensors');
   show('pumpControlCard', f && f.pump);
   show('pumpModeRow', f && f.pump);
   show('remoteCard', f && f.remote);
@@ -1238,8 +1291,9 @@ $('pumpOn').onclick = () => setPump(true);
 $('pumpOff').onclick = () => setPump(false);
 
 // ---------------------------------------------------------------- settings sub tabs: Pump | Sensors | Network | General
+const SETTING_GROUPS = ['pump', 'sensors', 'battery', 'network', 'general'];
 function showSettingsGroup(group) {
-  for (const g of ['pump', 'sensors', 'network', 'general']) $('group-' + g).classList.toggle('hidden', g !== group);
+  for (const g of SETTING_GROUPS) $('group-' + g).classList.toggle('hidden', g !== group);
   for (const b of document.querySelectorAll('#settingsTabs button')) b.classList.toggle('active', b.dataset.group === group);
   try { localStorage.setItem('settingsGroup', group); } catch (e) { /* the tab is not remembered */ }
 }
@@ -1255,13 +1309,13 @@ async function loadSpec() {
     S.spec = await r.json();
     buildSettingsForm();
   } catch (e) {
-    for (const g of ['pump', 'sensors', 'network', 'general']) $('settingsForm-' + g).textContent = tr('Could not load the settings description from the device.');
+    for (const g of SETTING_GROUPS) $('settingsForm-' + g).textContent = tr('Could not load the settings description from the device.');
   }
 }
 
 function buildSettingsForm() {
   const props = S.spec.components.schemas.Settings.properties;
-  for (const g of ['pump', 'sensors', 'network', 'general']) $('settingsForm-' + g).textContent = '';
+  for (const g of SETTING_GROUPS) $('settingsForm-' + g).textContent = '';
   fields = {};
   for (const name of Object.keys(props)) {
     const p = props[name];

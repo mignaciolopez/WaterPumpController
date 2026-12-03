@@ -34,6 +34,10 @@ namespace CE::Core
             {"remotePollS",              &Settings::remotePollS,                1,   120,  "Seconds between the requests to the sensor node. Must stay below remoteTimeoutS."},
             {"watchdogDelayS",           &Settings::watchdogDelayS,             10,  3600, "Seconds between network checks (a ping to the router)."},
             {"maxReconnects",            &Settings::maxReconnects,              1,   100,  "Failed reconnect rounds in a row before the board restarts."},
+            {"batteryCalibrationMv",     &Settings::batteryCalibrationMv,       -500, 500, "Millivolts added to the measured battery voltage, to make it match a multimeter."},
+            {"batteryReadS",             &Settings::batteryReadS,               1,   3600, "Seconds between battery measurements (each is the average of several samples)."},
+            {"batteryLowPercent",        &Settings::batteryLowPercent,          2,   99,   "A battery at or below this percent is low. Must stay above batteryCriticalPercent."},
+            {"batteryCriticalPercent",   &Settings::batteryCriticalPercent,     1,   98,   "A battery at or below this percent is critical. Must stay below batteryLowPercent."},
             {"logRoutineRequests",       &Settings::logRoutineRequests,         0,   1,    "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."},
             {"logLibraryLines",          &Settings::logLibraryLines,            0,   1,    "1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear."},
         };
@@ -80,7 +84,8 @@ namespace CE::Core
     {
         return settings.criticalLevelCm < settings.minLevelCm &&
                settings.minLevelCm < settings.heightCm &&
-               settings.remotePollS < settings.remoteTimeoutS;
+               settings.remotePollS < settings.remoteTimeoutS &&
+               settings.batteryCriticalPercent < settings.batteryLowPercent;
     }
 
     SettingResult SetSettings(Settings& settings, const SettingUpdate* updates, const size_t count)

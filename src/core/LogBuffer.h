@@ -32,6 +32,10 @@ namespace CE::Core
         /// Lines newer than `after` (0 = everything kept), oldest first, at most `max`.
         std::vector<LogLine> Since(uint32_t after, size_t max) const;
 
+        /// The same, but also stopping before the text of the lines passes `maxBytes` (at least one line is always returned): an answer
+        /// of a bounded size, so building it needs a bounded piece of memory.
+        std::vector<LogLine> Since(uint32_t after, size_t max, size_t maxBytes) const;
+
         /// Sequence number of the newest line (0 when empty).
         uint32_t LastSeq() const;
 

@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 
+#include "core/Battery.h"
 #include "core/DeviceInfo.h"
 #include "core/Messages.h"
 #include "core/PumpController.h"
@@ -37,6 +38,10 @@ namespace CE::Adapters::Codec
 
     /// Temperature, humidity and heat index (0.1 resolution); all three are null while there is no valid reading.
     void FillWeather(JsonObject out, const Core::WeatherSample& weather);
+
+    /// The battery: connected, volts (0.01 resolution), percent and status (unknown, none, ok, low, critical). Volts and percent
+    /// are null while there is no reading (volts) or no battery (percent).
+    void FillBattery(JsonObject out, const Core::BatteryState& battery);
 
     /// Reads {"on": <bool>} into a PumpSet command (type and `on`; the id is left alone).
     Core::ErrorCode ReadPumpSet(JsonVariantConst data, Core::Command& command);

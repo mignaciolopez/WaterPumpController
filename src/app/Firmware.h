@@ -35,6 +35,7 @@
 #include "adapters/platform/WifiNetwork.h"
 #include "adapters/sensors/A02YYUW_PWM.h"
 #include "adapters/sensors/A02YYUW_UART.h"
+#include "adapters/sensors/AdcBattery.h"
 #include "adapters/sensors/DHTDevice.h"
 #include "adapters/sensors/XKC_Y23.h"
 #include "adapters/storage/SpiffsStore.h"
@@ -111,6 +112,8 @@ namespace CE::App
         Core::IDistanceSensor* _distanceSensor = nullptr;            // whichever exists; nullptr = no distance sensor
         std::optional<Adapters::RgbLed> _led;
         std::optional<Adapters::DHTDevice> _dht;
+        std::optional<Adapters::AdcBattery> _battery;      // only when the profile has a battery pin
+        std::atomic<uint32_t> _batteryDelayMs{10000};
 
         // The sensor node (another device that has the sensors): only built when the profile can use one.
         std::optional<Core::RemoteSensors> _remoteSensors;

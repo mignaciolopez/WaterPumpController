@@ -19,6 +19,13 @@ namespace CE::App
                    a.timeStampCooldown == b.timeStampCooldown;
         }
 
+        // The same as far as what is sent goes (volts to a hundredth).
+        bool SameBattery(const BatteryState& a, const BatteryState& b)
+        {
+            return a.known == b.known && a.connected == b.connected && a.percent == b.percent && a.status == b.status &&
+                   a.mv / 10 == b.mv / 10;
+        }
+
         bool SameWeather(const WeatherSample& a, const WeatherSample& b)
         {
             if (a.valid != b.valid) return false;
@@ -246,6 +253,17 @@ namespace CE::App
         _log.Log(LogLevel::Info, "A02YYUW", message);
     }
 
+    void Controller::OnBattery(const int32_t rawMv)
+    {
+        _batteryRawMv = rawMv;
+        _batteryKnown = true;
+    }
+
+    BatteryState Controller::Battery() const
+    {
+        return _batteryKnown ? EvaluateBattery(_batteryRawMv, _settings) : BatteryState{};
+    }
+
     void Controller::OnWeather(const WeatherSample& sample)
     {
         if (sample.valid)
@@ -301,9 +319,10 @@ namespace CE::App
             {
                 const LevelState level = Level();
                 const XkcState xkc = Xkc();
+                const BatteryState battery = Battery();
                 _sink.Send(clientId, Codec::EncodeStateResponse(command.id, _hasPump ? &_pump.State() : nullptr,
                                                                 HasLevelSensor() ? &level : nullptr, _sensorRange, WeatherOrNull(),
-                                                                xkc.low || xkc.high ? &xkc : nullptr));
+                                                                xkc.low || xkc.high ? &xkc : nullptr, _hasBattery ? &battery : nullptr));
                 break;
             }
             case CommandType::SettingsGet:
@@ -432,6 +451,18 @@ namespace CE::App
             _lastPublishedWeather = _weather;
             ++_revision;
             _sink.Broadcast(Codec::EncodeTankWeatherEvent(_weather));
+        }
+
+        if (_hasBattery)
+        {
+            const BatteryState battery = Battery();
+            if (!_batteryPublished || !SameBattery(battery, _lastPublishedBattery))
+            {
+                _batteryPublished = true;
+                _lastPublishedBattery = battery;
+                ++_revision;
+                _sink.Broadcast(Codec::EncodeTankBatteryEvent(battery));
+            }
         }
 
         _published = true;

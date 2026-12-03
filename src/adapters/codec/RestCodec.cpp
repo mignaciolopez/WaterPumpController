@@ -12,7 +12,10 @@ namespace CE::Adapters::RestCodec
     {
         std::string Serialize(const JsonDocument& doc)
         {
+            // One allocation of exactly the size: a string that grows by pushing characters doubles its buffer, and the old
+            // one is still held while the new one is made (std::bad_alloc on a device that has run for a while).
             std::string out;
+            out.reserve(measureJson(doc));
             serializeJson(doc, out);
             return out;
         }
@@ -39,7 +42,7 @@ namespace CE::Adapters::RestCodec
     }
 
     std::string EncodeState(const PumpState* pump, const LevelState* level, const SensorRange& sensor,
-                            const WeatherSample* weather, const XkcState* xkc)
+                            const WeatherSample* weather, const XkcState* xkc, const BatteryState* battery)
     {
         JsonDocument doc;
         if (pump != nullptr) Codec::FillPump(doc["pump"].to<JsonObject>(), *pump);
@@ -47,6 +50,7 @@ namespace CE::Adapters::RestCodec
         if (sensor.IsKnown()) Codec::FillSensor(doc["sensor"].to<JsonObject>(), sensor);
         if (weather != nullptr) Codec::FillWeather(doc["weather"].to<JsonObject>(), *weather);
         if (xkc != nullptr) Codec::FillXkc(doc["xkc"].to<JsonObject>(), *xkc);
+        if (battery != nullptr) Codec::FillBattery(doc["battery"].to<JsonObject>(), *battery);
         return Serialize(doc);
     }
 
@@ -83,6 +87,7 @@ namespace CE::Adapters::RestCodec
         features["levelLocal"] = info.features.levelLocal;
         features["weatherLocal"] = info.features.weatherLocal;
         features["remote"] = info.features.remote;
+        features["battery"] = info.features.battery;
 
         const JsonObject update = doc["update"].to<JsonObject>();
         update["last"] = Codec::UpdateResultName(info.update.last);

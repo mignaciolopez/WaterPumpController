@@ -89,9 +89,18 @@ namespace CE::Adapters
             httpd_query_key_value(query, "after", value, sizeof value) == ESP_OK)
             after = static_cast<uint32_t>(strtoul(value, nullptr, 10));
 
-        const auto lines = self->_logBuffer->Since(after, 100);
-        const uint32_t next = lines.empty() ? std::max(after, self->_logBuffer->LastSeq()) : lines.back().seq;
-        return self->_http.Respond(req, 200, RestCodec::EncodeLog(lines, next));
+        // A bounded answer (about 6 KB): building a bigger one needs a big piece of memory in one block, which a device that has been
+        // running for a while does not always have. The page asks again from where this one ended.
+        try
+        {
+            const auto lines = self->_logBuffer->Since(after, 100, kMaxLogAnswerBytes);
+            const uint32_t next = lines.empty() ? std::max(after, self->_logBuffer->LastSeq()) : lines.back().seq;
+            return self->_http.Respond(req, 200, RestCodec::EncodeLog(lines, next));
+        }
+        catch (const std::bad_alloc&)
+        {
+            return self->_http.Respond(req, 503, RestCodec::EncodeError(Core::ErrorCode::Internal));   // out of memory: the page tries again
+        }
     }
 
     esp_err_t RestApi::OnInfo(httpd_req_t* req)

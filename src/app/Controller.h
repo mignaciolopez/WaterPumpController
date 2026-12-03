@@ -16,6 +16,7 @@
 #include "core/ports/ILog.h"
 #include "core/ports/IMessageSink.h"
 #include "core/ports/IStore.h"
+#include "core/Battery.h"
 #include "core/ports/IWeatherSensor.h"
 #include "core/ports/ISwitch.h"
 #include "core/rules/Rules.h"
@@ -88,6 +89,13 @@ namespace CE::App
 
         /// A temperature/humidity reading from the weather sensor (valid or not).
         void OnWeather(const Core::WeatherSample& sample);
+
+        /// The battery of this device: whether it measures one, and a reading (the voltage before the calibration).
+        void SetBatteryPresent(const bool present) { _hasBattery = present; }
+        bool HasBattery() const { return _hasBattery; }
+        void OnBattery(int32_t rawMv);
+        /// The battery as the settings see it now (thresholds and calibration included).
+        Core::BatteryState Battery() const;
 
         /// Whether this device has a weather sensor. Without one, no weather is published or reported.
         void SetWeatherSensorPresent(const bool present)
@@ -220,6 +228,11 @@ namespace CE::App
         bool _hasWeatherSensor = false;
         Core::WeatherSample _weather;
         bool _weatherPublished = false;
+        bool _hasBattery = false;
+        bool _batteryKnown = false;
+        int32_t _batteryRawMv = 0;
+        bool _batteryPublished = false;
+        Core::BatteryState _lastPublishedBattery;
         Core::WeatherSample _lastPublishedWeather;
 
         // What clients were last told, to publish only changes.

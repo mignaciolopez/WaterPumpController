@@ -57,6 +57,7 @@ namespace CE::Core
         bool weatherLocal = false;
 
         bool remote = false;          // this device can take sensor data from a sensor node (an address can be set)
+        bool battery = false;         // this device measures its battery
     };
 
     /// What the web page and the API show about the device itself.

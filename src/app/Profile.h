@@ -64,6 +64,11 @@ namespace CE::App
         const char* ntpServer;
         uint16_t    httpPort;       // serves the web page, the WebSocket (/ws/v1) and the REST API (/api/v1)
         const char* hostname;       // announced on the LAN by mDNS as <hostname>.local (letters, digits, hyphen); "" = no name
+
+        /// The battery feature: a 1S Li-ion cell measured on an ADC pin through a voltage divider (kNoPin = no battery).
+        /// The pin must be an ADC1 pin (ADC2 does not work with WiFi on). `batteryDividerRatio` is (R1 + R2) / R2.
+        uint8_t batteryPin;
+        float   batteryDividerRatio;
     };
 
     constexpr bool HasPump(const Profile& p) { return p.pumpRelayPin != kNoPin; }
@@ -72,5 +77,6 @@ namespace CE::App
     constexpr bool HasPumpSensors(const Profile& p) { return HasXkcLow(p) && HasXkcHigh(p); }
     constexpr bool HasDistance(const Profile& p) { return p.distanceSensor != DistanceSensorType::None; }
     constexpr bool HasWeather(const Profile& p) { return p.weatherSensor != WeatherSensorType::None; }
+    constexpr bool HasBattery(const Profile& p) { return p.batteryPin != kNoPin; }
     constexpr bool HasLed(const Profile& p) { return p.ledRedPin != kNoPin || p.ledGreenPin != kNoPin || p.ledBluePin != kNoPin; }
 }

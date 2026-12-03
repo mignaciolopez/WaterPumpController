@@ -449,6 +449,19 @@ namespace CE::Adapters::OpenApi
                 NullableNumber(properties, "heatIndexC", "The \"feels like\" temperature in degrees Celsius. null while unknown.");
             }
             {
+                const JsonObject battery = schemas["Battery"].to<JsonObject>();
+                battery["type"] = "object";
+                battery["description"] = "The battery (the WebSocket event tank.battery). Only on a device whose profile has one.";
+                Required(battery, {"connected", "volts", "percent", "status"});
+                const JsonObject p = battery["properties"].to<JsonObject>();
+                Property(p, "connected", "boolean", "The voltage looks like a battery (2 V or more).");
+                NullableNumber(p, "volts", "The battery voltage, calibration included. null before the first reading.");
+                NullableNumber(p, "percent", "The charge, from the Li-ion curve. null before the first reading or with no battery.");
+                const JsonObject status = p["status"].to<JsonObject>();
+                status["type"] = "string";
+                for (const char* name : {"unknown", "none", "ok", "low", "critical"}) status["enum"].add(name);
+            }
+            {
                 const JsonObject state = schemas["State"].to<JsonObject>();
                 state["type"] = "object";
                 const JsonObject properties = state["properties"].to<JsonObject>();
@@ -457,6 +470,7 @@ namespace CE::Adapters::OpenApi
                 SchemaRef(properties["sensor"].to<JsonObject>(), "SensorRange");
                 SchemaRef(properties["weather"].to<JsonObject>(), "Weather");
                 SchemaRef(properties["xkc"].to<JsonObject>(), "Xkc");
+                SchemaRef(properties["battery"].to<JsonObject>(), "Battery");
                 state["description"] = "Every block is present only when the device has the matching feature (see Info.features): pump needs a relay, level a distance sensor, weather a DHT sensor. sensor is left out while the range is unknown.";
             }
             {
@@ -520,7 +534,7 @@ namespace CE::Adapters::OpenApi
             features["type"] = "object";
             features["description"] = "What this device has. A client should show only what exists: the state leaves out the blocks "
                                       "of what is missing.";
-            Required(features, {"pump", "pumpSensors", "pumpAutomatic", "level", "weather", "xkc", "xkcLocal", "levelLocal", "weatherLocal", "remote"});
+            Required(features, {"pump", "pumpSensors", "pumpAutomatic", "level", "weather", "xkc", "xkcLocal", "levelLocal", "weatherLocal", "remote", "battery"});
             const JsonObject ft = features["properties"].to<JsonObject>();
             Property(ft, "pump", "boolean", "A relay is wired: the pump can be started and stopped.");
             Property(ft, "pumpSensors", "boolean", "Both XKC level sensors are wired: the pump can run by itself.");
@@ -532,6 +546,7 @@ namespace CE::Adapters::OpenApi
             Property(ft, "levelLocal", "boolean", "The device has its own distance sensor (its settings can be changed here).");
             Property(ft, "weatherLocal", "boolean", "The device has its own weather sensor (its settings can be changed here).");
             Property(ft, "remote", "boolean", "The device can take sensor data from a sensor node: an address can be set with PUT /remote.");
+            Property(ft, "battery", "boolean", "The device measures its battery (state.battery).");
 
             const JsonObject update = properties["update"].to<JsonObject>();
             update["type"] = "object";

@@ -136,6 +136,16 @@ namespace CE::Adapters::Codec
         out["heatIndexC"] = std::round(weather.heatIndexC * 10.0f) / 10.0f;
     }
 
+    void FillBattery(const JsonObject out, const BatteryState& battery)
+    {
+        out["connected"] = battery.connected;
+        if (battery.known) out["volts"] = std::round(static_cast<float>(battery.mv) / 10.0f) / 100.0f;
+        else out["volts"] = nullptr;
+        if (battery.known && battery.connected) out["percent"] = battery.percent;
+        else out["percent"] = nullptr;
+        out["status"] = BatteryStatusName(battery.status);
+    }
+
     ErrorCode ReadPumpSet(const JsonVariantConst data, Command& command)
     {
         if (!data["on"].is<bool>()) return ErrorCode::BadRequest;

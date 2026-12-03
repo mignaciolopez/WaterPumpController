@@ -42,5 +42,7 @@ namespace CE::App
         /* ntpServer      */ "pool.ntp.org",
         /* httpPort       */ 80,
         /* hostname       */ "Esp32",     // reachable as Esp32.local (mDNS)
+        /* batteryPin     */ 34,                // GPIO 34 (ADC1, input only): the battery through two 100 kOhm resistors
+        /* batteryDividerRatio */ 2.0f,           // (100k + 100k) / 100k
     };
 }

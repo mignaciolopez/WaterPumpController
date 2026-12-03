@@ -51,5 +51,7 @@ namespace CE::App
         /* ntpServer      */ "pool.ntp.org",
         /* httpPort       */ 80,
         /* hostname       */ "Bomba",     // reachable as Bomba.local (mDNS)
+        /* batteryPin    */ kNoPin,                // no battery on this device
+        /* batteryDividerRatio */ 1.0f,
     };
 }

@@ -37,5 +37,7 @@ namespace CE::App
         /* ntpServer      */ "pool.ntp.org",
         /* httpPort       */ 80,
         /* hostname       */ "Sensores",     // reachable as Sensores.local (mDNS)
+        /* batteryPin    */ kNoPin,                // no battery on this device
+        /* batteryDividerRatio */ 1.0f,
     };
 }

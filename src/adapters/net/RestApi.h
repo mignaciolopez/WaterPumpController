@@ -64,6 +64,7 @@ namespace CE::Adapters
 
     private:
         static constexpr uint32_t kWriteTimeoutMs = 2000;
+        static constexpr size_t kMaxLogAnswerBytes = 6000;
 
         static esp_err_t OnState(httpd_req_t* req);
         static esp_err_t OnSettingsGet(httpd_req_t* req);

@@ -48,5 +48,7 @@ namespace CE::App
         /* ntpServer      */ "pool.ntp.org",
         /* httpPort       */ 80,
         /* hostname       */ "Tanque",     // reachable as Tanque.local (mDNS)
+        /* batteryPin    */ 2,                     // GPIO 2 (ADC1): the battery through two 100 kOhm resistors (R1 to the battery +, R2 to GND)
+        /* batteryDividerRatio */ 2.0f,           // (100k + 100k) / 100k
     };
 }

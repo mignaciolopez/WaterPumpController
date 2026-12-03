@@ -38,6 +38,9 @@ namespace CE::App
         if (p.hostname != nullptr && p.hostname[0] != '\0' && !Core::IsValidHostname(p.hostname))
             report.errors.push_back("the hostname must be 1 to 63 letters, digits or hyphens (not starting or ending with a hyphen)");
 
+        if (HasBattery(p) && !(p.batteryDividerRatio >= 1.0f))
+            report.errors.push_back("the battery divider ratio must be 1 or more ((R1 + R2) / R2)");
+
         // One pin, one job.
         std::vector<PinUse> uses;
         const auto add = [&uses](const uint8_t pin, const char* what) {
@@ -46,6 +49,7 @@ namespace CE::App
         add(p.pumpRelayPin, "the pump relay");
         add(p.xkcLowPin, "the low XKC sensor");
         add(p.xkcHighPin, "the high XKC sensor");
+        add(p.batteryPin, "the battery");
         if (HasDistance(p))
         {
             add(p.distanceRxPin, "the distance sensor RX");

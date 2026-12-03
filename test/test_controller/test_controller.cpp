@@ -251,6 +251,64 @@ namespace
         return out;
     }
 
+    static std::vector<std::string> BatteryEvents(const Fakes::FakeSink& sink)
+    {
+        std::vector<std::string> out;
+        for (const auto& b : sink.broadcasts)
+            if (b.rfind(R"({"event":"tank.battery")", 0) == 0) out.push_back(b);
+        return out;
+    }
+
+    TEST_F(ControllerTest, WithoutABatteryNothingAboutItIsPublishedOrReported)
+    {
+        controller.OnBattery(3900);
+        controller.Update();
+        controller.OnCommand(5, Cmd(CommandType::StateGet, 1));
+
+        EXPECT_TRUE(BatteryEvents(sink).empty());
+        EXPECT_TRUE(Parse(sink.sent[0].message)["data"]["battery"].isNull());
+        EXPECT_FALSE(controller.HasBattery());
+    }
+
+    TEST_F(ControllerTest, ABatteryIsPublishedWhenItChangesAndReportedInTheState)
+    {
+        controller.SetBatteryPresent(true);
+        controller.Update();
+        ASSERT_EQ(BatteryEvents(sink).size(), 1u);                                      // before the first reading: unknown
+        EXPECT_NE(BatteryEvents(sink)[0].find("\"status\":\"unknown\""), std::string::npos);
+
+        controller.OnBattery(3800);
+        controller.Update();
+        ASSERT_EQ(BatteryEvents(sink).size(), 2u);
+        EXPECT_NE(BatteryEvents(sink)[1].find("\"percent\":50"), std::string::npos);
+
+        controller.OnBattery(3801);                                                    // the same to a hundredth of a volt
+        controller.Update();
+        EXPECT_EQ(BatteryEvents(sink).size(), 2u);
+
+        controller.OnBattery(3700);
+        controller.Update();
+        EXPECT_EQ(BatteryEvents(sink).size(), 3u);
+
+        controller.OnCommand(5, Cmd(CommandType::StateGet, 1));
+        const auto doc = Parse(sink.sent.back().message);
+        EXPECT_NEAR(doc["data"]["battery"]["volts"].as<float>(), 3.7f, 0.001f);
+        EXPECT_EQ(doc["data"]["battery"]["percent"].as<int>(), 25);
+    }
+
+    TEST_F(ControllerTest, TheBatteryStatusFollowsTheThresholdsTheSettingsSay)
+    {
+        controller.SetBatteryPresent(true);
+        controller.OnBattery(3800);                                                    // 50 %
+        EXPECT_EQ(controller.Battery().status, BatteryStatus::Ok);
+
+        controller.OnCommand(5, SetSetting("batteryLowPercent", 60, 2));
+        EXPECT_EQ(controller.Battery().status, BatteryStatus::Low);
+
+        controller.OnCommand(5, SetSetting("batteryCalibrationMv", -150, 3));          // 3650 mV = 15 %
+        EXPECT_EQ(controller.Battery().mv, 3650);
+    }
+
     TEST_F(ControllerTest, WithoutAWeatherSensorNothingAboutWeatherIsPublishedOrReported)
     {
         controller.OnWeather(Good());

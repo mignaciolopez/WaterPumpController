@@ -5,6 +5,7 @@
 #include <string>
 
 #include "core/Messages.h"
+#include "core/Battery.h"
 #include "core/ports/IWeatherSensor.h"
 
 /// Protocol v1 (WebSocket path /ws/v1). See docs/protocol.md.
@@ -31,7 +32,7 @@ namespace CE::Adapters::CodecV1
     /// Each of `pump`, `level` and `weather` is left out of the answer when it is null (the device does not have it).
     std::string EncodeStateResponse(int32_t id, const Core::PumpState* pump, const Core::LevelState* level,
                                     const Core::SensorRange& sensor = {}, const Core::WeatherSample* weather = nullptr,
-                                    const Core::XkcState* xkc = nullptr);
+                                    const Core::XkcState* xkc = nullptr, const Core::BatteryState* battery = nullptr);
     std::string EncodeSettingsResponse(int32_t id, const Core::Settings& settings);
 
     // Events (pushed to clients)
@@ -39,5 +40,6 @@ namespace CE::Adapters::CodecV1
     std::string EncodeTankLevelEvent(const Core::LevelState& level);
     std::string EncodeTankXkcEvent(const Core::XkcState& xkc);
     std::string EncodeTankWeatherEvent(const Core::WeatherSample& weather);
+    std::string EncodeTankBatteryEvent(const Core::BatteryState& battery);
     std::string EncodeSettingsChangedEvent(const Core::Settings& settings);
 }

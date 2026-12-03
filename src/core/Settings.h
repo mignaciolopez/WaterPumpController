@@ -64,6 +64,12 @@ namespace CE::Core
         int32_t remoteTimeoutS           = 10;
         int32_t remotePollS              = 5;
 
+        // The battery (only on a device whose profile has one)
+        int32_t batteryCalibrationMv     = 0;    // added to the measured voltage, to match a multimeter
+        int32_t batteryReadS             = 10;   // seconds between measurements
+        int32_t batteryLowPercent        = 20;   // at or below: a low battery
+        int32_t batteryCriticalPercent   = 10;   // at or below: a critical battery (must be below the low one)
+
         // Logging
         int32_t logRoutineRequests       = 0;    // 1 = log the web page's routine GETs (info, state, settings, wifi)
         int32_t logLibraryLines          = 1;    // 1 = the serial monitor and the web log carry the libraries' and the ESP-IDF's lines too
@@ -101,7 +107,7 @@ namespace CE::Core
     bool GetSetting(const Settings& settings, const char* name, int64_t& value);
 
     /// Cross-field consistency (field ranges are checked on write).
-    /// Rules: critical < min < height, and remotePollS < remoteTimeoutS.
+    /// Rules: critical < min < height, remotePollS < remoteTimeoutS, and batteryCriticalPercent < batteryLowPercent.
     bool IsConsistent(const Settings& settings);
 
     /// Applies all updates to a copy, validates the result, and commits only if everything is valid.

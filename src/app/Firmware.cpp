@@ -95,6 +95,8 @@ namespace CE::App
             _weatherRetryMs = profile.weatherSensor == WeatherSensorType::Dht22 ? kWeatherRetryDht22Ms : kWeatherRetryDht11Ms;
         }
 
+        if (HasBattery(profile)) _battery.emplace(profile.batteryPin, profile.batteryDividerRatio);
+
         if (HasLed(profile))
             _led.emplace(profile.ledRedPin, profile.ledGreenPin, profile.ledBluePin, profile.ledCommonAnode, profile.ledYellowGreen);
 
@@ -160,6 +162,8 @@ namespace CE::App
 
         _controller->Begin();
         _controller->SetWeatherSensorPresent(_weatherSensor != nullptr);
+        _controller->SetBatteryPresent(_battery.has_value());
+        if (_battery) _battery->Begin();
         _controller->SetLevelSensorPresent(_distanceSensor != nullptr);
         if (_distanceSensor != nullptr) _controller->SetSensorRange({_distanceSensor->MinDistanceCm(), _distanceSensor->MaxDistanceCm()});
         ShareSettings();
@@ -273,6 +277,7 @@ namespace CE::App
         Adapters::LogCapture::SetShowLibraryLines(settings.logLibraryLines != 0);
         _sensorDelayMs = static_cast<uint32_t>(settings.radarDelayS) * 1000;
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
+        _batteryDelayMs = static_cast<uint32_t>(settings.batteryReadS) * 1000;
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;
         if (_remoteSensors) _remoteSensors->SetTimeoutMs(static_cast<uint32_t>(settings.remoteTimeoutS) * 1000);
         if (_remoteClient) _remoteClient->SetPollEveryMs(static_cast<uint32_t>(settings.remotePollS) * 1000);
@@ -531,6 +536,7 @@ namespace CE::App
         info.features.xkcLocal = _controller->HasLocalXkc();
         info.features.levelLocal = _controller->HasLocalLevelSensor();
         info.features.weatherLocal = _controller->HasLocalWeatherSensor();
+        info.features.battery = _controller->HasBattery();
         info.features.remote = _remoteSensors.has_value();
         info.timeSynced = _clock.IsSynced();
         info.timeUnix = _clock.NowS();
@@ -544,10 +550,12 @@ namespace CE::App
         _snapshotRevision = _controller->Revision();
         const Core::LevelState level = _controller->Level();
         const Core::XkcState xkc = _controller->Xkc();
+        const Core::BatteryState battery = _controller->Battery();
         _snapshot.Set(
             Adapters::RestCodec::EncodeState(_controller->HasPump() ? &_controller->GetPumpState() : nullptr,
                                              _controller->HasLevelSensor() ? &level : nullptr, _controller->GetSensorRange(),
-                                             _controller->WeatherOrNull(), xkc.low || xkc.high ? &xkc : nullptr),
+                                             _controller->WeatherOrNull(), xkc.low || xkc.high ? &xkc : nullptr,
+                                             _controller->HasBattery() ? &battery : nullptr),
             Adapters::RestCodec::EncodeSettings(_controller->GetSettings()));
     }
 
@@ -571,11 +579,21 @@ namespace CE::App
     {
         uint32_t loops = 0;
         bool heapDamaged = false;
+        uint32_t lastBatteryAt = 0;
+        bool batteryRead = false;
 
         for (;;)
         {
             DistanceSample sample;
             while (_samples != nullptr && xQueueReceive(_samples, &sample, 0) == pdTRUE) _controller->OnDistance(sample);
+
+            if (_battery && (!batteryRead || Core::PeriodElapsed(millis(), lastBatteryAt, _batteryDelayMs.load())))
+            {
+                int32_t mv = 0;
+                if (_battery->ReadMv(mv)) _controller->OnBattery(mv);
+                batteryRead = true;
+                lastBatteryAt = millis();
+            }
 
             Core::WeatherSample weather;
             while (_weatherSamples != nullptr && xQueueReceive(_weatherSamples, &weather, 0) == pdTRUE)
