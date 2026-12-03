@@ -60,6 +60,7 @@ src/
 web/index.html     The whole web page (embedded in the firmware; English and Spanish)
 test/              Native tests for core/, codec/ and the controller
 specs.md           What the firmware does: user stories, rules, data model, API, decisions
+changelog.md       What changed in each version (see Changelog below)
 docs/              protocol.md (WebSocket), rest-api.md (REST), openapi.json (generated; see below)
 ```
 
@@ -116,6 +117,20 @@ Full specification lives in `docs/protocol.md`.
 - Field names are camelCase.
 - Optional later: MessagePack encoding on a `/ws/v1/bin` path if payload size ever matters.
 
+## Changelog
+`changelog.md` (project root) is the record of what changed, starting at version 1.0.0.
+- **Format:** Keep a Changelog. An `Unreleased` block on top, then one block per version with its date (`## [1.0.1] - 2027-01-15`), newest
+  first. Each block uses only the headings that apply: **Added**, **Changed**, **Fixed**, **Removed**, **Security**. One line per change,
+  written for the person who uses the device (what is different), not for the code.
+- **When:** in the same commit as the change. A commit that changes behaviour, the REST or WebSocket API, a setting, the stored data, a
+  profile or the hardware it needs, the web page, the build or the tools adds its line under `Unreleased`. A commit that only changes
+  documentation or tests may skip it.
+- **Versions:** Semantic Versioning, `MAJOR.MINOR.PATCH`. A breaking change to the API or to the stored data is a major version, a new
+  feature is a minor one, a fix is a patch.
+- **Releasing:** the project owner decides when. The `Unreleased` entries move into a new version block with the date, and the commit is
+  tagged `vMAJOR.MINOR.PATCH` in git. The firmware's version string comes from `git describe`, so it shows the tag. The REST API has its own
+  version (`kApiVersion`, in the OpenAPI description) and changes only for a breaking change to the API, not at every release.
+
 ## Boundaries
 ### ALWAYS DO:
 - Put business and safety logic in `core` and cover it with native tests before finishing a task
@@ -125,6 +140,7 @@ Full specification lives in `docs/protocol.md`.
 - Check and propagate return values of every `Setup()`/IO call (`[[nodiscard]]`)
 - Document every public interface (port, event topic, command) with a short comment
 - Keep the code compiling (`pio run` for every environment and `pio test -e native`) at every commit
+- Add a line to `changelog.md` (Unreleased) in the same commit as any change that is not only documentation or tests (see Changelog)
 - Build every JSON answer in one allocation of its exact size (`reserve(measureJson(doc))`) and keep answers bounded (the log answer
   is capped at about 6 KB): a long-running device has the memory, but not in one big block
 - Catch `std::bad_alloc` where a large answer is built inside an HTTP handler, and answer 503 instead of aborting
@@ -133,6 +149,7 @@ Full specification lives in `docs/protocol.md`.
   and the docs in the same change
 
 ### ASK FIRST:
+- Before releasing a version (moving the Unreleased entries into a version block and tagging it)
 - Before adding any new third-party library
 - Before changing a port interface in `core/ports`
 - Before changing the protocol (any change to `docs/protocol.md`)

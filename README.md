@@ -625,6 +625,7 @@ environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`
 
 ## More documentation
 
+- [changelog.md](changelog.md): what changed in each version.
 - [specs.md](specs.md): what the firmware does, as a product specification (user stories, rules, data model, API, decisions).
 - [docs/rest-api.md](docs/rest-api.md): REST endpoints, errors, PowerShell examples.
 - [docs/protocol.md](docs/protocol.md): WebSocket protocol, events, settings, error codes.
