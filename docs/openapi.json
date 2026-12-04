@@ -992,11 +992,12 @@
           },
           "fault": {
             "type": "string",
-            "description": "noTime: the clock is not synchronized yet. sensorInconsistent: the high level sensor sees water while the low one does not. Faults switch the pump off and clear by themselves.",
+            "description": "noTime: the clock is not synchronized yet. sensorInconsistent: the high level sensor sees water while the low one does not. noLevel: the water level mode has had no level for levelLostStopS seconds. Faults switch the pump off and clear by themselves.",
             "enum": [
               "none",
               "noTime",
-              "sensorInconsistent"
+              "sensorInconsistent",
+              "noLevel"
             ]
           },
           "onAt": {
@@ -1421,7 +1422,7 @@
             "minimum": 5,
             "maximum": 3600,
             "default": 60,
-            "description": "Level modes: seconds without a level before a running pump is stopped."
+            "description": "Seconds without a level before a running pump is stopped (level modes). Then the Water level mode is in fault, and every mode shows the green and red light."
           },
           "levelConfirmS": {
             "type": "integer",

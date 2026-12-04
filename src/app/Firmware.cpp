@@ -631,6 +631,7 @@ namespace CE::App
         bool heapDamaged = false;
         uint32_t lastBatteryAt = 0;
         bool batteryRead = false;
+        uint32_t levelMissingSince = 0;   // since when the level has been missing (0 = it is not)
         uint32_t lastXkcAt = 0;       // the XKC sensors are read every xkcReadIdleS or xkcReadActiveS seconds, not on every pass
         bool xkcRead = false;
 
@@ -682,7 +683,7 @@ namespace CE::App
             light.systemFault = _systemFault.load();
             light.pumpOn = _controller->HasPump() && _controller->GetPumpState().isOn;
             // The device's own sensors (the sensor node's values are judged on their own below).
-            light.distanceMissing = _controller->HasLocalLevelSensor() && !_controller->HasLevel();
+            light.distanceMissing = _controller->LevelLost();        // the level, the sensor's or the node's, missing for levelLostStopS
             light.weatherMissing = _controller->HasLocalWeatherSensor() && !_controller->GetWeather().valid;
             const Core::XkcState xkc = _controller->Xkc();
             light.xkcMissing = _controller->HasLocalXkc() && ((xkc.low && !xkc.low->known) || (xkc.high && !xkc.high->known));
@@ -715,6 +716,17 @@ namespace CE::App
 
             UpdatePace();
             ShareSettings();
+            // How long the level has been missing, on the timer (the time of day may not be known): the fault and the light wait for levelLostStopS.
+            if (_controller->LevelExpected() && !_controller->HasLevel())
+            {
+                if (levelMissingSince == 0) levelMissingSince = std::max<uint32_t>(1, millis());
+                _controller->SetLevelMissingS((millis() - levelMissingSince) / 1000);
+            }
+            else
+            {
+                levelMissingSince = 0;
+                _controller->SetLevelMissingS(0);
+            }
             if (_remoteSensors) StepRemote();
             if ((_lowConfirmed || _highConfirmed) && (!xkcRead || Core::PeriodElapsed(millis(), lastXkcAt, _xkcReadMs.load())))
             {

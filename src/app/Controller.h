@@ -134,6 +134,11 @@ namespace CE::App
         /// (not answered yet, answered without it, or the answer is too old).
         bool RemoteDataMissing() const;
 
+        /// Seconds the level has been missing (see Tank::SetLevelMissingS), and whether that is long enough to be a sensor with no data.
+        bool LevelExpected() const { return HasLevelSensor(); }
+        void SetLevelMissingS(const uint32_t seconds) { _tank.SetLevelMissingS(seconds); }
+        bool LevelLost() const { return _tank.LevelLost(); }
+
         /// Executes a command and answers `clientId` with a WebSocket protocol response.
         void OnCommand(uint32_t clientId, const Core::Command& command);
 

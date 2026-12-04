@@ -23,7 +23,8 @@ namespace CE::Core
     {
         None,
         NoTime,             // clock is not synced
-        SensorInconsistent  // high sensor wet while low sensor dry
+        SensorInconsistent, // high sensor wet while low sensor dry
+        NoLevel             // the level mode has had no water level for levelLostStopS
     };
 
     enum class PumpResult : uint8_t
@@ -112,6 +113,10 @@ namespace CE::Core
 
         void SetConfig(const PumpConfig& config);
 
+        /// The level mode has had no level for too long (its owner decides): until it says false again the pump is in the fault NoLevel (off, and a
+        /// start is refused). It clears by itself.
+        void SetLevelLost(const bool lost) { _levelLost = lost; }
+
         const PumpState& State() const { return _state; }
         PumpMode Mode() const;
 
@@ -137,5 +142,6 @@ namespace CE::Core
 
         PumpConfig _config;
         PumpState _state;
+        bool _levelLost = false;
     };
 }

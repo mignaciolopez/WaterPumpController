@@ -31,6 +31,23 @@ namespace
         void NeedWater() { low.wet = false; high.wet = false; }
     };
 
+    TEST_F(PumpControllerTest, ALevelLostFaultSwitchesThePumpOffRefusesAStartAndClearsByItself)
+    {
+        low.wet = false;
+        pump.Update();
+        ASSERT_TRUE(relay.on);
+
+        pump.SetLevelLost(true);
+        pump.Update();
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(pump.State().fault, PumpFault::NoLevel);
+        EXPECT_EQ(pump.Request(true), PumpResult::Fault);
+
+        pump.SetLevelLost(false);
+        pump.Update();
+        EXPECT_EQ(pump.State().fault, PumpFault::None);
+    }
+
     TEST_F(PumpControllerTest, BeginForcesRelayOffAndStartsIdle)
     {
         EXPECT_FALSE(relay.on);

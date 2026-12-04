@@ -193,7 +193,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 ### BR-005: Faults and fail-safe
 **Given** the clock is not synchronized, or the high sensor is wet while the low one is dry, or storage or memory failed
 **When** the condition holds
-**Then** the pump is off and a start is refused with `PUMP_FAULT` (`noTime`, `sensorInconsistent`)
+**Then** the pump is off and a start is refused with `PUMP_FAULT` (`noTime`, `sensorInconsistent`, `noLevel`)
 **And** the fault clears by itself when the condition ends
 **And** the relay is off at boot and the pump counts as stopped, so the waiting times and any cooldown still apply
 
@@ -203,6 +203,27 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **Then** it happens only if `pumpAtNight` = 1
 **And** in the level modes the start level at night is `criticalLevelCm`
 **And** a start by hand is always possible
+
+### BR-016: Idle and active pace
+**Given** a device with sensors, or a pump board with a sensor node
+**When** the pump is off (idle) or on (active)
+**Then** the distance sensor is read every `radarDelayIdleS` or `radarDelayActiveS` seconds, the XKC sensors every `xkcReadIdleS` or `xkcReadActiveS`, and the node is asked every `remotePollIdleS` or `remotePollActiveS`
+**And** a pump board tells the node in every request (`?active=<seconds>`) so the node reads at the active pace; it goes back to idle by itself when the requests stop, and at once when the board says the pump is off
+**And** the board asks the node right away when its pump goes on or off
+**So that** the devices use little power and WiFi while nothing happens, and watch closely while the pump runs
+**Acceptance Criteria:**
+- An active delay is at most its idle one
+- The sensor node's two timeouts are above their polls; the short one applies only after an answer arrived since the pump went on
+
+### BR-017: Level missing
+**Given** a device that expects a water level (its own distance sensor, or a sensor node that has one)
+**When** the level is missing for `levelLostStopS` seconds
+**Then** in the Water level mode the pump is in the fault `noLevel` (off, a start is refused, red steady light) until the level is back
+**And** in every other mode the light is green and red breathing fast, and there is no fault (in XKC and level the XKC sensors keep working)
+**So that** a pump that depends on the level never runs blind, and a missing level is never silent
+**Acceptance Criteria:**
+- The time is measured on a timer, so it does not need the time of day
+- The fault clears by itself
 
 ### BR-007: Sensor node lost
 **Given** a pump board with a sensor node address
@@ -275,7 +296,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 - `mode`: enum (idle | running | cooldown | fault)
 - `on`: boolean
 - `cooldown`: boolean
-- `fault`: enum (none | noTime | sensorInconsistent)
+- `fault`: enum (none | noTime | sensorInconsistent | noLevel)
 - `onAt`, `offAt`, `cooldownAt`: Unix time in seconds (0 = never)
 
 ### Level

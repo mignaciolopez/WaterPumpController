@@ -41,6 +41,9 @@ namespace CE::Core
         if (_pump == nullptr) return;   // no pump: only the level is kept
 
         _pump->SetConfig(PumpConfigFrom(_settings));
+        // The Water level mode runs on the level alone: with none for too long the pump is in a fault. (In XKC and Level the XKC sensors still
+        // work, and the level missing is only shown by the light.)
+        _pump->SetLevelLost(_settings.pumpMode == PumpDrive::Level && LevelLost());
 
         const bool timeValid = _clock.IsSynced();
         const RuleContext context{_settings, HasLevel(), LevelCm(), _pump->State().isOn, timeValid,

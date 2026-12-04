@@ -71,6 +71,12 @@ namespace CE::Core
             return;
         }
 
+        if (_levelLost)
+        {
+            Fail(PumpFault::NoLevel);
+            return;
+        }
+
         // A sensor whose state is not confirmed yet (just started): nothing happens until it is. The relay is already off.
         // The same when a sensor is lost later (the device that has it cannot be reached): a pump that is running is stopped,
         // because nothing can tell any more when the tank is full. It runs again by itself once the sensors are back.
@@ -210,6 +216,7 @@ namespace CE::Core
         {
             _state.fault = reason;
             _log.Log(LogLevel::Error, kTag, reason == PumpFault::NoTime ? "Fault: clock not synced"
+                                          : reason == PumpFault::NoLevel ? "Fault: no water level for too long"
                                                                          : "Fault: inconsistent level sensors");
         }
 

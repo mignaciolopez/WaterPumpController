@@ -37,7 +37,7 @@ namespace CE::Core
         PumpFault pumpFault = PumpFault::None;
         bool systemFault = false;       // storage unavailable, memory corruption...
         bool linkLost = false;          // the sensor node has not answered for longer than the timeout
-        bool distanceMissing = false;   // no valid distance reading (the level is unknown)
+        bool distanceMissing = false;   // the level has been unknown for levelLostStopS seconds (the sensor's or the sensor node's)
         bool weatherMissing = false;    // the device has a weather sensor and it has no valid reading
         bool xkcMissing = false;        // an XKC sensor of this device has not been confirmed
         bool nodeDataMissing = false;   // the sensor node link is up (or not yet timed out) but a value it should give is missing
@@ -46,7 +46,8 @@ namespace CE::Core
     };
 
     /// In priority order:
-    ///   Red, steady               a fault: the level sensors disagree, storage / memory failed, or the sensor node is lost
+    ///   Red, steady               a fault: the level sensors disagree, the water level mode has had no level for too long, storage /
+    ///                             memory failed, or the sensor node is lost
     ///   Yellow, fast blinking     a firmware file is arriving
     ///   Yellow, blinking          the firmware is installed and the device is restarting into it
     ///   Yellow, breathing         the new firmware is being tested
@@ -57,7 +58,8 @@ namespace CE::Core
     /// Waiting for the clock is "not ready" (yellow), not a fault.
     inline LedPattern DecideLed(const StatusInputs& in)
     {
-        if (in.systemFault || in.linkLost || in.pumpFault == PumpFault::SensorInconsistent) return {LedColor::Red, LedEffect::Steady};
+        if (in.systemFault || in.linkLost || in.pumpFault == PumpFault::SensorInconsistent || in.pumpFault == PumpFault::NoLevel)
+            return {LedColor::Red, LedEffect::Steady};
         if (in.uploading) return {LedColor::Yellow, LedEffect::FastBlink};
         if (in.restarting) return {LedColor::Yellow, LedEffect::Blink};
         if (in.testingFirmware) return {LedColor::Yellow, LedEffect::Breathe};

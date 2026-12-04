@@ -376,9 +376,9 @@ namespace CE::Adapters::OpenApi
             const JsonObject fault = properties["fault"].to<JsonObject>();
             fault["type"] = "string";
             fault["description"] = "noTime: the clock is not synchronized yet. sensorInconsistent: the high level sensor "
-                                   "sees water while the low one does not. Faults switch the pump off and clear by themselves.";
+                                   "sees water while the low one does not. noLevel: the water level mode has had no level for levelLostStopS seconds. Faults switch the pump off and clear by themselves.";
             const JsonArray faults = fault["enum"].to<JsonArray>();
-            for (const PumpFault f : {PumpFault::None, PumpFault::NoTime, PumpFault::SensorInconsistent})
+            for (const PumpFault f : {PumpFault::None, PumpFault::NoTime, PumpFault::SensorInconsistent, PumpFault::NoLevel})
                 faults.add(Codec::FaultName(f));
 
             for (const char* name : {"onAt", "offAt", "cooldownAt"})

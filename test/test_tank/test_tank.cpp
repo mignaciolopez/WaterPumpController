@@ -417,6 +417,45 @@ namespace
         EXPECT_TRUE(relay.on);
     }
 
+    TEST_F(TankModeTest, TheWaterLevelModeIsInAFaultWhenTheLevelHasBeenMissingForTheSetTime)
+    {
+        settings.pumpMode = PumpDrive::Level;
+        tank.SetLevelMissingS(59);
+        tank.Update();
+        EXPECT_EQ(pump.State().fault, PumpFault::None);
+        EXPECT_FALSE(tank.LevelLost());
+
+        tank.SetLevelMissingS(60);                // levelLostStopS
+        tank.Update();
+        EXPECT_TRUE(tank.LevelLost());
+        EXPECT_EQ(pump.State().fault, PumpFault::NoLevel);
+        EXPECT_FALSE(relay.on);
+
+        tank.SetLevelMissingS(0);                 // the level is back
+        Level(60);
+        EXPECT_EQ(pump.State().fault, PumpFault::None);
+    }
+
+    TEST_F(TankModeTest, OtherModesAreNotInAFaultForAMissingLevelOnlyTheLightSaysIt)
+    {
+        for (const int32_t mode : {PumpDrive::Manual, PumpDrive::Xkc})
+        {
+            settings.pumpMode = mode;
+            tank.SetLevelMissingS(600);
+            tank.Update();
+            EXPECT_EQ(pump.State().fault, PumpFault::None) << mode;
+            EXPECT_TRUE(tank.LevelLost());
+        }
+
+        settings.pumpMode = PumpDrive::XkcAndLevel;
+        settings.xkcLowCm = 40;
+        settings.xkcHighCm = 120;
+        tank.SetLevelMissingS(600);
+        tank.Update();
+        EXPECT_EQ(pump.State().fault, PumpFault::None);
+        EXPECT_TRUE(tank.LevelLost());
+    }
+
     TEST_F(TankModeTest, ALevelThatStaysMissingStopsARunningPumpAfterTheSetTime)
     {
         settings.pumpMode = PumpDrive::Level;

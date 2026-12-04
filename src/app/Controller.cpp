@@ -175,7 +175,6 @@ namespace CE::App
     {
         if (!_remoteActive) return false;
 
-        if (!_hasLevelSensor && _remoteHasLevel && !_remoteLevel.valid) return true;
         if (!_hasWeatherSensor && _remoteHasWeather && !_weather.valid) return true;
         if (_xkcLow != nullptr && _xkcLow != _localXkcLow && _remoteHasLow && !_xkcLow->IsKnown()) return true;
         if (_xkcHigh != nullptr && _xkcHigh != _localXkcHigh && _remoteHasHigh && !_xkcHigh->IsKnown()) return true;

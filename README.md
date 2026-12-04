@@ -110,6 +110,7 @@ The setting **`pumpMode`** (also a selector in Settings > Pump) says who starts 
 | Start requested within `pumpHoldS` (10 s) of stopping | Refused (`PUMP_TOO_SOON`) |
 | The high sensor sees water | Start refused (`HIGH_LEVEL`) and a running pump stops |
 | High sensor wet while the low one is dry | **Fault `sensorInconsistent`**: pump off. Usually the two sensors are swapped or one is broken. Clears by itself when the readings make sense |
+| Water level mode (2) and no level for `levelLostStopS` seconds (60 by default) | **Fault `noLevel`**: pump off, a start is refused. Clears by itself when the level is back. In XKC and level mode there is no fault (the XKC sensors still work), only the green and red light |
 | Clock not synced yet (first ~30 s after boot) | **Fault `noTime`**: pump off. Clears by itself when the time arrives |
 | The sensor node does not answer for `remoteTimeoutActiveS` (pump on) or `remoteTimeoutIdleS` (pump off) seconds | Pump **stopped and kept off**, even in manual mode, until it answers again |
 | A firmware update is being installed | Pump switched off and locked out for 5 minutes (counts as a cooldown) |
@@ -260,12 +261,12 @@ back.
 
 | Pattern | Meaning |
 |---|---|
-| **Red, steady** | A fault: the level sensors disagree (`sensorInconsistent`), storage / memory failed, or the **sensor node is lost** (no answer for longer than `remoteTimeoutS`) |
+| **Red, steady** | A fault: the level sensors disagree (`sensorInconsistent`), the Water level mode has no level (`noLevel`), storage / memory failed, or the **sensor node is lost** (no answer for longer than the node timeout (`remoteTimeoutIdleS` or `remoteTimeoutActiveS`)) |
 | **Yellow, blinking fast** (4 per second) | A firmware file is being uploaded |
 | **Yellow, blinking** (1 per second) | The firmware is installed and the device is restarting into it |
 | **Yellow, breathing** (slow fade in and out) | The new firmware is being tested |
 | **Yellow, steady** | Not ready: starting, no WiFi, or the clock is not set yet |
-| **Green and red, breathing fast** | A sensor has no data: the distance, weather or XKC sensor has no valid reading, or the **sensor node** has not given a value yet (at once, no grace period) |
+| **Green and red, breathing fast** | A sensor has no data: the weather or an XKC sensor has no valid reading, the **sensor node** has not given a value yet (at once), or the water level has been missing for `levelLostStopS` seconds (in the Water level mode that is the red fault) |
 | **Green and blue, breathing** | All fine and the **pump is running**: the light fades slowly from green to blue and back |
 | **Green, steady** | All fine |
 
@@ -436,7 +437,7 @@ This table is generated from the firmware's own list.
 | `minLevelCm` | 50 | 0..450 | Level at or below which the pump starts by day (level modes). Must stay above criticalLevelCm. |
 | `criticalLevelCm` | 20 | 0..450 | Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm. |
 | `levelStopPercent` | 95 | 1..100 | Level modes: stop at or above this percent of the full tank. |
-| `levelLostStopS` | 60 | 5..3600 | Level modes: seconds without a level before a running pump is stopped. |
+| `levelLostStopS` | 60 | 5..3600 | Seconds without a level before a running pump is stopped (level modes). Then the Water level mode is in fault, and every mode shows the green and red light. |
 | `levelConfirmS` | 10 | 0..600 | Level modes: seconds the start or stop level must hold before the pump acts. 0 = at once. |
 | `nightStartHour` | 22 | 0..23 | Local hour the night starts (see pumpAtNight). |
 | `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |
@@ -531,6 +532,7 @@ that is not a firmware fault.
 | Symptom | Likely cause and what to do |
 |---|---|
 | Pump never starts, `fault: "noTime"` | The clock has not synced. Wait about 30 s; check the board has internet access to `pool.ntp.org` |
+| `fault: "noLevel"` | The Water level mode has had no level for `levelLostStopS` seconds: check the distance sensor, or the sensor node's link and its sensor |
 | `fault: "sensorInconsistent"` | High sensor is wet while the low one is dry: the two are swapped or one is faulty. Check wiring and sensor heights |
 | The pump does not start by itself | Check the mode (`pumpMode`), whether it is night with `pumpAtNight = 0`, a cooldown, a fault, and (on a pump board) that the sensor node answers |
 | `POST /api/v1/pump` answers `HIGH_LEVEL` | The high sensor reports water: the tank is full |

@@ -401,12 +401,12 @@
     <h2>Status LED</h2>
     <p>The LED on the device shows its state at a glance. When two rows apply, the one higher in the list wins.</p>
 <table class="led-table">
-<tr><td class="led-cell"><span class="dot red"></span></td><th>Red, steady</th><td>A fault: the two level sensors disagree, storage or memory failed, or the sensor node has not answered for longer than the timeout. The pump stays off.</td></tr>
+<tr><td class="led-cell"><span class="dot red"></span></td><th>Red, steady</th><td>A fault: the two level sensors disagree, the Water level mode has had no level for too long, storage or memory failed, or the sensor node has not answered for longer than the timeout. The pump stays off.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow fast"></span></td><th>Yellow, blinking fast</th><td>A firmware file is being uploaded. Do not switch the device off.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Yellow, blinking</th><td>The firmware is installed and the device is restarting into it.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Yellow, breathing</th><td>The new firmware is being tested (about 2 minutes). If the test fails, the device goes back to the previous version.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow"></span></td><th>Yellow, steady</th><td>Not ready: starting up, no WiFi, or the clock is not set yet.</td></tr>
-<tr><td class="led-cell"><span class="dot greenred breathe-fast"></span></td><th>Green and red, breathing fast</th><td>A sensor has no data: the distance, weather or level sensor has no valid reading, or the sensor node has not given a value yet. Not reported right after power-up for the device's own sensors; for the sensor node's, at once.</td></tr>
+<tr><td class="led-cell"><span class="dot greenred breathe-fast"></span></td><th>Green and red, breathing fast</th><td>A sensor has no data: the weather or an XKC sensor has no valid reading, the sensor node has not given a value yet, or the water level has been missing for the time set in levelLostStopS (in the Water level mode that is a red fault instead).</td></tr>
 <tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Green and blue, breathing</th><td>All fine, and the pump is running: the light fades slowly from green to blue and back.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Green, steady</th><td>All fine. The pump is stopped.</td></tr>
 </table>
@@ -493,7 +493,7 @@
   <div class="card">
     <h2>If something looks wrong</h2>
     <ul>
-      <li><b>Red, steady:</b> the level sensors disagree (the low one must be at or below the high one) or the sensor node is lost. See the Log page.</li>
+      <li><b>Red, steady:</b> the level sensors disagree (the low one must be at or below the high one), the Water level mode has had no level for the time set in levelLostStopS, or the sensor node is lost. See the Log page.</li>
       <li><b>Green and red, breathing fast:</b> the Log says which sensor has no data.</li>
       <li><b>Yellow, steady for a long time:</b> no WiFi. Check the network and the signal.</li>
       <li><b>The pump will not start:</b> check the Pump card for a fault or a rest, the pump mode, and whether it is night with <i>Pump during night hours</i> off.</li>
@@ -514,7 +514,7 @@
     <h2>LED de estado</h2>
     <p>El LED del dispositivo muestra su estado de un vistazo. Cuando se cumplen dos filas, gana la que está más arriba en la lista.</p>
 <table class="led-table">
-<tr><td class="led-cell"><span class="dot red"></span></td><th>Rojo, fijo</th><td>Una falla: los dos sensores de nivel no coinciden, fallaron el almacenamiento o la memoria, o el nodo de sensores no respondió durante más del tiempo límite. La bomba permanece apagada.</td></tr>
+<tr><td class="led-cell"><span class="dot red"></span></td><th>Rojo, fijo</th><td>Una falla: los dos sensores de nivel no coinciden, el modo Nivel de agua estuvo sin nivel demasiado tiempo, fallaron el almacenamiento o la memoria, o el nodo de sensores no respondió durante más del tiempo límite. La bomba permanece apagada.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow fast"></span></td><th>Amarillo, parpadeo rápido</th><td>Se está subiendo un archivo de firmware. No apague el dispositivo.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Amarillo, parpadeando</th><td>El firmware está instalado y el dispositivo se está reiniciando con él.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Amarillo, respirando</th><td>Se está probando el nuevo firmware (unos 2 minutos). Si la prueba falla, el dispositivo vuelve a la versión anterior.</td></tr>
@@ -606,7 +606,7 @@
   <div class="card">
     <h2>Si algo parece estar mal</h2>
     <ul>
-      <li><b>Rojo, fijo:</b> los sensores de nivel no coinciden (el bajo debe estar a la misma altura o más abajo que el alto) o se perdió el nodo de sensores. Vea la página Registro.</li>
+      <li><b>Rojo, fijo:</b> los sensores de nivel no coinciden (el bajo debe estar a la misma altura o más abajo que el alto), el modo Nivel de agua estuvo sin nivel durante el tiempo de levelLostStopS, o se perdió el nodo de sensores. Vea la página Registro.</li>
       <li><b>Verde y rojo, respirando rápido:</b> el Registro indica qué sensor no tiene datos.</li>
       <li><b>Amarillo, fijo durante mucho tiempo:</b> no hay WiFi. Revise la red y la señal.</li>
       <li><b>La bomba no arranca:</b> revise en la tarjeta Bomba si hay una falla o un descanso, el modo de la bomba, y si es de noche con <i>Bomba durante las horas nocturnas</i> desactivada.</li>
@@ -1076,7 +1076,8 @@ function connectSocket() {
 // ---------------------------------------------------------------- status view
 const FAULTS = {
   noTime: 'Waiting for the clock to synchronize with the internet. The pump stays off until it does.',
-  sensorInconsistent: 'The two level sensors disagree (the high one sees water, the low one does not). Check the XKC sensors.'
+  sensorInconsistent: 'The two level sensors disagree (the high one sees water, the low one does not). Check the XKC sensors.',
+  noLevel: 'The Water level mode has had no water level for too long. Check the distance sensor (or the sensor node). The pump stays off until the level is back.'
 };
 
 // The tank's scale (its height, the margin and the start and stop levels) is in the settings of the device that has the distance sensor: this

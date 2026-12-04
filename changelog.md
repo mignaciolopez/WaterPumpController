@@ -7,10 +7,12 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 ## [Unreleased]
 
 ### Added
+- Fault `noLevel`: in the Water level mode (`pumpMode` 2), a level missing for `levelLostStopS` seconds puts the pump in a fault (off, a start is refused, red steady LED) until the level is back. In every other mode a level missing for that time shows the green and red breathing light instead of a fault.
 - Settings `xkcReadIdleS` and `xkcReadActiveS`, and the node-owned list grows from 10 to 13 sensor settings.
 - Settings `xkcLowCm` and `xkcHighCm` (Settings, Pump): the height in cm of the XKC low and high sensors from the bottom. They replace `minLevelCm` and `levelStopPercent` in mode 3, and both must be set to choose it.
 
 ### Changed
+- A level missing (the sensor's or the sensor node's) now shows the green and red light only after `levelLostStopS` seconds, in every mode; before it showed at once.
 - Sensors and the sensor node are read at an idle pace while the pump is off and an active pace while it is on. The settings `radarDelayS`, `remotePollS` and `remoteTimeoutS` are replaced by `radarDelayIdleS` / `radarDelayActiveS` (10 / 1 s), `remotePollIdleS` / `remotePollActiveS` (30 / 5 s) and `remoteTimeoutIdleS` / `remoteTimeoutActiveS` (40 / 10 s); the three old names are removed from the API, and a device that saved them starts with the new defaults.
 - A pump board tells the sensor node in every poll (`GET /api/v1/state?active=<seconds>`) whether the pump is on, and polls it at once when the pump goes on or off. The node reads its sensors at the active pace while asked, and returns to idle by itself.
 - The XKC sensors are read every `xkcReadIdleS` (2 s) or `xkcReadActiveS` (1 s) seconds instead of every 250 ms.

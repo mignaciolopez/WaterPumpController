@@ -75,7 +75,7 @@ Sent whenever the pump state changes.
 {"event":"pump.state","data":{"mode":"running","on":true,"cooldown":false,"fault":"none","onAt":1767000000,"offAt":1766990000,"cooldownAt":0}}
 ```
 - `mode`: `idle`, `running`, `cooldown`, `fault`
-- `fault`: `none`, `noTime` (clock not synced), `sensorInconsistent` (high sensor wet while low sensor dry)
+- `fault`: `none`, `noTime` (clock not synced), `sensorInconsistent` (high sensor wet while low sensor dry), `noLevel` (the Water level mode has had no level for `levelLostStopS` seconds)
 - `onAt`, `offAt`, `cooldownAt`: Unix seconds of the last start, last stop and cooldown start (0 = never)
 
 ### `tank.level`
@@ -159,7 +159,7 @@ Same data object as the `settings.get` response.
 | `xkcLowCm` | 0 | 0..450 | Mode 3: height of the XKC low sensor, cm from the bottom (day start level). 0 = not set. |
 | `xkcHighCm` | 0 | 0..450 | Mode 3: height of the XKC high sensor, cm from the bottom (stop level). 0 = not set. |
 | `levelStopPercent` | 95 | 1..100 | Level modes: stop at or above this percent of the full tank. |
-| `levelLostStopS` | 60 | 5..3600 | Level modes: seconds without a level before a running pump is stopped. |
+| `levelLostStopS` | 60 | 5..3600 | Seconds without a level before a running pump is stopped (level modes). Then the Water level mode is in fault, and every mode shows the green and red light. |
 | `levelConfirmS` | 10 | 0..600 | Level modes: seconds the start or stop level must hold before the pump acts. 0 = at once. |
 | `nightStartHour` | 22 | 0..23 | Local hour the night starts (see pumpAtNight). |
 | `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |

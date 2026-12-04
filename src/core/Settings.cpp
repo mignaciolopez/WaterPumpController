@@ -28,7 +28,7 @@ namespace CE::Core
             {"xkcHighCm",                &Settings::xkcHighCm,                  0,   450,  "Mode 3: height of the XKC high sensor, cm from the bottom (stop level). 0 = not set."},
             {"pumpAtNight",              &Settings::pumpAtNight,                0,   1,    "1 = the pump may start by itself at night; 0 = it never does (by hand it still can)."},
             {"levelStopPercent",         &Settings::levelStopPercent,           1,   100,  "Level modes: stop at or above this percent of the full tank."},
-            {"levelLostStopS",           &Settings::levelLostStopS,             5,   3600, "Level modes: seconds without a level before a running pump is stopped."},
+            {"levelLostStopS",           &Settings::levelLostStopS,             5,   3600, "Seconds without a level before a running pump is stopped (level modes). Then the Water level mode is in fault, and every mode shows the green and red light."},
             {"levelConfirmS",            &Settings::levelConfirmS,              0,   600,  "Level modes: seconds the start or stop level must hold before the pump acts. 0 = at once."},
             {"nightStartHour",           &Settings::nightStartHour,             0,   23,   "Local hour the night starts (see pumpAtNight)."},
             {"nightEndHour",             &Settings::nightEndHour,               0,   23,   "Local hour the night ends (see pumpAtNight)."},

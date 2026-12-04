@@ -57,6 +57,13 @@ namespace CE::Core
         float CriticalLevelCm() const { return _external.present && _external.stopPercent > 0.0f ? _external.criticalCm : static_cast<float>(_settings.criticalLevelCm); }
         float StopPercent() const { return _external.present && _external.stopPercent > 0.0f ? _external.stopPercent : static_cast<float>(_settings.levelStopPercent); }
 
+        /// For how long (seconds) the level has been missing while this device expects one (it has the sensor, or its sensor node has): the
+        /// composition root counts it on a clock that does not need the time of day, and says it here. 0 when there is a level.
+        void SetLevelMissingS(const uint32_t seconds) { _levelMissingS = seconds; }
+
+        /// The level has been missing for levelLostStopS seconds or more: in the Water level mode a fault, in every mode a sensor with no data.
+        bool LevelLost() const { return _levelMissingS >= static_cast<uint32_t>(_settings.levelLostStopS); }
+
         /// Median of the distance readings (cm). Only valid when HasLevel().
         float MedianDistanceCm() const { return _filter.Median(); }
 
@@ -85,6 +92,7 @@ namespace CE::Core
 
         PumpController* _pump;
         ExternalLevel _external;
+        uint32_t _levelMissingS = 0;
         int64_t _levelLostSince = 0;   // when the level went missing while the pump was running; 0 = not missing
         int64_t _startHeldSince = 0;   // since when the level has been low enough to start (0 = not holding)
         int64_t _stopHeldSince = 0;    // since when the level has been high enough to stop (0 = not holding)

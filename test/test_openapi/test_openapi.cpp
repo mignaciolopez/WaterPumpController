@@ -193,7 +193,7 @@ TEST(OpenApiDocumentTest, ThePumpModesAndFaultsAreTheOnesTheDeviceSends)
     const JsonObjectConst pump = Schema(doc, "PumpState");
 
     EXPECT_EQ(Strings(pump["properties"]["mode"]["enum"]), (std::set<std::string>{"idle", "running", "cooldown", "fault"}));
-    EXPECT_EQ(Strings(pump["properties"]["fault"]["enum"]), (std::set<std::string>{"none", "noTime", "sensorInconsistent"}));
+    EXPECT_EQ(Strings(pump["properties"]["fault"]["enum"]), (std::set<std::string>{"none", "noTime", "sensorInconsistent", "noLevel"}));
     EXPECT_EQ(Strings(pump["required"]),
               (std::set<std::string>{"mode", "on", "cooldown", "fault", "onAt", "offAt", "cooldownAt"}));
 }

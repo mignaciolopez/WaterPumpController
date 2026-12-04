@@ -312,7 +312,7 @@ namespace
         EXPECT_FALSE(controller.RemoteDataMissing());
     }
 
-    TEST_F(RemoteControllerTest, AValueTheNodeHasButCannotGiveCountsAsMissing)
+    TEST_F(RemoteControllerTest, ALevelTheNodeCannotGiveIsMissingOnlyForTheLightAfterTheSetTime)
     {
         controller.SetRemoteActive(true);
         RemoteSnapshot s = NodeSays(true, false);
@@ -320,7 +320,12 @@ namespace
         remote.Store(s);
         controller.Update();
 
-        EXPECT_TRUE(controller.RemoteDataMissing());
+        EXPECT_TRUE(controller.LevelExpected());
+        EXPECT_FALSE(controller.HasLevel());
+        EXPECT_FALSE(controller.RemoteDataMissing());   // not at once: the level waits levelLostStopS like every level
+        EXPECT_FALSE(controller.LevelLost());
+        controller.SetLevelMissingS(controller.GetSettings().levelLostStopS);
+        EXPECT_TRUE(controller.LevelLost());
     }
 
     TEST_F(RemoteControllerTest, WhenTheNodeIsLostItsValuesAreMissing)

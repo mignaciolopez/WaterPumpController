@@ -73,6 +73,20 @@ namespace
         EXPECT_EQ(DecideLed(in), kYellowBreathing);
     }
 
+    TEST(StatusLightTest, AWaterLevelModePumpWithoutALevelForTooLongIsRedSteady)
+    {
+        StatusInputs in = AllFine();
+        in.pumpFault = PumpFault::NoLevel;
+        EXPECT_EQ(DecideLed(in), (LedPattern{LedColor::Red, LedEffect::Steady}));
+    }
+
+    TEST(StatusLightTest, ALevelMissingForTooLongIsGreenAndRedBreathingFast)
+    {
+        StatusInputs in = AllFine();
+        in.distanceMissing = true;
+        EXPECT_EQ(DecideLed(in), (LedPattern{LedColor::GreenRed, LedEffect::BreatheFast}));
+    }
+
     TEST(StatusLightTest, FirmwareWorkWinsOverThePumpAndSilentSensors)
     {
         StatusInputs in = AllFine();
