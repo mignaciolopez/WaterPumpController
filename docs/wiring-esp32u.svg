@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-labelledby="t d">
+<title id="t">ESP32-U pump board wiring (Bomba.local)</title>
+<desc id="d">The ESP-32U DevKit with the pump relay module on GPIO 25 and the RGB status LED on GPIO 32, 33 and 22. The sensors are on another board.</desc>
+<style>
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#656d76; --box:#f6f8fa; --boxline:#8c959f; --board:#e6f4ea; --boardline:#2da44e;
+          --pwr:#cf222e; --gnd:#57606a; --sig:#0969da; --warn:#bf8700; --warnbg:#fff8c5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#8b949e; --box:#161b22; --boxline:#6e7681; --board:#0f2d1c; --boardline:#3fb950;
+            --pwr:#ff7b72; --gnd:#8b949e; --sig:#58a6ff; --warn:#d29922; --warnbg:#3b2e0a; }
+  }
+  text { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: var(--fg); }
+  .t { font-size: 18px; font-weight: 600; }
+  .s { font-size: 12px; fill: var(--muted); }
+  .p { font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+  .box { fill: var(--box); stroke: var(--boxline); stroke-width: 1.5; }
+  .board { fill: var(--board); stroke: var(--boardline); stroke-width: 2.5; }
+  .warn { fill: var(--warnbg); stroke: var(--warn); stroke-width: 1.5; }
+  .pwr { stroke: var(--pwr); stroke-width: 2.5; fill: none; }
+  .gnd { stroke: var(--gnd); stroke-width: 2.5; fill: none; }
+  .sig { stroke: var(--sig); stroke-width: 2.5; fill: none; }
+  .dash { stroke: var(--muted); stroke-width: 2; fill: none; stroke-dasharray: 7 6; }
+  .part { fill: var(--bg); stroke: var(--boxline); stroke-width: 1.5; }
+  .dpwr { fill: var(--pwr); } .dgnd { fill: var(--gnd); } .dsig { fill: var(--sig); }
+  .rsv { fill: var(--muted); }
+</style>
+<rect width="100%" height="100%" fill="var(--bg)"/>
+<rect class="board" x="380" y="60" width="200" height="360" rx="10"/>
+<text class="t" x="480.0" y="88" text-anchor="middle">ESP-32U DevKit</text>
+<text class="s" x="480.0" y="106" text-anchor="middle">Bomba.local - pump board</text>
+<text class="s" x="480.0" y="384" text-anchor="middle">micro-USB (CP2102): power, console,</text>
+<text class="s" x="480.0" y="400" text-anchor="middle">flashing. External antenna on U.FL.</text>
+<text class="p" x="392" y="134" text-anchor="start">GND</text>
+<circle class="dgnd" cx="380" cy="130" r="4"/>
+<text class="p" x="392" y="194" text-anchor="start">GPIO 32</text>
+<circle class="dsig" cx="380" cy="190" r="4"/>
+<text class="p" x="392" y="264" text-anchor="start">GPIO 33</text>
+<circle class="dsig" cx="380" cy="260" r="4"/>
+<text class="p" x="392" y="334" text-anchor="start">GPIO 22</text>
+<circle class="dsig" cx="380" cy="330" r="4"/>
+<rect class="box" x="40" y="166" width="150" height="248" rx="6"/>
+<text x="50" y="183" text-anchor="start">RGB LED</text>
+<text class="s" x="50" y="197" text-anchor="start">common cathode</text>
+<text class="p" x="178" y="194" text-anchor="end">R</text>
+<circle class="dsig" cx="190" cy="190" r="4"/>
+<text class="p" x="178" y="264" text-anchor="end">G</text>
+<circle class="dsig" cx="190" cy="260" r="4"/>
+<text class="p" x="178" y="334" text-anchor="end">B</text>
+<circle class="dsig" cx="190" cy="330" r="4"/>
+<text class="p" x="178" y="404" text-anchor="end">common</text>
+<circle class="dgnd" cx="190" cy="400" r="4"/>
+<polyline class="sig" points="190,190 380,190"/>
+<rect class="part" x="240" y="181" width="90" height="18" rx="3"/>
+<text class="p" x="285.0" y="176" text-anchor="middle">150 Ohm</text>
+<polyline class="sig" points="190,260 380,260"/>
+<rect class="part" x="240" y="251" width="90" height="18" rx="3"/>
+<text class="p" x="285.0" y="246" text-anchor="middle">100 Ohm</text>
+<polyline class="sig" points="190,330 380,330"/>
+<rect class="part" x="240" y="321" width="90" height="18" rx="3"/>
+<text class="p" x="285.0" y="316" text-anchor="middle">100 Ohm</text>
+<polyline class="gnd" points="190,400 300,400"/>
+<polyline class="gnd" points="300,400 300,408"/>
+<polyline class="gnd" points="288,408 312,408"/>
+<polyline class="gnd" points="292,413 308,413"/>
+<polyline class="gnd" points="296,418 304,418"/>
+<polyline class="gnd" points="380,130 300,130"/>
+<polyline class="gnd" points="300,130 300,138"/>
+<polyline class="gnd" points="288,138 312,138"/>
+<polyline class="gnd" points="292,143 308,143"/>
+<polyline class="gnd" points="296,148 304,148"/>
+<text class="s" x="44" y="470" text-anchor="start">The LED's long leg goes to GND.</text>
+<text class="s" x="44" y="486" text-anchor="start">Yellow = red plus some green (adjust ledYellowGreen).</text>
+<text class="p" x="568" y="164" text-anchor="end">VIN (5 V)</text>
+<circle class="dpwr" cx="580" cy="160" r="4"/>
+<text class="p" x="568" y="194" text-anchor="end">GND</text>
+<circle class="dgnd" cx="580" cy="190" r="4"/>
+<text class="p" x="568" y="234" text-anchor="end">GPIO 25</text>
+<circle class="dsig" cx="580" cy="230" r="4"/>
+<rect class="box" x="660" y="90" width="250" height="240" rx="6"/>
+<text x="672" y="110" text-anchor="start">Relay module</text>
+<text class="s" x="672" y="126" text-anchor="start">active HIGH, off at boot</text>
+<circle class="dpwr" cx="660" cy="160" r="4"/>
+<text class="p" x="670" y="164" text-anchor="start">VCC</text>
+<polyline class="pwr" points="580,160 660,160"/>
+<circle class="dgnd" cx="660" cy="190" r="4"/>
+<text class="p" x="670" y="194" text-anchor="start">GND</text>
+<polyline class="gnd" points="580,190 660,190"/>
+<circle class="dsig" cx="660" cy="230" r="4"/>
+<text class="p" x="670" y="234" text-anchor="start">IN</text>
+<polyline class="sig" points="580,230 660,230"/>
+<circle class="dpwr" cx="720" cy="330" r="4"/>
+<text class="p" x="720" y="318" text-anchor="middle">COM</text>
+<circle class="dpwr" cx="790" cy="330" r="4"/>
+<text class="p" x="790" y="318" text-anchor="middle">NO</text>
+<circle class="rsv" cx="860" cy="330" r="4"/>
+<text class="p" x="860" y="318" text-anchor="middle">NC</text>
+<rect class="warn" x="660" y="420" width="250" height="70" rx="6"/>
+<text x="672" y="440" text-anchor="start">Mains side</text>
+<text class="s" x="672" y="456" text-anchor="start">Live in to COM, NO to the pump. Use a proper relay</text>
+<text class="s" x="672" y="470" text-anchor="start">module, an enclosure and a fuse. Keep it apart.</text>
+<polyline class="dash" points="720,330 720,420"/>
+<polyline class="dash" points="790,330 790,420"/>
+<text class="s" x="712" y="378" text-anchor="end">mains live in</text>
+<text class="s" x="798" y="396" text-anchor="start">to the pump</text>
+<text x="492.0" y="462" text-anchor="start">No sensors on this board</text>
+<polyline class="dash" points="480.0,430 480.0,490"/>
+<rect class="box" x="360" y="490" width="240" height="46" rx="6"/>
+<text x="480.0" y="510" text-anchor="middle">Sensor node (Tanque.local)</text>
+<text class="s" x="480.0" y="526" text-anchor="middle">WiFi: level, weather, XKC states</text>
+<text class="s" x="480" y="552" text-anchor="middle">Dashed: not a wire (WiFi, mains). Red: supply. Grey: GND. Blue: signal.</text>
+</svg>

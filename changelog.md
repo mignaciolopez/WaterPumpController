@@ -6,6 +6,9 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ## [Unreleased]
 
+### Changed
+- The SuperMini sensor node measures its battery on GPIO 1 instead of GPIO 2, a strapping pin that a missing battery pulled low. Move the divider's middle wire to GPIO 1.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added

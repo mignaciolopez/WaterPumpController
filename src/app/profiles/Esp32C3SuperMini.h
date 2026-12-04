@@ -10,7 +10,7 @@ namespace CE::App
     //
     // The chip: single-core RISC-V ESP32-C3, 4 MB flash, native USB (the console is the USB serial port), WiFi 2.4 GHz.
     // Pins broken out: GPIO 0 to 10, 20 and 21. Do not use:
-    //   GPIO 2, 8, 9    strapping pins (GPIO 9 is the BOOT button, GPIO 8 the on-board blue LED, active low)
+    //   GPIO 2, 8, 9    strapping pins (the battery is not on GPIO 2: with no battery its lower resistor would hold it low) (GPIO 9 is the BOOT button, GPIO 8 the on-board blue LED, active low)
     //   GPIO 18, 19     the USB data lines
     // To flash it the first time: hold BOOT while plugging in the USB cable.
     //
@@ -18,8 +18,8 @@ namespace CE::App
     //   GPIO 3   XKC_Y23 low         GPIO 4   XKC_Y23 high      (inputs with pull-up, LOW = water)
     //   GPIO 5   DHT11 data
     //   GPIO 6   A02YYUW trigger     GPIO 7   A02YYUW echo
-    //   GPIO 0, 1, 10  RESERVED for a future RGB status LED (red, green, blue). Nothing is wired and the LED is left out below;
-    //                  to add it, set ledRedPin = 0, ledGreenPin = 1, ledBluePin = 10 and wire it with the resistors in the README.
+    //   GPIO 1   battery (ADC1, not a strapping pin) through two 100 kOhm resistors
+    // The board has no status LED.
     inline constexpr Profile kEsp32C3SuperMini{
         /* name           */ "esp32-c3-supermini",
 
@@ -35,7 +35,7 @@ namespace CE::App
         /* weatherSensor  */ WeatherSensorType::Dht11,
         /* weatherPin     */ 5,
 
-        /* ledRedPin      */ kNoPin,   // no LED for now (GPIO 0, 1 and 10 are reserved for it, see above)
+        /* ledRedPin      */ kNoPin,   // no status LED on this board
         /* ledGreenPin    */ kNoPin,
         /* ledBluePin     */ kNoPin,
         /* ledCommonAnode */ false,
@@ -48,7 +48,7 @@ namespace CE::App
         /* ntpServer      */ "pool.ntp.org",
         /* httpPort       */ 80,
         /* hostname       */ "Tanque",     // reachable as Tanque.local (mDNS)
-        /* batteryPin    */ 2,                     // GPIO 2 (ADC1): the battery through two 100 kOhm resistors (R1 to the battery +, R2 to GND)
+        /* batteryPin    */ 1,                     // GPIO 1 (ADC1): the battery through two 100 kOhm resistors (R1 to the battery +, R2 to GND)
         /* batteryDividerRatio */ 2.0f,           // (100k + 100k) / 100k
         /* wifiModemSleep */ true,                // battery and solar powered: the radio sleeps between beacons
         /* cpuMhz         */ 80,                  // the C3 runs WiFi at 80 MHz: about 10 mA less than at 160

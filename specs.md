@@ -503,7 +503,7 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 
 ### DEC-014: Battery
 **Date:** 12/03/2026
-**Decision:** A 1S Li-ion cell measured on an ADC1 pin through a 2:1 divider, percent from a curve, shown on the node's own page, no charging detection, GPIO 2 on the SuperMini and GPIO 34 on the DevKit V1
+**Decision:** A 1S Li-ion cell measured on an ADC1 pin through a 2:1 divider, percent from a curve, shown on the node's own page, no charging detection, GPIO 2 on the SuperMini (moved to GPIO 1: see DEC-020) and GPIO 34 on the DevKit V1
 **Rationale:** The simplest measurement that needs no extra chip; charging detection needs a wire from the charger (commit e99e2d9)
 
 ### DEC-015: Bounded answers
@@ -530,3 +530,8 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 **Date:** 12/03/2026
 **Decision:** In `pumpMode` 3 the XKC sensors and the level both act: either one stops the pump, either one starts it by day, and at night both must agree (level at or below `criticalLevelCm` and the XKC low sensor dry). The heights of the XKC sensors, `xkcLowCm` and `xkcHighCm`, replace `minLevelCm` and `levelStopPercent` in this mode and are required to choose it; a device that saved mode 3 before they existed goes back to mode 1 at start
 **Rationale:** The owner wanted the level and the XKC sensors to confirm each other instead of the level being only a backup (replaces the "level is a backup" part of DEC-008)
+
+### DEC-020: Battery on GPIO 1 of the SuperMini
+**Date:** 12/04/2026
+**Decision:** The SuperMini measures its battery on GPIO 1, not GPIO 2. The pins 0, 1 and 10 are no longer kept for an RGB LED, which the board will not have
+**Rationale:** GPIO 2 is a strapping pin, and with no battery connected the lower resistor of the divider holds it low, which can affect booting; GPIO 1 is an ADC1 pin with no boot function (replaces the pin in DEC-014)

@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 645" width="960" height="645" role="img" aria-labelledby="t d">
+<title id="t">ESP32-C3 SuperMini sensor node wiring (Tanque.local)</title>
+<desc id="d">The SuperMini with two XKC_Y23 sensors, a DHT11 and an A02YYUW distance sensor on the left, and the battery divider on GPIO 1 on the right.</desc>
+<style>
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#656d76; --box:#f6f8fa; --boxline:#8c959f; --board:#e6f4ea; --boardline:#2da44e;
+          --pwr:#cf222e; --gnd:#57606a; --sig:#0969da; --warn:#bf8700; --warnbg:#fff8c5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#8b949e; --box:#161b22; --boxline:#6e7681; --board:#0f2d1c; --boardline:#3fb950;
+            --pwr:#ff7b72; --gnd:#8b949e; --sig:#58a6ff; --warn:#d29922; --warnbg:#3b2e0a; }
+  }
+  text { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: var(--fg); }
+  .t { font-size: 18px; font-weight: 600; }
+  .s { font-size: 12px; fill: var(--muted); }
+  .p { font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+  .box { fill: var(--box); stroke: var(--boxline); stroke-width: 1.5; }
+  .board { fill: var(--board); stroke: var(--boardline); stroke-width: 2.5; }
+  .warn { fill: var(--warnbg); stroke: var(--warn); stroke-width: 1.5; }
+  .pwr { stroke: var(--pwr); stroke-width: 2.5; fill: none; }
+  .gnd { stroke: var(--gnd); stroke-width: 2.5; fill: none; }
+  .sig { stroke: var(--sig); stroke-width: 2.5; fill: none; }
+  .dash { stroke: var(--muted); stroke-width: 2; fill: none; stroke-dasharray: 7 6; }
+  .part { fill: var(--bg); stroke: var(--boxline); stroke-width: 1.5; }
+  .dpwr { fill: var(--pwr); } .dgnd { fill: var(--gnd); } .dsig { fill: var(--sig); }
+  .rsv { fill: var(--muted); }
+</style>
+<rect width="100%" height="100%" fill="var(--bg)"/>
+<rect class="board" x="380" y="60" width="200" height="520" rx="10"/>
+<text class="t" x="480.0" y="88" text-anchor="middle">ESP32-C3 SuperMini</text>
+<text class="s" x="480.0" y="106" text-anchor="middle">Tanque.local - sensor node</text>
+<text class="s" x="480.0" y="544" text-anchor="middle">USB-C: console, power, first flash</text>
+<text class="s" x="480.0" y="560" text-anchor="middle">(hold BOOT while plugging in the first time)</text>
+<text class="p" x="392" y="114" text-anchor="start">3V3</text>
+<circle class="dpwr" cx="380" cy="110" r="4"/>
+<text class="p" x="392" y="144" text-anchor="start">GND</text>
+<circle class="dgnd" cx="380" cy="140" r="4"/>
+<text class="p" x="392" y="194" text-anchor="start">GPIO 3</text>
+<circle class="dsig" cx="380" cy="190" r="4"/>
+<text class="p" x="392" y="264" text-anchor="start">GPIO 4</text>
+<circle class="dsig" cx="380" cy="260" r="4"/>
+<text class="p" x="392" y="334" text-anchor="start">GPIO 5</text>
+<circle class="dsig" cx="380" cy="330" r="4"/>
+<text class="p" x="392" y="434" text-anchor="start">GPIO 6</text>
+<circle class="dsig" cx="380" cy="430" r="4"/>
+<text class="p" x="392" y="464" text-anchor="start">GPIO 7</text>
+<circle class="dsig" cx="380" cy="460" r="4"/>
+<polyline class="pwr" points="380,110 320,110 320,515"/>
+<polyline class="gnd" points="380,140 345,140 345,515"/>
+<text class="s" x="314" y="102" text-anchor="end">3V3</text>
+<text class="s" x="349" y="162" text-anchor="start">GND</text>
+<rect class="box" x="40" y="152" width="200" height="66" rx="6"/>
+<text x="50" y="169" text-anchor="start">XKC_Y23 - low</text>
+<text class="s" x="50" y="183" text-anchor="start">start level</text>
+<text class="p" x="228" y="180" text-anchor="end">VCC</text>
+<circle class="dpwr" cx="240" cy="176" r="4"/>
+<text class="p" x="228" y="194" text-anchor="end">OUT</text>
+<circle class="dsig" cx="240" cy="190" r="4"/>
+<text class="p" x="228" y="208" text-anchor="end">GND</text>
+<circle class="dgnd" cx="240" cy="204" r="4"/>
+<polyline class="pwr" points="240,176 320,176"/>
+<circle class="dpwr" cx="320" cy="176" r="4"/>
+<polyline class="sig" points="240,190 380,190"/>
+<polyline class="gnd" points="240,204 345,204"/>
+<circle class="dgnd" cx="345" cy="204" r="4"/>
+<rect class="box" x="40" y="222" width="200" height="66" rx="6"/>
+<text x="50" y="239" text-anchor="start">XKC_Y23 - high</text>
+<text class="s" x="50" y="253" text-anchor="start">stop level</text>
+<text class="p" x="228" y="250" text-anchor="end">VCC</text>
+<circle class="dpwr" cx="240" cy="246" r="4"/>
+<text class="p" x="228" y="264" text-anchor="end">OUT</text>
+<circle class="dsig" cx="240" cy="260" r="4"/>
+<text class="p" x="228" y="278" text-anchor="end">GND</text>
+<circle class="dgnd" cx="240" cy="274" r="4"/>
+<polyline class="pwr" points="240,246 320,246"/>
+<circle class="dpwr" cx="320" cy="246" r="4"/>
+<polyline class="sig" points="240,260 380,260"/>
+<polyline class="gnd" points="240,274 345,274"/>
+<circle class="dgnd" cx="345" cy="274" r="4"/>
+<rect class="box" x="40" y="292" width="200" height="66" rx="6"/>
+<text x="50" y="309" text-anchor="start">DHT11</text>
+<text class="s" x="50" y="323" text-anchor="start">temperature, humidity</text>
+<text class="p" x="228" y="320" text-anchor="end">VCC</text>
+<circle class="dpwr" cx="240" cy="316" r="4"/>
+<text class="p" x="228" y="334" text-anchor="end">DATA</text>
+<circle class="dsig" cx="240" cy="330" r="4"/>
+<text class="p" x="228" y="348" text-anchor="end">GND</text>
+<circle class="dgnd" cx="240" cy="344" r="4"/>
+<polyline class="pwr" points="240,316 320,316"/>
+<circle class="dpwr" cx="320" cy="316" r="4"/>
+<polyline class="sig" points="240,330 380,330"/>
+<polyline class="gnd" points="240,344 345,344"/>
+<circle class="dgnd" cx="345" cy="344" r="4"/>
+<rect class="box" x="40" y="376" width="200" height="128" rx="6"/>
+<text x="50" y="393" text-anchor="start">A02YYUW</text>
+<text class="s" x="50" y="407" text-anchor="start">distance, pulse mode</text>
+<text class="p" x="228" y="404" text-anchor="end">VCC</text>
+<circle class="dpwr" cx="240" cy="400" r="4"/>
+<text class="p" x="228" y="434" text-anchor="end">RX (trigger)</text>
+<circle class="dsig" cx="240" cy="430" r="4"/>
+<text class="p" x="228" y="464" text-anchor="end">TX (echo)</text>
+<circle class="dsig" cx="240" cy="460" r="4"/>
+<text class="p" x="228" y="494" text-anchor="end">GND</text>
+<circle class="dgnd" cx="240" cy="490" r="4"/>
+<polyline class="pwr" points="240,400 320,400"/>
+<circle class="dpwr" cx="320" cy="400" r="4"/>
+<polyline class="sig" points="240,430 380,430"/>
+<polyline class="sig" points="240,460 380,460"/>
+<polyline class="gnd" points="240,490 345,490"/>
+<circle class="dgnd" cx="345" cy="490" r="4"/>
+<text class="s" x="44" y="540" text-anchor="start">ESP32 pins are 3.3 V only. Check each module's</text>
+<text class="s" x="44" y="556" text-anchor="start">supply and output voltage; use a divider or</text>
+<text class="s" x="44" y="572" text-anchor="start">level shifter where needed.</text>
+<text class="s" x="44" y="596" text-anchor="start">DHT11: a bare sensor needs 4.7-10 kOhm from</text>
+<text class="s" x="44" y="612" text-anchor="start">DATA to 3V3 (most breakout boards have it).</text>
+<text class="p" x="568" y="194" text-anchor="end">GPIO 1</text>
+<circle class="dsig" cx="580" cy="190" r="4"/>
+<rect class="box" x="620" y="28" width="300" height="52" rx="6"/>
+<text x="630" y="46" text-anchor="start">Li-ion pack 3.7 V, 5200 mAh</text>
+<text class="s" x="630" y="62" text-anchor="start">2 x 18650 in parallel</text>
+<text class="s" x="630" y="74" text-anchor="start"></text>
+<circle class="dpwr" cx="700" cy="80" r="4"/>
+<text class="p" x="710" y="94" text-anchor="start">+</text>
+<text class="s" x="736" y="94" text-anchor="start">(4.2 V full)</text>
+<polyline class="pwr" points="700,80 700,108"/>
+<rect class="part" x="691" y="108" width="18" height="44" rx="3"/>
+<text class="p" x="716" y="134.0" text-anchor="start">R1 100 kOhm</text>
+<polyline class="sig" points="700,152 700,260"/>
+<circle class="dsig" cx="700" cy="190" r="4"/>
+<polyline class="sig" points="580,190 700,190"/>
+<rect class="part" x="691" y="220" width="18" height="44" rx="3"/>
+<text class="p" x="716" y="246.0" text-anchor="start">R2 100 kOhm</text>
+<polyline class="gnd" points="700,264 700,300"/>
+<polyline class="gnd" points="700,300 700,308"/>
+<polyline class="gnd" points="688,308 712,308"/>
+<polyline class="gnd" points="692,313 708,313"/>
+<polyline class="gnd" points="696,318 704,318"/>
+<polyline class="sig" points="700,190 790,190 790,218"/>
+<circle class="dsig" cx="790" cy="190" r="4"/>
+<polyline class="gnd" points="776,218 804,218"/>
+<polyline class="gnd" points="776,226 804,226"/>
+<polyline class="gnd" points="790,226 790,300"/>
+<polyline class="gnd" points="790,300 790,308"/>
+<polyline class="gnd" points="778,308 802,308"/>
+<polyline class="gnd" points="782,313 798,313"/>
+<polyline class="gnd" points="786,318 794,318"/>
+<text class="p" x="810" y="226" text-anchor="start">100 nF</text>
+<text class="s" x="620" y="346" text-anchor="start">The pin sees about half of the battery voltage</text>
+<text class="s" x="620" y="362" text-anchor="start">(divider ratio 2: 2.1 V at 4.2 V). Battery - goes to</text>
+<text class="s" x="620" y="378" text-anchor="start">the board GND. Measure at the battery, never at the</text>
+<text class="s" x="620" y="394" text-anchor="start">charger's 5 V input.</text>
+<rect class="box" x="620" y="420" width="300" height="70" rx="6"/>
+<text x="632" y="440" text-anchor="start">GPIO 1: ADC1, not a strapping pin</text>
+<text class="s" x="632" y="456" text-anchor="start">With no battery the pin reads about 0 V,</text>
+<text class="s" x="632" y="470" text-anchor="start">and the board still boots normally.</text>
+<rect class="box" x="620" y="510" width="130" height="44" rx="6"/>
+<text x="630" y="530" text-anchor="start">Solar panel</text>
+<text class="s" x="630" y="546" text-anchor="start">14 W</text>
+<rect class="box" x="790" y="510" width="130" height="44" rx="6"/>
+<text x="800" y="530" text-anchor="start">Charger</text>
+<text class="s" x="800" y="546" text-anchor="start">Li-ion, solar input</text>
+<polyline class="pwr" points="750,532 790,532"/>
+<text class="s" x="630" y="580" text-anchor="start">The charger feeds the battery pack above.</text>
+<text class="s" x="630" y="596" text-anchor="start">How the pack powers the board depends on</text>
+<text class="s" x="630" y="612" text-anchor="start">your charger module (not drawn).</text>
+<text class="s" x="740" y="634" text-anchor="middle">Red: 3V3 or battery +. Grey: GND. Blue: signal.</text>
+</svg>

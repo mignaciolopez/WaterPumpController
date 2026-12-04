@@ -59,7 +59,7 @@ Each PlatformIO environment builds one **profile** (`src/app/profiles/`): which 
 |---|---|---|---|
 | `esp32u-devkit` | Pump board | `Bomba.local` | Relay (GPIO 25), status LED (32 / 33 / 22). Takes the sensors from the node |
 | `esp32-devkit-v1` | Pump board (a second ESP32 DevKit V1) | `Esp32.local` | Same as the above, plus the battery on GPIO 34 (divider ratio 2) |
-| `esp32-c3-supermini` | Sensor node | `Tanque.local` | XKC_Y23 low / high (GPIO 3 / 4), A02YYUW (trigger 6, echo 7), DHT11 (GPIO 5), battery on GPIO 2 (divider ratio 2). No relay |
+| `esp32-c3-supermini` | Sensor node | `Tanque.local` | XKC_Y23 low / high (GPIO 3 / 4), A02YYUW (trigger 6, echo 7), DHT11 (GPIO 5), battery on GPIO 1 (divider ratio 2). No relay |
 | `example-sensor-node` | Example, not for production | `Sensores.local` | Sensors only on an ESP32 DevKit (GPIO 26, 27, 19, 18, 21) and the LED |
 
 Every part is optional in a profile: a pin of `kNoPin` (or a sensor type of `None`) means the board does not have it, and everything
@@ -176,12 +176,13 @@ another device, the *sensor node*. In **Settings > Sensors > Sensor node** enter
 
 A device whose profile has a battery pin (`batteryPin`, with `batteryDividerRatio`) measures a **1S Li-ion / LiPo cell** on an ADC1 pin
 through a voltage divider. It shows a **Battery** card on its Status page (percent, voltage and a bar from red to yellow to green) and a
-**Battery** tab in Settings. The SuperMini sensor node (GPIO 2) and the DevKit V1 profile (GPIO 34) have it; the other profiles do not.
+**Battery** tab in Settings. The SuperMini sensor node (GPIO 1) and the DevKit V1 profile (GPIO 34) have it; the other profiles do not.
 
 - **Circuit:** battery + - R1 - **pin** - R2 - GND, with a 100 nF capacitor from the pin to GND and the battery's negative on the board's
   GND. Two equal 100 kOhm resistors give a ratio of 2 (`batteryDividerRatio`): the pin sees at most 2.1 V at 4.2 V. Use an ADC1 pin (the
-  second ADC does not work with WiFi on). Take the voltage at the battery's terminals, never at a charger's 5 V input. GPIO 2 of the
-  ESP32-C3 is a strapping pin: with no battery connected the lower resistor pulls it low, which can affect booting.
+  second ADC does not work with WiFi on). Take the voltage at the battery's terminals, never at a charger's 5 V input. On the SuperMini
+  the pin is GPIO 1: not a strapping pin, so a missing battery (the pin reads about 0 V) cannot affect booting. GPIO 2 would, which is why it
+  is not used.
 - **Measurement:** every `batteryReadS` seconds the average of 16 samples times the divider ratio, plus `batteryCalibrationMv` (to make
   it match a multimeter; a fixed offset, not a ratio).
 - **Percent:** from the Li-ion curve: 4.20 V = 100 %, 3.95 = 75, 3.80 = 50, 3.70 = 25, 3.50 = 5, 3.30 = 0, straight lines between
@@ -216,6 +217,13 @@ through a voltage divider. It shows a **Battery** card on its Status page (perce
 
 Pins come from the profiles in `src/app/profiles/`.
 
+Diagrams (drawn from the profiles by `tools/wiring_svg.py`): the pump board ([wiring-esp32u.svg](docs/wiring-esp32u.svg)) and the
+sensor node ([wiring-c3-supermini.svg](docs/wiring-c3-supermini.svg)).
+
+![Pump board wiring](docs/wiring-esp32u.svg)
+
+![Sensor node wiring](docs/wiring-c3-supermini.svg)
+
 **Pump board** (`Esp32UDevKit.h`, `Esp32DevKitV1.h`):
 
 | Function | GPIO | Connects to | Notes |
@@ -233,8 +241,7 @@ Pins come from the profiles in `src/app/profiles/`.
 | XKC_Y23 low / high | 3 / 4 | Input with pull-up; the firmware reads **LOW = water detected** |
 | A02YYUW trigger (ESP TX) / echo (ESP RX) | 6 / 7 | Pulse mode |
 | DHT11 data | 5 | The module needs a pull-up on the data line (most breakout boards have one; a bare sensor needs about 4.7-10 kOhm to 3.3 V) |
-| Battery | 2 | ADC1; a strapping pin (see [The battery](#the-battery)) |
-| **Reserved** for a future RGB LED (red, green, blue) | 0 / 1 / 10 | Nothing wired; the LED pins are `kNoPin` |
+| Battery | 1 | ADC1, not a strapping pin (see [The battery](#the-battery)) |
 
 Avoid GPIO 8 and 9 (strapping; 9 is the BOOT button, 8 the on-board LED) and 18 and 19 (USB). The console is the USB serial port. To
 flash it the first time, hold BOOT while plugging in the USB cable.
