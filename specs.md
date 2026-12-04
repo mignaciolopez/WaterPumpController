@@ -247,6 +247,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **And** the battery connects to a 2-position terminal or to a Micro JST 1.25 mm 2-pin socket (both are on the board, only one is used)
 **And** the ESP, the sensors and the relay are fed at 3.3 V
 **And** both boards have sockets for a TP4056 charger, an MT3608 step-up (set to 5 V) and a Mini560 step-down (5 V to 3.3 V), chained in that order: power in or the charger USB, the TP4056 (battery on B+ and B-), the step-up, the step-down, and its 3.3 V feeds every circuit, with a 100 uF and a 100 nF capacitor on the rail
+**And** Power in is 5 V only and goes through a fuse, a TVS diode and a Schottky diode to the charger; the ESP's 3V3 feed has a jumper to pull before plugging the ESP's USB in
 **And** mains is never on the PCB: the relay is a module outside the box
 **And** every unused port has a screw cap, the connectors are on the bottom face and there is a breather vent
 

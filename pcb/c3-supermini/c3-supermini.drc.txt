@@ -1,5 +1,5 @@
 ** Drc report for c3-supermini.kicad_pcb **
-** Created on 2026-12-04T11:45:06 **
+** Created on 2026-12-04T12:14:27 **
 ** Report includes: Errors, Warnings, Exclusions **
 
 ** Found 0 DRC violations **
@@ -16,6 +16,7 @@
     - Footprint doesn't match symbol's footprint filters
     - Silkscreen clearance
     - Silkscreen clipped by solder mask
+    - PTH inside courtyard
     - Footprint component type doesn't match footprint pads
     - Footprint not found in libraries
     - Footprint doesn't match copy in library

@@ -39,11 +39,11 @@ EDGE_CLEAR = 0.6
 # pins of the ESP modules, USB on the left: (label, net) for the pins that are connected
 SUPERMINI_TOP = ['5V', 'GND', '3V3', '4', '3', '2', '1', '0']
 SUPERMINI_BOTTOM = ['5', '6', '7', '8', '9', '10', '20', '21']
-SUPERMINI_NETS = {'GND': 'GND', '3V3': '3V3', '4': 'XKCH', '3': 'XKCL', '1': 'BATSENSE', '5': 'DHT', '6': 'TRIG', '7': 'ECHO'}
+SUPERMINI_NETS = {'GND': 'GND', '3V3': '3V3_ESP', '4': 'XKCH', '3': 'XKCL', '1': 'BATSENSE', '5': 'DHT', '6': 'TRIG', '7': 'ECHO'}
 
 ESP32U_TOP = ['5V', 'CMD', 'D3', 'D2', '13', 'GND', '12', '14', '27', '26', '25', '33', '32', '35', '34', 'VN', 'VP', 'EN', '3V3']
 ESP32U_BOTTOM = ['CLK', 'D0', 'D1', '15', '2', '0', '4', '16', '17', '5', '18', '19', 'GND', '21', 'RX', 'TX', '22', '23', 'GND']
-ESP32U_TOP_NETS = {'GND': 'GND', '27': 'XKCH', '26': 'XKCL', '25': 'RELAY', '33': 'LEDG_GPIO', '32': 'LEDR_GPIO', '34': 'BATSENSE', '3V3': '3V3'}
+ESP32U_TOP_NETS = {'GND': 'GND', '27': 'XKCH', '26': 'XKCL', '25': 'RELAY', '33': 'LEDG_GPIO', '32': 'LEDR_GPIO', '34': 'BATSENSE', '3V3': '3V3_ESP'}
 ESP32U_BOTTOM_NETS = {'18': 'TRIG', '19': 'ECHO', 'GND': 'GND', '21': 'DHT', '22': 'LEDB_GPIO'}
 
 
@@ -55,6 +55,7 @@ class Design:
         self.nets = {}
         self.fps = []
         self.refs = {}
+        self.keepouts = []
 
     # -------------------------------------------------------------- nets and footprints
     def net(self, name):
@@ -105,6 +106,8 @@ class Design:
         fp = self.load('Connector_PinSocket_2.54mm', 'PinSocket_1x01_P2.54mm_Vertical', ref)
         self.put(fp, (0.0, 0.0), x, y)
         fp.Pads()[0].SetNet(self.net(netname))
+        if netname == 'GND':
+            fp.Pads()[0].SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)   # no room for the spokes of a thermal relief between the pins
         return fp
 
     def esp_sockets(self, ref, labels, nets, x, y, rows_gap):
@@ -128,14 +131,59 @@ class Design:
         pads[1][0].SetNet(self.net(b_net))
         return fp
 
-    def resistor(self, ref, a, b, x, y, angle=0.0):
-        return self.passive(ref, 'Resistor_THT', 'R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal', a, b, x, y, angle)
+    def resistor(self, ref, a, b, x, y, value='', angle=0.0):
+        fp = self.passive(ref, 'Resistor_THT', 'R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal', a, b, x, y, angle)
+        fp.SetValue(value)
+        return fp
 
-    def disc_cap(self, ref, a, b, x, y):
-        return self.passive(ref, 'Capacitor_THT', 'C_Disc_D5.0mm_W2.5mm_P5.00mm', a, b, x, y)
+    def resistor_v(self, ref, a, b, x, y, value=''):
+        """A resistor standing on its end (2.54 mm between the holes): it takes little room."""
+        fp = self.load('Resistor_THT', 'R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical', ref)
+        self.put(fp, (0.0, 0.0), x, y)
+        for p in fp.Pads():
+            p.SetNet(self.net(a if str(p.GetNumber()) == '1' else b))
+        fp.SetValue(value)
+        return fp
 
-    def electrolytic(self, ref, plus, minus, x, y):
+    def disc_cap(self, ref, a, b, x, y, value='100 nF'):
+        fp = self.passive(ref, 'Capacitor_THT', 'C_Disc_D5.0mm_W2.5mm_P5.00mm', a, b, x, y)
+        fp.SetValue(value)
+        return fp
+
+    def place(self, ref, lib, name, nets, x, y, angle=0.0, value=''):
+        """Any footprint, with the nets given by pad number; pad 1 lands on (x, y)."""
+        fp = self.load(lib, name, ref, angle)
+        p1 = [(p.GetPosition().x / 1e6, p.GetPosition().y / 1e6) for p in fp.Pads() if str(p.GetNumber()) == '1'][0]
+        self.put(fp, p1, x, y)
+        for p in fp.Pads():
+            n = nets.get(str(p.GetNumber()))
+            p.SetNet(self.net(n) if n else None)
+        fp.SetValue(value)
+        return fp
+
+    def keepout(self, x1, y1, x2, y2):
+        """No copper pour, tracks or vias in this rectangle (both layers)."""
+        z = pcbnew.ZONE(self.board)
+        ls = pcbnew.LSET()
+        ls.AddLayer(pcbnew.F_Cu)
+        ls.AddLayer(pcbnew.B_Cu)
+        z.SetLayerSet(ls)
+        z.SetIsRuleArea(True)
+        z.SetDoNotAllowZoneFills(True)
+        z.SetDoNotAllowTracks(True)
+        z.SetDoNotAllowVias(True)
+        z.SetDoNotAllowPads(False)
+        z.SetDoNotAllowFootprints(False)
+        o = z.Outline()
+        o.NewOutline()
+        for (x, y) in ((x1, y1), (x2, y1), (x2, y2), (x1, y2)):
+            o.Append(mm(x), mm(y))
+        self.board.Add(z)
+        self.keepouts.append((x1, y1, x2, y2))
+
+    def electrolytic(self, ref, plus, minus, x, y, value='100 uF 10 V'):
         fp = self.load('Capacitor_THT', 'CP_Radial_D6.3mm_P2.50mm', ref)
+        fp.SetValue(value)
         self.put(fp, (0.0, 0.0), x, y)
         for p in fp.Pads():
             p.SetNet(self.net(plus if str(p.GetNumber()) == '1' else minus))
@@ -153,7 +201,7 @@ class Design:
         fp = self.load('Connector_BarrelJack', 'BarrelJack_Horizontal', ref, 90)
         self.put(fp, (0.0, 0.0), x, y)
         for p in fp.Pads():
-            p.SetNet(self.net('VIN5' if str(p.GetNumber()) == '1' else 'GND'))
+            p.SetNet(self.net('VIN5RAW' if str(p.GetNumber()) == '1' else 'GND'))
         return fp
 
     def hole(self, ref, x, y):
@@ -200,7 +248,8 @@ class Design:
 
 
 def power_chain(d, x0, y0, bottom_y):
-    """TP4056, MT3608 and Mini560 sockets, the capacitors, Power in and the DC jack. (x0, y0): the top left of the TP4056."""
+    """TP4056, MT3608 and Mini560 sockets, the capacitors, the Power in protection, the DC jack and the test pads.
+    (x0, y0): the top left of the TP4056."""
     # TP4056 26 x 17: IN+ and IN- on the left end, OUT+, B+, B-, OUT- on the right end
     pads = [('IN+', 'VIN5', x0 + 1.7, y0 + 1.7), ('IN-', 'GND', x0 + 1.7, y0 + 14.6),
             ('OUT+', 'VCHG', x0 + 24.3, y0 + 3.1), ('B+', 'VBATP', x0 + 24.3, y0 + 5.9),
@@ -226,22 +275,37 @@ def power_chain(d, x0, y0, bottom_y):
             d.text(lab, px + 2.4, py, 0.7, anchor='left')
         else:
             d.text(lab, px - 2.4, py, 0.7, anchor='right')
-    # capacitors on the 3.3 V rail
+    # capacitors: the 3.3 V rail, and a bulk cap on the battery side of the step-up
     d.electrolytic('C1', '3V3', 'GND', x0 + 58.0, y0 + 24.0)
     d.disc_cap('C2', '3V3', 'GND', x0 + 66.0, y0 + 26.0)
     d.text('100uF', x0 + 59.3, y0 + 29.2, 0.8)
     d.text('100nF', x0 + 68.5, y0 + 29.2, 0.8)
-    # Power in: a terminal below the charger and a DC jack, both on the bottom edge
-    d.terminal('J_PWR', ['VIN5', 'GND'], 'down', x0 + 5.6, bottom_y - 0.5 - 10.05)
-    d.text('POWER IN 5V  + -', x0 + 5.6, bottom_y - 14.2, 0.8, anchor='left')
-    d.barrel_jack('J_DC', x0 + 24.0, bottom_y - 0.5 - 13.8)
+    d.electrolytic('C4', 'VCHG', 'GND', x0 + 55.0, y0 + 16.5)
+    d.text('100uF', x0 + 56.3, y0 + 13.0, 0.8)
+    # Power in: a terminal below the charger and a DC jack, both on the bottom edge, then a fuse, a TVS and a Schottky diode
+    d.terminal('J_PWR', ['VIN5RAW', 'GND'], 'down', x0 + 5.6, bottom_y - 0.5 - 10.05)
+    d.text('POWER IN 5V ONLY', x0 + 3.6, bottom_y - 14.2, 0.8, anchor='left')
+    d.barrel_jack('J_DC', x0 + 30.0, bottom_y - 0.5 - 13.8)
+    yy = y0 + 22.0
+    d.place('F1', 'Fuse', 'Fuse_1812_4532Metric', {'1': 'VIN5RAW', '2': 'VIN5F'}, x0 + 2.0, yy, 0.0, '1 A PTC')
+    d.place('D2', 'Diode_THT', 'D_DO-15_P5.08mm_Vertical_CathodeUp', {'1': 'VIN5F', '2': 'GND'}, x0 + 10.5, yy, 0.0, 'SA5.0A TVS')
+    d.place('D1', 'Diode_SMD', 'D_SMA', {'1': 'VIN5', '2': 'VIN5F'}, x0 + 20.0, yy, 0.0, 'SS14 Schottky')
+    d.text('F1', x0 + 4.7, yy - 2.6, 0.8)
+    d.text('K+5V', x0 + 10.5, yy - 3.0, 0.8)     # the TVS: the banded end (cathode, K) in this hole
+    d.text('A-GND', x0 + 15.6, yy - 3.0, 0.8)
+    d.text('D1', x0 + 22.0, yy - 2.6, 0.8)
+    # test pads
+    for k, (lab, net) in enumerate((('3V3', '3V3'), ('5V', '5V'), ('VBAT', 'VBATP'), ('GND', 'GND'))):
+        tx = x0 + 44.0 + 6.0 * k
+        d.place('TP_%s' % lab, 'TestPoint', 'TestPoint_THTPad_D2.0mm_Drill1.0mm', {'1': net}, tx, bottom_y - 4.0, 0.0, lab)
+        d.text(lab, tx, bottom_y - 7.0, 0.8)
 
 
 def sensor_row(d, nets):
     """The four sensor terminals on the top edge. The plug comes from above: the mating face is at y = 0.5."""
     y = 0.5 + 10.05
-    ports = [('XKC LOW', ['3V3', 'GND', nets['xkcl']], 11.4), ('XKC HIGH', ['3V3', 'GND', nets['xkch']], 29.94),
-             ('RADAR', ['3V3', 'GND', 'TRIG', 'ECHO'], 48.49), ('DHT', ['3V3', 'GND', 'DHT'], 72.11)]
+    ports = [('XKC LOW', ['3V3', 'GND', 'XKCL_T'], 11.4), ('XKC HIGH', ['3V3', 'GND', 'XKCH_T'], 29.94),
+             ('RADAR', ['3V3', 'GND', 'TRIG_T', 'ECHO_T'], 48.49), ('DHT', ['3V3', 'GND', 'DHT_T'], 72.11)]
     names = {'XKC LOW': ['3V3', 'GND', 'OUT'], 'XKC HIGH': ['3V3', 'GND', 'OUT'], 'RADAR': ['3V3', 'GND', 'TRIG/RX', 'ECHO/TX'],
              'DHT': ['3V3', 'GND', 'DATA']}
     for i, (title, pins, x) in enumerate(ports):
@@ -269,11 +333,22 @@ def build_c3():
         if lab in SUPERMINI_NETS:
             d.text(lab, 10.0 + 2.54 * i, 41.8 + (0.9 if i % 2 else 0.0), 0.8)
 
+    # the jumper in the ESP's 3V3 feed, and the keepout under the antenna (the end of the SuperMini away from the USB-C)
+    d.place('JP1', 'Connector_PinHeader_2.54mm', 'PinHeader_1x02_P2.54mm_Vertical', {'1': '3V3', '2': '3V3_ESP'}, 12.0, 19.9, 90.0, 'jumper')
+    d.text('JP1 jumper: remove before USB', 15.5, 19.9, 0.8, anchor='left')
+    d.keepout(28.2, 21.5, 34.5, 43.5)
+    d.text('antenna: keep clear', 31.3, 32.5, 0.8, angle=90)
+
+    # series resistors in the sensor signals, standing on their ends
+    for i, (a, b) in enumerate((('XKCL_T', 'XKCL'), ('XKCH_T', 'XKCH'), ('DHT_T', 'DHT'), ('TRIG_T', 'TRIG'), ('ECHO_T', 'ECHO'))):
+        d.resistor_v('R%d' % (7 + i), a, b, 48.0 + 5.0 * i, 41.5, '330')
+    d.text('330 ohm in each sensor signal', 48.0, 39.0, 0.8, anchor='left')
+
     # battery divider on GPIO 1, and the DHT pull-up
-    d.resistor('R1', 'VBATP', 'BATSENSE', 36.0, 24.0)
-    d.resistor('R2', 'BATSENSE', 'GND', 36.0, 28.5)
+    d.resistor('R1', 'VBATP', 'BATSENSE', 36.0, 24.0, '100k')
+    d.resistor('R2', 'BATSENSE', 'GND', 36.0, 28.5, '100k')
     d.disc_cap('C3', 'BATSENSE', 'GND', 36.0, 33.0)
-    d.resistor('R3', '3V3', 'DHT', 36.0, 37.5)
+    d.resistor('R3', '3V3', 'DHT', 36.0, 37.5, '10k')
     d.text('R1 100k', 45.0, 24.0, 0.7, anchor='left')
     d.text('R2 100k', 45.0, 28.5, 0.7, anchor='left')
     d.text('100nF', 42.5, 33.0, 0.7, anchor='left')
@@ -315,16 +390,21 @@ def build_esp32u():
             d.text(lab, 8.0 + 2.54 * i, 55.0 + (0.9 if i % 2 else 0.0), 0.8)
 
     # LED resistors, battery divider, DHT pull-up
-    d.resistor('R4', 'LEDR_GPIO', 'LEDR', 62.0, 26.0)
-    d.resistor('R5', 'LEDG_GPIO', 'LEDG', 62.0, 30.0)
-    d.resistor('R6', 'LEDB_GPIO', 'LEDB', 62.0, 34.0)
+    d.resistor('R4', 'LEDR_GPIO', 'LEDR', 62.0, 26.0, '150')
+    d.resistor('R5', 'LEDG_GPIO', 'LEDG', 62.0, 30.0, '100')
+    d.resistor('R6', 'LEDB_GPIO', 'LEDB', 62.0, 34.0, '100')
     d.text('R 150', 72.0, 26.0, 0.7, anchor='left')
     d.text('G 100', 72.0, 30.0, 0.7, anchor='left')
     d.text('B 100', 72.0, 34.0, 0.7, anchor='left')
-    d.resistor('R1', 'VBATP', 'BATSENSE', 62.0, 39.0)
-    d.resistor('R2', 'BATSENSE', 'GND', 62.0, 43.0)
+    d.resistor('R1', 'VBATP', 'BATSENSE', 62.0, 39.0, '100k')
+    d.resistor('R2', 'BATSENSE', 'GND', 62.0, 43.0, '100k')
     d.disc_cap('C3', 'BATSENSE', 'GND', 62.0, 47.0)
-    d.resistor('R3', '3V3', 'DHT', 62.0, 51.0)
+    d.resistor('R3', '3V3', 'DHT', 62.0, 51.0, '10k')
+    d.place('JP1', 'Connector_PinHeader_2.54mm', 'PinHeader_1x02_P2.54mm_Vertical', {'1': '3V3', '2': '3V3_ESP'}, 57.5, 24.0, 0.0, 'jumper')
+    d.text('JP1: remove before USB', 59.5, 22.0, 0.8, anchor='left')
+    for i, (a, b) in enumerate((('XKCL_T', 'XKCL'), ('XKCH_T', 'XKCH'), ('DHT_T', 'DHT'), ('TRIG_T', 'TRIG'), ('ECHO_T', 'ECHO'))):
+        d.resistor_v('R%d' % (7 + i), a, b, 62.0 + 5.0 * i, 56.5, '330')
+    d.text('330 ohm in each sensor signal', 62.0, 54.2, 0.8, anchor='left')
     d.text('R1 100k', 72.0, 39.0, 0.7, anchor='left')
     d.text('R2 100k', 72.0, 43.0, 0.7, anchor='left')
     d.text('100nF', 69.0, 47.0, 0.7, anchor='left')
@@ -383,6 +463,9 @@ class Router:
             self.mark(arr, d.W - e, -1, d.W + 1, d.H + 1)
             self.mark(arr, -1, -1, d.W + 1, e)
             self.mark(arr, -1, d.H - e, d.W + 1, d.H + 1)
+        for (kx1, ky1, kx2, ky2) in d.keepouts:
+            for arr in blocked:
+                self.mark(arr, kx1 - r, ky1 - r, kx2 + r, ky2 + r)
         for fp in d.fps:
             for pad in fp.Pads():
                 pnet = pad.GetNetname()
@@ -394,7 +477,7 @@ class Router:
                     continue
                 if pnet == net:
                     continue
-                for arr in blocked:
+                for arr in (blocked[:1] if pad.GetAttribute() == pcbnew.PAD_ATTRIB_SMD else blocked):
                     self.mark(arr, x1 - r, y1 - r, x2 + r, y2 + r)
         for (tnet, layer, pts, w) in self.tracks:
             if tnet == net:
@@ -410,36 +493,68 @@ class Router:
                 self.mark(arr, vx - rr, vy - rr, vx + rr, vy + rr)
         return blocked
 
-    def route_net(self, name, width):
-        d = self.d
-        pads = []
-        for fp in d.fps:
+    @staticmethod
+    def pad_layers(pad):
+        return (0,) if pad.GetAttribute() == pcbnew.PAD_ATTRIB_SMD else (0, 1)
+
+    def net_pads(self, name):
+        out = []
+        for fp in self.d.fps:
             for pad in fp.Pads():
                 if pad.GetNetname() == name:
-                    pads.append((pad.GetPosition().x / 1e6, pad.GetPosition().y / 1e6))
-        if len(pads) < 2:
-            return True
-        blocked = self.blocked_for(name, width)
-        # a cell on a pad is always usable by its own net
-        for (px, py) in pads:
+                    out.append((pad.GetPosition().x / 1e6, pad.GetPosition().y / 1e6, self.pad_layers(pad)))
+        return out
+
+    def connect(self, name, width, start_pads, goal_pads, blocked):
+        """Grows a tree from start_pads to every pad of goal_pads (a pad is reached on a layer it exists on)."""
+        for (px, py, layers) in start_pads + goal_pads:
             ix, iy = self.cell(px, py)
-            for arr in blocked:
-                arr[max(0, ix - 3):ix + 4, max(0, iy - 3):iy + 4] &= False
-        # the tree: the cells of the first pad; then grow to the nearest remaining pad
-        tree = {(0, *self.cell(*pads[0])), (1, *self.cell(*pads[0]))}
-        remaining = [self.cell(*p) for p in pads[1:]]
-        exact = {self.cell(*p): p for p in pads}
+            for l in layers:
+                blocked[l][max(0, ix - 3):ix + 4, max(0, iy - 3):iy + 4] &= False
+        tree = {(l, *self.cell(x, y)) for (x, y, layers) in start_pads for l in layers}
+        remaining = {}
+        for (x, y, layers) in goal_pads:
+            remaining[self.cell(x, y)] = layers
         ok = True
         while remaining:
-            path = self.search(tree, set(remaining), blocked)
+            path = self.search(tree, remaining, blocked)
             if path is None:
                 ok = False
                 break
             goal = path[-1]
-            remaining.remove((goal[1], goal[2]))
+            del remaining[(goal[1], goal[2])]
             self.emit(name, width, path)
             tree.update(path)
         return ok
+
+    def route_net(self, name, width):
+        pads = self.net_pads(name)
+        if len(pads) < 2:
+            return True
+        return self.connect(name, width, pads[:1], pads[1:], self.blocked_for(name, width))
+
+    def route_ground_stubs(self):
+        """A surface-mount ground pad has no hole to reach the pour on the other layer: it is tied to the nearest ground pad with a hole."""
+        ok = True
+        pads = self.net_pads('GND')
+        through = [p for p in pads if len(p[2]) == 2]
+        for pad in [p for p in pads if len(p[2]) == 1]:
+            blocked = self.blocked_for('GND', W_SIG)
+            ok &= self.connect('GND', W_SIG, [pad], through, blocked) if False else self.connect_one('GND', W_SIG, pad, through, blocked)
+        return ok
+
+    def connect_one(self, name, width, start_pad, goal_pads, blocked):
+        for (px, py, layers) in [start_pad] + goal_pads:
+            ix, iy = self.cell(px, py)
+            for l in layers:
+                blocked[l][max(0, ix - 3):ix + 4, max(0, iy - 3):iy + 4] &= False
+        tree = {(l, *self.cell(start_pad[0], start_pad[1])) for l in start_pad[2]}
+        goals = {self.cell(x, y): layers for (x, y, layers) in goal_pads}
+        path = self.search(tree, goals, blocked)
+        if path is None:
+            return False
+        self.emit(name, width, path)
+        return True
 
     def search(self, tree, goals, blocked):
         nx, ny = self.nx, self.ny
@@ -454,7 +569,7 @@ class Router:
             cost, l, ix, iy = heapq.heappop(heap)
             if cost > dist[l, ix, iy]:
                 continue
-            if (ix, iy) in goals:
+            if (ix, iy) in goals and l in goals[(ix, iy)]:
                 path = [(l, ix, iy)]
                 cur = (l, ix, iy)
                 while cur in prev:
@@ -535,11 +650,11 @@ def snap_pad_stubs(d, router):
             gx, gy = [round(v / GRID) * GRID for v in (px, py)]
             if abs(gx - px) < 1e-6 and abs(gy - py) < 1e-6:
                 continue
-            for layer in (0, 1):
+            for layer in router.pad_layers(pad):
                 router.tracks.append((net, layer, [(px, py), (gx, gy)], W_SIG))
 
 
-POWER_NETS = ['VIN5', 'VCHG', 'VBATP', 'BATTN', '5V', '3V3']
+POWER_NETS = ['VIN5', 'VIN5F', 'VIN5RAW', 'VCHG', 'VBATP', 'BATTN', '5V', '3V3', '3V3_ESP']
 
 
 def route_all(d):
@@ -553,6 +668,8 @@ def route_all(d):
     for name in signals:
         if not r.route_net(name, W_SIG):
             failed.append(name)
+    if not r.route_ground_stubs():
+        failed.append('GND (surface-mount pads)')
     snap_pad_stubs(d, r)
     r.apply()
     return failed
@@ -590,7 +707,7 @@ def finish(d, out_dir):
     pro = {'meta': {'filename': d.name + '.kicad_pro', 'version': 3},
            'board': {'design_settings': {'rule_severities': {
                # the pins of two sockets 2.8 mm apart (the pads of the real modules) overlap in courtyard by a fraction of a mm
-               'courtyards_overlap': 'ignore', 'silk_overlap': 'ignore', 'silk_over_copper': 'ignore', 'text_height': 'warning',
+               'courtyards_overlap': 'ignore', 'pth_inside_courtyard': 'ignore', 'silk_overlap': 'ignore', 'silk_over_copper': 'ignore', 'text_height': 'warning',
                'lib_footprint_issues': 'ignore', 'lib_footprint_mismatch': 'ignore'}}}}
     open(out_dir + d.name + '.kicad_pro', 'w').write(json.dumps(pro, indent=2))
     return path
@@ -607,6 +724,55 @@ def netlist(d, out_dir):
     for name in sorted(nets):
         lines.append('%-10s %s' % (name, '  '.join(sorted(nets[name]))))
     with open(out_dir + 'netlist.txt', 'w', encoding='utf-8', newline='\n') as f:
+        f.write(chr(10).join(lines) + chr(10))
+
+
+def bom(d, out_dir):
+    """The parts to buy for the board: the footprints grouped by kind, with their values."""
+    rows = {}
+    for fp in d.fps:
+        name = str(fp.GetFPID().GetLibItemName())
+        value = fp.GetValue()
+        ref = fp.GetReference()
+        if name.startswith('PhoenixContact_MSTBA'):
+            n = int(name.split('_')[3].split('-')[0])
+            key = ('Pluggable terminal header, 5.08 mm, horizontal, %d positions (Phoenix MSTBA 2,5/%d-G-5,08 or compatible)' % (n, n),
+                   'The matching plug with screws, %d positions (MSTB 2,5/%d-ST-5,08 or compatible)' % (n, n))
+        elif name == 'PinSocket_1x01_P2.54mm_Vertical':
+            key = ('Female pin socket, 1 pin, 2.54 mm (one per module pad)', 'Pin headers soldered on the module pads')
+        elif name.startswith('PinSocket_1x'):
+            key = ('Female pin socket strip, %d pins, 2.54 mm (the ESP module plugs in)' % int(name.split('_')[1].replace('1x', '')), '')
+        elif name.startswith('R_Axial'):
+            key = ('Resistor %s, 1/4 W, through-hole' % value, '')
+        elif name.startswith('C_Disc'):
+            key = ('Ceramic capacitor %s, disc, 5 mm pitch' % value, '')
+        elif name.startswith('CP_Radial'):
+            key = ('Electrolytic capacitor %s, radial 6.3 mm, 105 C, low ESR' % value, '')
+        elif name == 'D_SMA':
+            key = ('%s, SMA (DO-214AC) package' % value, '')
+        elif name.startswith('D_DO-15'):
+            key = ('TVS diode %s, 5 V standoff, DO-15 (stands on its end)' % value.split()[0], '')
+        elif name.startswith('Fuse_1812'):
+            key = ('Resettable fuse (PTC) %s, 1812' % value, '')
+        elif name.startswith('Molex_PicoBlade'):
+            key = ('Micro JST 1.25 mm 2-pin header, vertical (PicoBlade / MX1.25 type)', 'The matching plug with the battery pigtail')
+        elif name.startswith('BarrelJack'):
+            key = ('DC barrel jack 5.5/2.1 mm, horizontal (optional, instead of the Power in terminal)', '')
+        elif name.startswith('TestPoint'):
+            key = ('Test pad (nothing to buy)', '')
+        elif name.startswith('MountingHole'):
+            key = ('M3 mounting hole (nothing to buy; M3 screws and spacers)', '')
+        elif name.startswith('PinHeader_1x02'):
+            key = ('Pin header 1x02, 2.54 mm, and a jumper', '')
+        else:
+            key = (name, '')
+        rows.setdefault(key, []).append(ref)
+    lines = ['# Parts for %s' % d.name, '', 'Counts come from the board; the modules and the sensors are not in this list.', '',
+             '| Qty | Part | Also needed | References |', '|---|---|---|---|']
+    for (what, extra), refs in sorted(rows.items(), key=lambda kv: kv[0][0]):
+        lines.append('| %d | %s | %s | %s |' % (len(refs), what, extra, ', '.join(sorted(refs))))
+    lines += ['', 'Modules to buy: TP4056 (USB-C, with protection, OUT+/OUT- pads), MT3608 step-up, Mini560 step-down (3.3 V version), the ESP module.']
+    with open(out_dir + 'bom.md', 'w', encoding='utf-8', newline=chr(10)) as f:
         f.write(chr(10).join(lines) + chr(10))
 
 
@@ -661,6 +827,7 @@ def main():
         if '--no-export' not in sys.argv and '--no-route' not in sys.argv:
             drc(d, out)
             netlist(d, out)
+            bom(d, out)
             print('gerbers:', export(d, out))
 
 

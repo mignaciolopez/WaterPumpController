@@ -27,9 +27,20 @@ Each folder also has `netlist.txt` (every net and the pads on it, for review), `
 
 ## Power path
 
-Power in (5 V) or the TP4056's own USB goes to the TP4056 input; the battery is on its B+ and B-; its OUT+ and OUT- feed the MT3608
-(set it to 5 V before plugging it in); the 5 V feeds the Mini560, which makes the 3.3 V rail that feeds the ESP, the sensors and the
-relay. A 100 uF and a 100 nF are on the 3.3 V rail.
+Power in (**5 V only**: a solar panel must be a 5 V one or have a converter in front of it) goes through a 1 A resettable fuse, a TVS
+diode to ground (5 V, surge and reverse polarity) and a Schottky diode (no current back into the panel) to the TP4056 input. The battery
+is on its B+ and B-; its OUT+ and OUT- feed the MT3608 (set it to 5 V before plugging it in); the 5 V feeds the Mini560, which makes the
+3.3 V rail that feeds the ESP, the sensors and the relay. A 100 uF is on the battery side (the step-up draws pulses from it) and a
+100 uF and a 100 nF on the 3.3 V rail.
+
+- **The TVS diode (D2) is polarised.** Put its banded end (the cathode, K) in the hole marked K+5V, the one with the square pad; the other
+  end goes in the hole marked A-GND. Backwards it shorts the 5 V input and blows F1.
+- **Jumper JP1** is in the ESP's 3V3 feed. Pull it before plugging the ESP's USB in, so the module's own regulator and the Mini560 never
+  feed the same rail. With JP1 out the sensors and the relay still have their 3.3 V, but the ESP has none from the board.
+- **Series resistors** (330 ohm) are in each sensor signal, to limit the current of a surge or ESD on a long sensor cable.
+- **Test pads** for 3V3, 5V, VBAT and GND, and a **bill of materials** in each board's folder (`bom.md`).
+- **SuperMini antenna:** there is no copper or track at the end of the SuperMini away from its USB-C (a keepout), so its antenna is not
+  detuned. The module sits on its sockets, about 8 mm above the board.
 
 ## Rebuilding
 
