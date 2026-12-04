@@ -56,15 +56,14 @@
   .row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
   .row:last-child { border-bottom: 0; }
   .row span:first-child { color: var(--muted); }
-  .level-body { display: flex; gap: 20px; align-items: center; }
-  .level-card { grid-column: span 2; }
-  @media (max-width: 640px) { .level-card { grid-column: auto; } }
-  .level-info { flex: 0 1 auto; min-width: 6.5em; overflow-wrap: anywhere; }
-  .tank { position: relative; flex: 1 1 200px; max-width: 320px; min-width: 150px; height: 400px; background: var(--muted); clip-path: polygon(30% 0, 70% 0, 72% 3%, 100% 20%, 100% 95%, 94% 100%, 6% 100%, 0 95%, 0 20%, 28% 3%); }
+  .level-body { display: flex; gap: 16px; align-items: flex-start; justify-content: center; }
+  .level-big { order: 1; flex: 0 1 auto; padding-top: 24px; }
+  .level-info { margin-top: 10px; overflow-wrap: anywhere; }
+  .tank { order: 2; position: relative; flex: 0 0 min(62%, 280px); aspect-ratio: 2 / 3; background: var(--muted); clip-path: polygon(30% 0, 70% 0, 72% 3%, 100% 20%, 100% 95%, 94% 100%, 6% 100%, 0 95%, 0 20%, 28% 3%); }
   .tank::before { content: ''; position: absolute; inset: 4px; background: var(--water-bg); clip-path: polygon(30% 0, 70% 0, 72% 3%, 100% 20%, 100% 95%, 94% 100%, 6% 100%, 0 95%, 0 20%, 28% 3%); }
   .tank .mark { position: absolute; left: 4px; right: 4px; height: 0; border-top: 1px dashed; z-index: 2; pointer-events: none; }
   .tank .mark span { position: absolute; right: 3px; bottom: 1px; font-size: .8rem; line-height: 1; font-weight: 700; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
-  .tank .mark.xkc { border-top: 2px solid var(--muted); } .tank .mark.xkc span { left: 3px; right: auto; }
+  .tank .mark.xkc { border-top: 2px solid var(--muted); } .tank .mark.xkc span { left: 3px; right: auto; bottom: auto; top: 3px; font-size: .72rem; }
   .tank .mark.xkc.st-yes { border-color: var(--ok); } .tank .mark.xkc.st-no { border-color: var(--muted); } .tank .mark.xkc.st-approaching, .tank .mark.xkc.st-leaving { border-color: var(--warn); }
   #xkcLines { margin-top: 6px; } #xkcLines .row { padding: 3px 0; } #xkcLines.old .row span:last-child { opacity: .6; }
   .tank .mark.critical { border-color: var(--bad); } .tank .mark.min { border-color: var(--warn); } .tank .mark.stop { border-color: var(--ok); }
@@ -125,7 +124,7 @@
   #newVersion { background: var(--accent); color: #fff; padding: 8px 16px; text-align: center; }
   #newVersion button { margin-left: 12px; background: #fff; color: var(--accent); }
   main.stale { opacity: .45; filter: grayscale(.8); pointer-events: none; }
-  .big.pct { font-size: 3.2rem; font-weight: 800; }
+  .big.pct { font-size: 2.6rem; font-weight: 800; }
   .big.pct .unit { font-size: 1.6rem; font-weight: 700; margin-left: .1em; }
   .big.pct.old { opacity: .6; }
   #weatherBody.old { opacity: .6; }
@@ -200,15 +199,15 @@
         <h2>Water level</h2>
         <div class="level-body">
           <div class="tank" id="tank" title="Water level"><div class="water" id="water"></div><div class="mark stop hidden" id="markStop"><span></span></div><div class="mark min hidden" id="markMin"><span></span></div><div class="mark critical hidden" id="markCritical"><span></span></div><div class="mark xkc hidden" id="markXkcHigh"><span></span></div><div class="mark xkc hidden" id="markXkcLow"><span></span></div></div>
-          <div class="level-info">
-            <div class="big pct" id="levelBig"><span id="levelPct">–</span><span class="unit">%</span><span class="spinner hidden" id="levelSpin" role="status"></span></div>
+          <div class="level-big"><div class="big pct" id="levelBig"><span id="levelPct">–</span><span class="unit">%</span><span class="spinner hidden" id="levelSpin" role="status"></span></div></div>
+        </div>
+        <div class="level-info">
             <div class="muted cm"><span id="level">–</span> cm</div>
             <div class="muted" id="levelDistance">&nbsp;</div>
             <div class="muted" id="levelMarks"></div>
             <div id="xkcLines"></div>
             <div class="msg bad hidden" id="levelWarn"></div>
             <div class="muted" id="levelNote">&nbsp;</div>
-          </div>
         </div>
       </div>
 
