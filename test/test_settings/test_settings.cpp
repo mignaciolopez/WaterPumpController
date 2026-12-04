@@ -249,15 +249,14 @@ TEST(SettingsTest, PumpConfigConvertsMinutesToSeconds)
     Settings s;
     s.pumpMaxTimeOnM = 2;
     s.pumpCooldownTimeM = 3;
-    s.pumpMinRunS = 7;
-    s.pumpMinRestartS = 8;
+    s.pumpHoldS = 7;
 
     const PumpConfig c = PumpConfigFrom(s);
 
     EXPECT_EQ(c.maxOnTimeS, 120u);
     EXPECT_EQ(c.cooldownS, 180u);
     EXPECT_EQ(c.minRunTimeS, 7u);
-    EXPECT_EQ(c.minRestartIntervalS, 8u);
+    EXPECT_EQ(c.minRestartIntervalS, 7u);
 }
 
 TEST(SettingsTest, LevelIsHeightMinusDistanceAndOffsetClamped)

@@ -1240,8 +1240,7 @@
           "radarDelayS",
           "medianWindow",
           "weatherDelayS",
-          "pumpMinRunS",
-          "pumpMinRestartS",
+          "pumpHoldS",
           "pumpMaxTimeOnM",
           "pumpCooldownTimeM",
           "pumpMode",
@@ -1324,19 +1323,12 @@
             "default": 30,
             "description": "Seconds between temperature and humidity readings (a DHT sensor needs at least 2)."
           },
-          "pumpMinRunS": {
+          "pumpHoldS": {
             "type": "integer",
             "minimum": 0,
             "maximum": 600,
             "default": 10,
-            "description": "Minimum seconds the pump runs before a stop request is accepted."
-          },
-          "pumpMinRestartS": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 600,
-            "default": 10,
-            "description": "Minimum seconds the pump stays off before it may start again."
+            "description": "Minimum seconds the pump stays in its state (on or off) before a request to change it is accepted. Safety stops are never delayed."
           },
           "pumpMaxTimeOnM": {
             "type": "integer",
@@ -1562,13 +1554,7 @@
             "maximum": 3600,
             "default": 30
           },
-          "pumpMinRunS": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 600,
-            "default": 10
-          },
-          "pumpMinRestartS": {
+          "pumpHoldS": {
             "type": "integer",
             "minimum": 0,
             "maximum": 600,

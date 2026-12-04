@@ -861,8 +861,7 @@ const ES_SETTINGS = {
   radarDelayS: 'Segundos entre lecturas de distancia.',
   medianWindow: 'Cantidad de lecturas de distancia sobre las que se calcula la mediana.',
   weatherDelayS: 'Segundos entre lecturas de temperatura y humedad (un sensor DHT necesita al menos 2).',
-  pumpMinRunS: 'Segundos mínimos que funciona la bomba antes de aceptar una orden de parada.',
-  pumpMinRestartS: 'Segundos mínimos que la bomba permanece apagada antes de poder arrancar de nuevo.',
+  pumpHoldS: 'Segundos mínimos que la bomba permanece en su estado (encendida o apagada) antes de aceptar una orden para cambiarlo. Las paradas de seguridad nunca se retrasan.',
   pumpMaxTimeOnM: 'Funcionamiento continuo máximo en minutos; luego la bomba se detiene y entra en descanso.',
   pumpCooldownTimeM: 'Minutos que la bomba queda bloqueada después de una parada por tiempo máximo.',
   nightStartHour: 'Hora local en que empieza la noche (ver pumpAtNight).',
@@ -1220,7 +1219,7 @@ function features() {
 // Which capability each setting needs. A setting the device cannot use is greyed out and disabled (never hidden), with the
 // reason; the sensors' settings are changed on the device that has them.
 const SETTING_NEEDS = {
-  pumpMinRunS: 'pump', pumpMinRestartS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
+  pumpHoldS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
   nightStartHour: 'pump', nightEndHour: 'pump', levelStopPercent: 'levelLocal', levelLostStopS: 'level', levelConfirmS: 'level',
   xkcConfirmS: 'xkcLocal', xkcLowCm: 'pump', xkcHighCm: 'pump',
   heightCm: 'levelLocal', criticalLevelCm: 'levelLocal', minLevelCm: 'levelLocal', distanceMarginCm: 'levelLocal',
@@ -1233,7 +1232,7 @@ const SETTING_NEEDS = {
 // Which sub tab of Settings each setting is shown in (a setting not listed goes to General).
 const SETTING_GROUP = {
   pumpMode: 'pump', pumpAtNight: 'pump', xkcLowCm: 'pump', xkcHighCm: 'pump', minLevelCm: 'pump', criticalLevelCm: 'pump', levelStopPercent: 'pump', levelLostStopS: 'pump',
-  levelConfirmS: 'pump', nightStartHour: 'pump', nightEndHour: 'pump', pumpMinRunS: 'pump', pumpMinRestartS: 'pump',
+  levelConfirmS: 'pump', nightStartHour: 'pump', nightEndHour: 'pump', pumpHoldS: 'pump',
   pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
   heightCm: 'sensors', distanceMarginCm: 'sensors', filteredDistanceOffsetCm: 'sensors', radarDelayS: 'sensors', medianWindow: 'sensors',
   weatherDelayS: 'sensors', xkcConfirmS: 'sensors', remoteTimeoutS: 'sensors', remotePollS: 'remote',

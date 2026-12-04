@@ -36,8 +36,7 @@ namespace CE::Core
         int32_t weatherDelayS            = 30;   // seconds between temperature/humidity readings
 
         // Pump
-        int32_t pumpMinRunS              = 10;   // minimum time ON before a stop is accepted
-        int32_t pumpMinRestartS          = 10;   // minimum time OFF before the next start
+        int32_t pumpHoldS                = 10;   // minimum time ON before a stop is accepted, and OFF before the next start
         int32_t pumpMaxTimeOnM           = 20;   // max continuous run, then forced stop + cooldown
         int32_t pumpCooldownTimeM        = 60;   // lockout after a max on-time stop
         int32_t pumpMode                 = 1;    // how the pump is driven: see PumpDrive (0 by hand, 1 XKC, 2 level, 3 XKC with the level as backup)

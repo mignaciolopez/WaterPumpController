@@ -17,8 +17,7 @@ namespace CE::Core
             {"radarDelayS",              &Settings::radarDelayS,                1,   3600, "Seconds between distance readings."},
             {"medianWindow",             &Settings::medianWindow,               1,   15,   "Number of distance readings the median is taken over."},
             {"weatherDelayS",            &Settings::weatherDelayS,              2,   3600, "Seconds between temperature and humidity readings (a DHT sensor needs at least 2)."},
-            {"pumpMinRunS",              &Settings::pumpMinRunS,                0,   600,  "Minimum seconds the pump runs before a stop request is accepted."},
-            {"pumpMinRestartS",          &Settings::pumpMinRestartS,            0,   600,  "Minimum seconds the pump stays off before it may start again."},
+            {"pumpHoldS",                &Settings::pumpHoldS,                  0,   600,  "Minimum seconds the pump stays in its state (on or off) before a request to change it is accepted. Safety stops are never delayed."},
             {"pumpMaxTimeOnM",           &Settings::pumpMaxTimeOnM,             1,   240,  "Longest continuous run in minutes; then the pump is stopped and put on cooldown."},
             {"pumpCooldownTimeM",        &Settings::pumpCooldownTimeM,          1,   1440, "Minutes the pump is locked out after a maximum-run stop."},
             {"pumpMode",                 &Settings::pumpMode,                   0,   3,    "0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors and level together (needs xkcLowCm and xkcHighCm)."},
@@ -187,8 +186,8 @@ namespace CE::Core
     PumpConfig PumpConfigFrom(const Settings& settings)
     {
         PumpConfig config;
-        config.minRunTimeS         = settings.pumpMinRunS;
-        config.minRestartIntervalS = settings.pumpMinRestartS;
+        config.minRunTimeS         = settings.pumpHoldS;
+        config.minRestartIntervalS = settings.pumpHoldS;
         config.maxOnTimeS          = static_cast<uint32_t>(settings.pumpMaxTimeOnM) * 60;
         config.cooldownS           = static_cast<uint32_t>(settings.pumpCooldownTimeM) * 60;
         return config;

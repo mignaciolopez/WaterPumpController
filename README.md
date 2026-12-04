@@ -91,8 +91,8 @@ The setting **`pumpMode`** (also a selector in Settings > Pump) says who starts 
 | Situation | What happens |
 |---|---|
 | Pump has run `pumpMaxTimeOnM` minutes (default 20) | Forced stop, then **cooldown** for `pumpCooldownTimeM` minutes (default 60): no start until it ends. Also in manual mode |
-| Stop requested within `pumpMinRunS` (10 s) of starting | Refused (`PUMP_TOO_SOON`) so the pump does not cycle. Safety stops are never delayed |
-| Start requested within `pumpMinRestartS` (10 s) of stopping | Refused (`PUMP_TOO_SOON`) |
+| Stop requested within `pumpHoldS` (10 s) of starting | Refused (`PUMP_TOO_SOON`) so the pump does not cycle. Safety stops are never delayed |
+| Start requested within `pumpHoldS` (10 s) of stopping | Refused (`PUMP_TOO_SOON`) |
 | The high sensor sees water | Start refused (`HIGH_LEVEL`) and a running pump stops |
 | High sensor wet while the low one is dry | **Fault `sensorInconsistent`**: pump off. Usually the two sensors are swapped or one is broken. Clears by itself when the readings make sense |
 | Clock not synced yet (first ~30 s after boot) | **Fault `noTime`**: pump off. Clears by itself when the time arrives |
@@ -423,8 +423,7 @@ This table is generated from the firmware's own list.
 | `levelConfirmS` | 10 | 0..600 | Level modes: seconds the start or stop level must hold before the pump acts. 0 = at once. |
 | `nightStartHour` | 22 | 0..23 | Local hour the night starts (see pumpAtNight). |
 | `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |
-| `pumpMinRunS` | 10 | 0..600 | Minimum seconds the pump runs before a stop request is accepted. |
-| `pumpMinRestartS` | 10 | 0..600 | Minimum seconds the pump stays off before it may start again. |
+| `pumpHoldS` | 10 | 0..600 | Minimum seconds the pump stays in its state (on or off) before a request to change it is accepted. Safety stops are never delayed. |
 | `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run in minutes; then the pump is stopped and put on cooldown. |
 | `pumpCooldownTimeM` | 60 | 1..1440 | Minutes the pump is locked out after a maximum-run stop. |
 
@@ -514,7 +513,7 @@ that is not a firmware fault.
 | The pump does not start by itself | Check the mode (`pumpMode`), whether it is night with `pumpAtNight = 0`, a cooldown, a fault, and (on a pump board) that the sensor node answers |
 | `POST /api/v1/pump` answers `HIGH_LEVEL` | The high sensor reports water: the tank is full |
 | ... answers `PUMP_COOLDOWN` | The pump ran too long; wait for the cooldown (`pumpCooldownTimeM`). The log shows `Pump on cooldown: N min left` |
-| ... answers `PUMP_TOO_SOON` | Stop/start requested too soon after the last change; wait `pumpMinRunS` / `pumpMinRestartS` seconds |
+| ... answers `PUMP_TOO_SOON` | Stop/start requested too soon after the last change; wait `pumpHoldS` seconds |
 | Red LED, node lost | The sensor node does not answer: check its power, WiFi and the address in Settings > Sensors |
 | Level shows `null` | Not enough valid distance readings yet (needs `medianWindow` readings), or the sensor is not wired / out of range (3-450 cm), or it goes silent after an ordinary reading. See the blind zone note |
 | `weather` values are `null` | The DHT gave no valid reading yet (it needs about 2 s after power-up) or its last reading failed. Check the data wire and pull-up; the log shows `Weather read invalid` |

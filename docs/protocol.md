@@ -147,8 +147,7 @@ Same data object as the `settings.get` response.
 | `radarDelayS` | 1 | 1..3600 | Seconds between distance readings. |
 | `medianWindow` | 5 | 1..15 | Number of distance readings the median is taken over. |
 | `weatherDelayS` | 30 | 2..3600 | Seconds between temperature and humidity readings (a DHT sensor needs at least 2). |
-| `pumpMinRunS` | 10 | 0..600 | Minimum seconds the pump runs before a stop request is accepted. |
-| `pumpMinRestartS` | 10 | 0..600 | Minimum seconds the pump stays off before it may start again. |
+| `pumpHoldS` | 10 | 0..600 | Minimum seconds the pump stays in its state (on or off) before a request to change it is accepted. Safety stops are never delayed. |
 | `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run in minutes; then the pump is stopped and put on cooldown. |
 | `pumpCooldownTimeM` | 60 | 1..1440 | Minutes the pump is locked out after a maximum-run stop. |
 | `pumpMode` | 1 | 0..3 | 0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors and level together (needs xkcLowCm and xkcHighCm). |

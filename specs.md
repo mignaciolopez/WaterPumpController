@@ -178,7 +178,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 
 ### BR-003: Minimum times
 **Given** a pump that has just started or stopped
-**When** a stop is requested within `pumpMinRunS` seconds of starting, or a start within `pumpMinRestartS` seconds of stopping
+**When** a stop is requested within `pumpHoldS` seconds of starting, or a start within `pumpHoldS` seconds of stopping
 **Then** the request is refused with `PUMP_TOO_SOON`
 **And** a safety stop is never delayed
 
