@@ -39,7 +39,7 @@
 #include "adapters/sensors/AdcBattery.h"
 #include "adapters/sensors/DHTDevice.h"
 #include "adapters/sensors/XKC_Y23.h"
-#include "adapters/storage/SpiffsStore.h"
+#include "adapters/storage/NvsStore.h"
 #include "app/Controller.h"
 #include "app/Profile.h"
 #include "core/NetworkWatchdog.h"
@@ -99,7 +99,7 @@ namespace CE::App
 
         Core::LogBuffer _logBuffer;   // declared before _log, which fills it
         Adapters::EspLog _log;
-        Adapters::SpiffsStore _store;
+        Adapters::NvsStore _store;
         Adapters::EspPasswordHasher _hasher;
         Core::Auth _auth;             // the login of the web page
 

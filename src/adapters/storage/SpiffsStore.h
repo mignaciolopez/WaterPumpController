@@ -10,7 +10,7 @@
 
 namespace CE::Adapters
 {
-    /// IStore on SPIFFS: all values live in memory and in one small JSON file (/store.json).
+    /// IStore on SPIFFS (the old store: today it is only read once, to move its values to NvsStore): all values live in memory and in one small JSON file (/store.json).
     /// SetI64 and SetString only stage a value in memory; Commit() writes the file once, and only if something changed.
     /// (Writing the file takes a while on SPIFFS, so it must not happen once per key.)
     /// Safe to call from several tasks.
@@ -25,7 +25,11 @@ namespace CE::Adapters
 
         /// Mounts SPIFFS (formatting it on first use) and loads the stored values.
         /// A missing or unreadable file is not an error (starts empty). Returns false if the mount fails.
-        [[nodiscard]] bool Begin();
+        /// With `formatIfFailed` false a partition that cannot be mounted is left alone (nothing to read, nothing formatted).
+        [[nodiscard]] bool Begin(bool formatIfFailed = true);
+
+        /// Writes every value and text loaded or staged into `target` (staged, not committed).
+        void CopyTo(Core::IStore& target) const;
 
         bool GetI64(const char* key, int64_t& value) const override;
         bool SetI64(const char* key, int64_t value) override;

@@ -30,9 +30,9 @@ namespace CE::Adapters
         vSemaphoreDelete(_mutex);
     }
 
-    bool SpiffsStore::Begin()
+    bool SpiffsStore::Begin(const bool formatIfFailed)
     {
-        if (!SPIFFS.begin(true)) return false;
+        if (!SPIFFS.begin(formatIfFailed)) return false;
 
         Lock lock(_mutex);
         _values.clear();
@@ -56,6 +56,14 @@ namespace CE::Adapters
         _committed = _values;
         _committedTexts = _texts;
         return true;
+    }
+
+    void SpiffsStore::CopyTo(Core::IStore& target) const
+    {
+        Lock lock(_mutex);
+
+        for (const auto& [key, value] : _values) (void)target.SetI64(key.c_str(), value);
+        for (const auto& [key, value] : _texts) (void)target.SetString(key.c_str(), value);
     }
 
     bool SpiffsStore::GetI64(const char* key, int64_t& value) const

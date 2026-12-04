@@ -16,7 +16,7 @@ This document is the source of truth for architecture and rules. Changes to it n
   Adafruit DHT sensor library and Adafruit Unified Sensor are used by the DHT weather adapter. From the ESP32 core: ESPmDNS (the
   `<name>.local` names), Update and HTTPClient (firmware updates, polling the sensor node) and mbedTLS (the password hash).
   Removed: WiFiManager, NewPing (the old HC-SR04 driver is gone; A02YYUW_PWM/A02YYUW_UART replace it).
-- **Storage:** SPIFFS, behind the `IStore` port
+- **Storage:** NVS (the flash key/value partition), behind the `IStore` port; keys over 15 characters are shortened by `Core::NvsKey`
 - **Time:** SNTP (ESP-IDF), behind the `IClock` port
 - **Supported profiles:** ESP32 (`esp32u-devkit`, `esp32-devkit-v1`) and ESP32-C3 (`esp32-c3-supermini`, the sensor node). One profile
   per environment, chosen with a `PROFILE_*` flag (`app/ActiveProfile.h`); every part of a profile is optional (`kNoPin` / `None`).
@@ -209,7 +209,7 @@ Full specification lives in `docs/protocol.md`.
 1. Add `[env:native]`, `core/ports`, fakes, and `PumpController` with tests
 2. `LevelFilter`, `Settings` field table, rules, `Tank`
 3. Codec + `docs/protocol.md` with tests
-4. Adapters (drivers, SPIFFS, SNTP, network, WebSocket, ping watchdog rule)
+4. Adapters (drivers, NVS, SNTP, network, WebSocket, ping watchdog rule)
 5. Composition root and `profiles/esp32u-devkit`
 6. Remove old `services/`, `os/`, `domain/` code and unused libraries
 Each step is a separate commit on a dedicated branch.
