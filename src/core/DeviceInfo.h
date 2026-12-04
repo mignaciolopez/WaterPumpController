@@ -70,6 +70,8 @@ namespace CE::Core
         bool timeSynced = false;
         uint32_t uptimeS = 0;
         std::string hostname;      // the name it answers to on the network, without ".local" (empty = none)
+        std::string hostnameDefault;   // the name of this firmware (its profile), without ".local"
+        std::string hostnameNext;      // the name it will answer to after the next restart, when that is not the one in use (empty = the same)
         std::string resetReason;            // why it last restarted: "poweron", "software", "panic", ...
         uint32_t freeHeap = 0;
         uint32_t minFreeHeap = 0;           // the lowest free heap since start

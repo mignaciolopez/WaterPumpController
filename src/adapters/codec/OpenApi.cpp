@@ -167,7 +167,7 @@ namespace CE::Adapters::OpenApi
                 put["operationId"] = "setRemote";
                 put["tags"].add("meta");
                 put["summary"] = "Set the sensor node";
-                put["description"] = "Takes the level, weather and XKC states from the device at this IPv4 address or name (Tanque.local); empty stops using one. Saved. While the node cannot be reached the pump is stopped and kept off. See features.remote in /info.";
+                put["description"] = "Takes the level, weather and XKC states from the device at this IPv4 address or name (WaterTank.local); empty stops using one. Saved. While the node cannot be reached the pump is stopped and kept off. See features.remote in /info.";
                 RequestBody(put, "RemoteRequest", "The address of the sensor node");
                 const JsonObject responses = put["responses"].to<JsonObject>();
                 JsonResponse(responses, "200", "Saved", "Ok");
@@ -176,6 +176,21 @@ namespace CE::Adapters::OpenApi
                 JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
                 JsonResponse(responses, "422", "The address is not an IPv4 address or a valid name (INVALID_VALUE)", "Error");
                 JsonResponse(responses, "500", "The address could not be saved (INTERNAL)", "Error");
+            }
+            {
+                const JsonObject put = paths["/hostname"]["put"].to<JsonObject>();
+                put["operationId"] = "setHostname";
+                put["tags"].add("meta");
+                put["summary"] = "Set the name on the network";
+                put["description"] = "The name the device answers to as name.local. Saved now, used after the next restart (see hostnameNext in /info); empty goes back to the default (hostnameDefault).";
+                RequestBody(put, "HostnameRequest", "The new name");
+                const JsonObject responses = put["responses"].to<JsonObject>();
+                JsonResponse(responses, "200", "Saved", "Ok");
+                JsonResponse(responses, "400", "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)", "Error");
+                JsonResponse(responses, "404", "This device has no network name (NOT_AVAILABLE)", "Error");
+                JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
+                JsonResponse(responses, "422", "Not a valid name: 1 to 63 letters, digits or hyphens, not starting or ending with a hyphen (INVALID_VALUE)", "Error");
+                JsonResponse(responses, "500", "It could not be saved (INTERNAL)", "Error");
             }
             {
                 const JsonObject get = paths["/remote/settings"]["get"].to<JsonObject>();
@@ -306,6 +321,7 @@ namespace CE::Adapters::OpenApi
             RequireLogin(paths, "/log", "get");
             RequireLogin(paths, "/restart", "post");
             RequireLogin(paths, "/remote", "put");
+            RequireLogin(paths, "/hostname", "put");
             RequireLogin(paths, "/wifi", "put");
             RequireLogin(paths, "/firmware", "post");
         }
@@ -569,6 +585,8 @@ namespace CE::Adapters::OpenApi
             Property(d, "uptimeS", "integer", "Seconds since the last start.");
             Property(d, "resetReason", "string", "Why it last restarted: poweron, software, panic, taskWatchdog, brownout...");
             Property(d, "hostname", "string", "The name it answers to on the network, without .local. Left out when it has none.");
+            Property(d, "hostnameDefault", "string", "The name of this firmware, without .local.");
+            Property(d, "hostnameNext", "string", "The name it will have after the next restart. Only when it is not the one in use.");
             Property(d, "freeHeap", "integer", "Free memory in bytes.");
             Property(d, "minFreeHeap", "integer", "The lowest free memory in bytes since the last start.");
         }
@@ -646,6 +664,15 @@ namespace CE::Adapters::OpenApi
             Property(h, "ageS", "integer", "Seconds since it was read. Only when fresh.");
             Property(h, "settings", "object", "The sensor settings of the node by name (as in Settings). Only when known.");
 
+            const JsonObject host = schemas["HostnameRequest"].to<JsonObject>();
+            host["type"] = "object";
+            host["additionalProperties"] = false;
+            Required(host, {"hostname"});
+            const JsonObject hp = host["properties"].to<JsonObject>()["hostname"].to<JsonObject>();
+            hp["type"] = "string";
+            hp["maxLength"] = 63;
+            hp["description"] = "Letters, digits and hyphens, without .local; empty for the default name.";
+
             const JsonObject request = schemas["RemoteRequest"].to<JsonObject>();
             request["type"] = "object";
             request["additionalProperties"] = false;
@@ -654,7 +681,7 @@ namespace CE::Adapters::OpenApi
             const JsonObject address = r["address"].to<JsonObject>();
             address["type"] = "string";
             address["maxLength"] = 15;
-            address["description"] = "An IPv4 address such as 192.168.100.50, a name such as Tanque.local, or empty for none.";
+            address["description"] = "An IPv4 address such as 192.168.100.50, a name such as WaterTank.local, or empty for none.";
         }
 
         void BuildLog(const JsonObject schemas)

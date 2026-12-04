@@ -6,6 +6,15 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ## [Unreleased]
 
+### Added
+- The name the device answers to can be changed: Settings > Network, *Name on the network* (or `PUT /api/v1/hostname`, with a login). It is kept in flash and used after a restart; `GET /api/v1/info` shows `device.hostnameDefault` and, while a new name waits for the restart, `device.hostnameNext`.
+
+### Changed
+- The default names are now `Pump.local` (pump board, was `Bomba.local`) and `WaterTank.local` (sensor node, was `Tanque.local`). A device that has a name saved is not affected; a pump board that has the sensor node as `Tanque.local` must be told the new name (Settings > Sensors).
+
+### Removed
+- The `example-sensor-node` environment and its profile (`ExampleSensorNode.h`).
+
 ## [1.1.1] - 2026-12-04
 
 ### Changed

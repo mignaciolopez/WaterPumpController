@@ -6,7 +6,7 @@ This document is the source of truth for architecture and rules. Changes to it n
 
 ## Tech Stack
 - **Target:** ESP32 and ESP32-C3 boards (any with FreeRTOS via a device profile). Profiles in use: `esp32u-devkit` and `esp32-devkit-v1`
-  (pump boards), `esp32-c3-supermini` (the sensor node) and `example-sensor-node` (an example, not for production).
+  (pump boards) and `esp32-c3-supermini` (the sensor node).
 - **Build:** PlatformIO, official `espressif32` platform (6.13, Arduino core 2.0.17, GCC 8.4), Arduino framework.
   Language standard: **C++17** (`-std=gnu++17`), the same for the ESP32 build and the native tests.
   Moving to a newer standard requires switching platform (pioarduino) and needs approval.
@@ -54,7 +54,7 @@ src/
     Firmware         builds the adapters, owns the tasks (control, sensor, network)
     Profile          per-device pins, distance sensor type (A02YYUW_PWM or A02YYUW_UART), battery pin and divider, hostname,
                      credentials, network setup; ProfileCheck refuses an invalid one at start
-    profiles/        one header per device (Esp32UDevKit.h, Esp32DevKitV1.h, Esp32C3SuperMini.h, ExampleSensorNode.h); pins are
+    profiles/        one header per device (Esp32UDevKit.h, Esp32DevKitV1.h, Esp32C3SuperMini.h); pins are
                      commented with the part they belong to
     (main.cpp creates Firmware with a profile)
 web/index.html     The whole web page (embedded in the firmware; English and Spanish)

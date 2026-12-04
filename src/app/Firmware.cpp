@@ -226,7 +226,9 @@ namespace CE::App
             _wifi.SetCredentials(savedWifi);
             _wifiSaved = true;
         }
-        _wifi.SetHostname(_profile.hostname != nullptr ? _profile.hostname : "");
+        _hostname = Core::LoadHostname(_store);                      // the name the owner chose, or the profile's
+        if (_hostname.empty()) _hostname = _profile.hostname != nullptr ? _profile.hostname : "";
+        _wifi.SetHostname(_hostname);
         _wifi.SetModemSleep(_profile.wifiModemSleep);
         _log.Log(Core::LogLevel::Info, kTag, (std::string("Power: CPU ") + std::to_string(getCpuFrequencyMhz()) + " MHz, WiFi radio " + (_profile.wifiModemSleep ? "sleeps between beacons" : "always listening")).c_str());
         _wifi.Begin();
@@ -241,6 +243,7 @@ namespace CE::App
                       [this](const Core::WifiCredentials& credentials) { return ApplyWifi(credentials); });
         _ota.SetPrepare([this] { return PrepareForUpdate(); });
         _rest.SetRestart([this] { return RequestRestart(); });
+        _rest.SetHostnameApply([this](const std::string& hostname) { return ApplyHostname(hostname); });
         _rest.SetActivityAsk([this](const uint32_t holdS) { _activity.Ask(millis(), holdS * 1000); });   // a pump board says its pump is on (or off)
         _ota.SetOnInstalled([this] { _restartAtMs = std::max<uint32_t>(1, millis() + kRestartAfterUpdateMs); });
         if (_remoteSensors)
@@ -412,6 +415,14 @@ namespace CE::App
             _log.Log(Core::LogLevel::Warn, kTag, ("This chip cannot run at " + std::to_string(wanted) + " MHz: staying at " + std::to_string(getCpuFrequencyMhz()) + " MHz").c_str());
     }
 
+    // The name is kept now and used after the next restart: the name is announced when WiFi starts.
+    Core::ErrorCode Firmware::ApplyHostname(const std::string& hostname)
+    {
+        if (!_profile.network) return Core::ErrorCode::NotAvailable;
+        if (!hostname.empty() && !Core::IsValidHostname(hostname)) return Core::ErrorCode::InvalidValue;
+        return Core::SaveHostname(_store, hostname) ? Core::ErrorCode::None : Core::ErrorCode::Internal;
+    }
+
     Core::ErrorCode Firmware::ApplyRemote(const std::string& address)
     {
         if (!_remoteSensors) return Core::ErrorCode::NotAvailable;
@@ -568,7 +579,10 @@ namespace CE::App
         Core::DeviceInfo info;
         info.firmware = Adapters::EspFirmware::Read();
         Adapters::EspFirmware::FillRuntime(info);
-        info.hostname = _profile.hostname != nullptr ? _profile.hostname : "";
+        info.hostname = _hostname;
+        info.hostnameDefault = _profile.hostname != nullptr ? _profile.hostname : "";
+        info.hostnameNext = Core::LoadHostname(_store);
+        if (info.hostnameNext.empty()) info.hostnameNext = info.hostnameDefault;
         info.update = ReadUpdateStatus();
         const Core::XkcState xkc = _controller->Xkc();
         info.features.pump = _controller->HasPump();

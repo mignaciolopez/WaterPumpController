@@ -8,9 +8,6 @@ namespace CE::App { inline constexpr const Profile& kActiveProfile = kEsp32C3Sup
 #elif defined(PROFILE_ESP32_DEVKIT_V1)
 #include "app/profiles/Esp32DevKitV1.h"
 namespace CE::App { inline constexpr const Profile& kActiveProfile = kEsp32DevKitV1; }
-#elif defined(PROFILE_EXAMPLE_SENSOR_NODE)
-#include "app/profiles/ExampleSensorNode.h"
-namespace CE::App { inline constexpr const Profile& kActiveProfile = kExampleSensorNode; }
 #else
 #include "app/profiles/Esp32UDevKit.h"
 namespace CE::App { inline constexpr const Profile& kActiveProfile = kEsp32UDevKit; }

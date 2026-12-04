@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 665" width="960" height="665" role="img" aria-labelledby="t d">
-<title id="t">ESP32-C3 SuperMini sensor node wiring (Tanque.local)</title>
+<title id="t">ESP32-C3 SuperMini sensor node wiring (WaterTank.local)</title>
 <desc id="d">The SuperMini with two XKC_Y23 sensors, a DHT11 and an A02YYUW distance sensor on the left, and the battery divider on GPIO 1 on the right.</desc>
 <style>
   :root { --bg:#ffffff; --fg:#1f2328; --muted:#656d76; --box:#f6f8fa; --boxline:#8c959f; --board:#e6f4ea; --boardline:#2da44e;
@@ -26,7 +26,7 @@
 <rect width="100%" height="100%" fill="var(--bg)"/>
 <rect class="board" x="380" y="60" width="200" height="520" rx="10"/>
 <text class="t" x="480.0" y="88" text-anchor="middle">ESP32-C3 SuperMini</text>
-<text class="s" x="480.0" y="106" text-anchor="middle">Tanque.local - sensor node</text>
+<text class="s" x="480.0" y="106" text-anchor="middle">WaterTank.local - sensor node</text>
 <text class="s" x="480.0" y="544" text-anchor="middle">USB-C: console, power, first flash</text>
 <text class="s" x="480.0" y="560" text-anchor="middle">(hold BOOT while plugging in the first time)</text>
 <text class="p" x="392" y="114" text-anchor="start">3V3</text>

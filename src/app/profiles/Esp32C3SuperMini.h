@@ -47,7 +47,7 @@ namespace CE::App
         /* wifiPassword   */ WIFI_PASS,
         /* ntpServer      */ "pool.ntp.org",
         /* httpPort       */ 80,
-        /* hostname       */ "Tanque",     // reachable as Tanque.local (mDNS)
+        /* hostname       */ "WaterTank",  // reachable as WaterTank.local (mDNS); the owner can choose another name in Settings, Network
         /* batteryPin    */ 1,                     // GPIO 1 (ADC1): the battery through two 100 kOhm resistors (R1 to the battery +, R2 to GND)
         /* batteryDividerRatio */ 2.0f,           // (100k + 100k) / 100k
         /* wifiModemSleep */ true,                // battery and solar powered: the radio sleeps between beacons

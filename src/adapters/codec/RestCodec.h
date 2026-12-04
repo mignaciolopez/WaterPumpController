@@ -45,6 +45,9 @@ namespace CE::Adapters::RestCodec
     /// {"address":"192.168.100.50"}: the sensor node to take sensor data from (empty = none).
     Core::ErrorCode DecodeRemoteBody(const char* body, size_t length, std::string& address);
 
+    /// Reads {"hostname": "..."}: a valid hostname (letters, digits, hyphens), or empty for the default.
+    Core::ErrorCode DecodeHostnameBody(const char* body, size_t length, std::string& hostname);
+
     /// The link to the sensor node.
     std::string EncodeRemote(const Core::RemoteStatus& status);
 

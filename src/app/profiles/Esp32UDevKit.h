@@ -50,7 +50,7 @@ namespace CE::App
         /* wifiPassword   */ WIFI_PASS,
         /* ntpServer      */ "pool.ntp.org",
         /* httpPort       */ 80,
-        /* hostname       */ "Bomba",     // reachable as Bomba.local (mDNS)
+        /* hostname       */ "Pump",      // reachable as Pump.local (mDNS); the owner can choose another name in Settings, Network
         /* batteryPin    */ kNoPin,                // no battery on this device
         /* batteryDividerRatio */ 1.0f,
         /* wifiModemSleep */ false,               // mains powered: the radio listens all the time (it answers fastest)

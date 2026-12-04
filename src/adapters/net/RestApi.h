@@ -62,6 +62,10 @@ namespace CE::Adapters
         /// back to the idle pace at once): a pump board says it in every request it makes to this node.
         void SetActivityAsk(std::function<void(uint32_t)> ask) { _activityAsk = std::move(ask); }
 
+        /// What PUT /api/v1/hostname does with a new name (the composition root keeps it for the next restart). Without one the route
+        /// answers NOT_AVAILABLE.
+        void SetHostnameApply(std::function<Core::ErrorCode(const std::string&)> apply) { _hostnameApply = std::move(apply); }
+
         /// What POST /api/v1/restart does (the composition root restarts the device, after the answer is sent).
         void SetRestart(std::function<Core::ErrorCode()> restart) { _restart = std::move(restart); }
 
@@ -89,6 +93,7 @@ namespace CE::Adapters
         static esp_err_t OnRestart(httpd_req_t* req);
         static esp_err_t OnRemotePut(httpd_req_t* req);
         static esp_err_t OnWifiPut(httpd_req_t* req);
+        static esp_err_t OnHostnamePut(httpd_req_t* req);
         static esp_err_t OnLogin(httpd_req_t* req);
         static esp_err_t OnLogout(httpd_req_t* req);
         static esp_err_t OnSession(httpd_req_t* req);
@@ -117,6 +122,7 @@ namespace CE::Adapters
         std::function<Core::RemoteStatus()> _remoteStatus;
         std::function<Core::RemoteSettingsView(bool)> _remoteSettings;
         std::function<void(uint32_t)> _activityAsk;
+        std::function<Core::ErrorCode(const std::string&)> _hostnameApply;
         std::function<Core::ErrorCode()> _restart;
         std::function<Core::ErrorCode(const std::string&)> _remoteApply;
         std::function<Core::ErrorCode(const Core::WifiCredentials&)> _wifiApply;

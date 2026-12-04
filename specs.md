@@ -101,7 +101,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **So that** I need no app and no IP address
 **Acceptance Criteria:**
 - The page is served by the board; Status and Guide are visible without login; the top bar stays visible while scrolling
-- Each board answers to a name (`Bomba.local`, `Tanque.local`, ...)
+- Each board answers to a name (`Pump.local`, `WaterTank.local`, ...) that the owner can change (BR-020)
 - The page is in English and Spanish and shows only what the device has
 - Values update live; with no answer for a second a large red bar says the device is not connected, and the page reconnects by itself
 
@@ -250,6 +250,13 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **And** Power in is 5 V only and goes through a fuse, a TVS diode and a Schottky diode to the charger; the ESP's 3V3 feed has a jumper to pull before plugging the ESP's USB in
 **And** mains is never on the PCB: the relay is a module outside the box
 **And** every unused port has a screw cap, the connectors are on the bottom face and there is a breather vent
+
+### BR-020: Name on the network
+**Given** a device with a network
+**When** the owner saves a name in Settings > Network (or `PUT /api/v1/hostname`) while logged in
+**Then** the device keeps it in flash and announces `<name>.local` after the next restart; until then it keeps the name in use, and `GET /api/v1/info` shows both (`hostname`, `hostnameNext`)
+**And** the name is 1 to 63 letters, digits or hyphens, not starting or ending with a hyphen; empty goes back to the profile's default
+**So that** two devices of the same kind can have different names
 
 ### BR-007: Sensor node lost
 **Given** a pump board with a sensor node address
@@ -514,7 +521,7 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 
 ### DEC-011: Names instead of addresses
 **Date:** 12/02/2026
-**Decision:** Boards announce `<hostname>.local` with mDNS (`Bomba`, `Esp32`, `Tanque`); the sensor node can be set by name
+**Decision:** Boards announce `<hostname>.local` with mDNS (by default `Pump` and `WaterTank`); the sensor node can be set by name
 **Rationale:** No DNS server is needed and it works on phones and PCs (commit 5379865)
 
 ### DEC-012: Login without HTTPS
@@ -566,3 +573,8 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 **Date:** 12/04/2026
 **Decision:** Each sensor connects to the box through its own named panel-mount M12 A-coded 4-pin connector (3V3, GND, signals; 3 terminal positions for the XKC and the DHT, 4 for the radar), power through M8 2-pin or a barrel plug (both footprints, one soldered), the relay through an M8 3-pin, the RGB LED on a 4-position terminal, the battery on a 2-position terminal or a Micro JST 1.25 mm socket. Everything runs at 3.3 V: a TP4056, an MT3608 and a Mini560 plug into sockets on both boards and make the 3.3 V from the power input or the battery. One PCB design is made in two variants (SuperMini and ESP32-U), with the parts a profile does not need left unsoldered. The earlier RJ45 terminal link between two boards is dropped
 **Rationale:** A sealed connector keeps the box rating and lets a sensor be swapped without opening it; a fixed pin to port map keeps the profiles simple (see the ExternalBox section of the README)
+
+### DEC-022: The name is a stored text, used after a restart
+**Date:** 12/04/2026
+**Decision:** The profile's names are now `Pump` (pump board) and `WaterTank` (sensor node); the owner can choose another name in Settings > Network. It is not one of the numeric settings (it is text, like the WiFi and the sensor node address): it has its own endpoint, `PUT /api/v1/hostname`, and is kept in flash under `net.host`. It takes effect at the next restart, because the name is announced when WiFi starts
+**Rationale:** Two devices of the same kind need different names, and a restart is acceptable; changing the name while running would mean restarting the mDNS responder under a client

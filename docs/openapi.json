@@ -439,7 +439,7 @@
           "meta"
         ],
         "summary": "Set the sensor node",
-        "description": "Takes the level, weather and XKC states from the device at this IPv4 address or name (Tanque.local); empty stops using one. Saved. While the node cannot be reached the pump is stopped and kept off. See features.remote in /info.",
+        "description": "Takes the level, weather and XKC states from the device at this IPv4 address or name (WaterTank.local); empty stops using one. Saved. While the node cannot be reached the pump is stopped and kept off. See features.remote in /info.",
         "requestBody": {
           "required": true,
           "description": "The address of the sensor node",
@@ -504,6 +504,104 @@
           },
           "500": {
             "description": "The address could not be saved (INTERNAL)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the session ended (UNAUTHORIZED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/hostname": {
+      "put": {
+        "operationId": "setHostname",
+        "tags": [
+          "meta"
+        ],
+        "summary": "Set the name on the network",
+        "description": "The name the device answers to as name.local. Saved now, used after the next restart (see hostnameNext in /info); empty goes back to the default (hostnameDefault).",
+        "requestBody": {
+          "required": true,
+          "description": "The new name",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostnameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This device has no network name (NOT_AVAILABLE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not a valid name: 1 to 63 letters, digits or hyphens, not starting or ending with a hyphen (INVALID_VALUE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "It could not be saved (INTERNAL)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1976,6 +2074,14 @@
                 "type": "string",
                 "description": "The name it answers to on the network, without .local. Left out when it has none."
               },
+              "hostnameDefault": {
+                "type": "string",
+                "description": "The name of this firmware, without .local."
+              },
+              "hostnameNext": {
+                "type": "string",
+                "description": "The name it will have after the next restart. Only when it is not the one in use."
+              },
               "freeHeap": {
                 "type": "integer",
                 "description": "Free memory in bytes."
@@ -2200,6 +2306,20 @@
           }
         }
       },
+      "HostnameRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hostname"
+        ],
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "maxLength": 63,
+            "description": "Letters, digits and hyphens, without .local; empty for the default name."
+          }
+        }
+      },
       "RemoteRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -2210,7 +2330,7 @@
           "address": {
             "type": "string",
             "maxLength": 15,
-            "description": "An IPv4 address such as 192.168.100.50, a name such as Tanque.local, or empty for none."
+            "description": "An IPv4 address such as 192.168.100.50, a name such as WaterTank.local, or empty for none."
           }
         }
       },

@@ -14,7 +14,8 @@ request/response calls. Nothing is pushed to the client; for live updates use th
 | `PUT` | `/api/v1/settings` | `{"minLevelCm":90,...}` | Change one or more settings (atomic) |
 | `POST` | `/api/v1/restart` | `{}` | Restarts the device about 1.5 s after the answer (the pump is switched off by the restart) |
 | `GET` | `/api/v1/remote` | - | The sensor node this device takes sensor data from: address, whether it answers, last answer, last error |
-| `PUT` | `/api/v1/remote` | `{"address":"192.168.100.50"}` (or a name: `"Tanque.local"`) | Sets (or, empty, clears) the sensor node. `404 NOT_AVAILABLE` on a device that cannot have one |
+| `PUT` | `/api/v1/hostname` | `{"hostname":"garden-pump"}` (letters, digits, hyphens; empty = the default) | Needs a login. Saves the name the device answers to as `garden-pump.local`; it is used after the next restart (`GET /info`: `device.hostnameNext`). `404 NOT_AVAILABLE` on a device with no network, `422 INVALID_VALUE` for a bad name |
+| `PUT` | `/api/v1/remote` | `{"address":"192.168.100.50"}` (or a name: `"WaterTank.local"`) | Sets (or, empty, clears) the sensor node. `404 NOT_AVAILABLE` on a device that cannot have one |
 | `GET` | `/api/v1/remote/settings` | - | The sensor node's sensor settings as this device holds them (`?refresh=1` reads them again from the node). `404 NOT_AVAILABLE` on a device that cannot have a node |
 | `GET` | `/api/v1/wifi` | - | The WiFi connection (network, address, signal; never the password) |
 | `PUT` | `/api/v1/wifi` | `{"ssid":"..","password":".."}` | Tries another network; kept if it connects in 30 s, otherwise reverted |

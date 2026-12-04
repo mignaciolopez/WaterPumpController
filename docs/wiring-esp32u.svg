@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-labelledby="t d">
-<title id="t">ESP32-U pump board wiring (Bomba.local)</title>
+<title id="t">ESP32-U pump board wiring (Pump.local)</title>
 <desc id="d">The ESP-32U DevKit with the pump relay module on GPIO 25 and the RGB status LED on GPIO 32, 33 and 22. The sensors are on another board.</desc>
 <style>
   :root { --bg:#ffffff; --fg:#1f2328; --muted:#656d76; --box:#f6f8fa; --boxline:#8c959f; --board:#e6f4ea; --boardline:#2da44e;
@@ -26,7 +26,7 @@
 <rect width="100%" height="100%" fill="var(--bg)"/>
 <rect class="board" x="380" y="60" width="200" height="360" rx="10"/>
 <text class="t" x="480.0" y="88" text-anchor="middle">ESP-32U DevKit</text>
-<text class="s" x="480.0" y="106" text-anchor="middle">Bomba.local - pump board</text>
+<text class="s" x="480.0" y="106" text-anchor="middle">Pump.local - pump board</text>
 <text class="s" x="480.0" y="384" text-anchor="middle">micro-USB (CP2102): power, console,</text>
 <text class="s" x="480.0" y="400" text-anchor="middle">flashing. External antenna on U.FL.</text>
 <text class="p" x="392" y="134" text-anchor="start">GND</text>
@@ -104,7 +104,7 @@
 <text x="492.0" y="462" text-anchor="start">No sensors on this board</text>
 <polyline class="dash" points="480.0,430 480.0,490"/>
 <rect class="box" x="360" y="490" width="240" height="46" rx="6"/>
-<text x="480.0" y="510" text-anchor="middle">Sensor node (Tanque.local)</text>
+<text x="480.0" y="510" text-anchor="middle">Sensor node (WaterTank.local)</text>
 <text class="s" x="480.0" y="526" text-anchor="middle">WiFi: level, weather, XKC states</text>
 <text class="s" x="480" y="552" text-anchor="middle">Dashed: not a wire (WiFi, mains). Red: supply. Grey: GND. Blue: signal.</text>
 </svg>

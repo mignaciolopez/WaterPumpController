@@ -468,4 +468,46 @@ TEST(RestCodecLoginTest, TheNewErrorsMapToTheRightHttpStatus)
     EXPECT_STREQ(ErrorCodeName(ErrorCode::TooManyAttempts), "TOO_MANY_ATTEMPTS");
 }
 
+TEST(RestCodecHostnameTest, ReadsAValidNameOrAnEmptyOne)
+{
+    std::string name = "old";
+    const std::string valid = R"({"hostname":"garden-pump"})";
+    ASSERT_EQ(DecodeHostnameBody(valid.c_str(), valid.size(), name), ErrorCode::None);
+    EXPECT_EQ(name, "garden-pump");
+
+    const std::string empty = R"({"hostname":""})";
+    ASSERT_EQ(DecodeHostnameBody(empty.c_str(), empty.size(), name), ErrorCode::None);
+    EXPECT_EQ(name, "");
+}
+
+TEST(RestCodecHostnameTest, RefusesAnythingElse)
+{
+    std::string name = "keep";
+    auto decode = [&](const std::string& body) { return DecodeHostnameBody(body.c_str(), body.size(), name); };
+
+    EXPECT_EQ(decode("not json"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode(R"({"hostname":5})"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode("{}"), ErrorCode::BadRequest);
+    EXPECT_EQ(decode(R"({"hostname":"a","other":1})"), ErrorCode::UnknownField);
+    EXPECT_EQ(decode(R"({"hostname":"pump.local"})"), ErrorCode::InvalidValue);
+    EXPECT_EQ(decode(R"({"hostname":"-pump"})"), ErrorCode::InvalidValue);
+    EXPECT_EQ(decode(R"({"hostname":"bad name"})"), ErrorCode::InvalidValue);
+    EXPECT_EQ(name, "keep");                                  // nothing was taken
+}
+
+TEST(RestCodecHostnameTest, TheInfoSaysTheDefaultAndTheNameAfterTheNextRestartOnlyWhenItDiffers)
+{
+    DeviceInfo info;
+    info.hostname = "Pump";
+    info.hostnameDefault = "Pump";
+    info.hostnameNext = "Pump";
+    auto doc = Parse(EncodeInfo(info));
+    EXPECT_STREQ(doc["device"]["hostnameDefault"], "Pump");
+    EXPECT_TRUE(doc["device"]["hostnameNext"].isNull());      // the same name: nothing is pending
+
+    info.hostnameNext = "garden-pump";
+    doc = Parse(EncodeInfo(info));
+    EXPECT_STREQ(doc["device"]["hostnameNext"], "garden-pump");
+}
+
 #include "../support/Main.h"

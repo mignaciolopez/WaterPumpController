@@ -95,7 +95,7 @@ TEST(OpenApiDocumentTest, DescribesExactlyTheEndpointsTheDeviceServes)
             operations.insert(std::string(method.key().c_str()) + " " + path.key().c_str());
 
     const std::set<std::string> expected = {"get /state", "get /settings", "put /settings", "post /pump", "post /login", "post /logout", "get /session", "post /password",
-                                            "get /openapi.json", "get /info", "get /log", "post /firmware", "get /wifi", "put /wifi", "get /remote", "put /remote", "get /remote/settings", "post /restart"};
+                                            "get /openapi.json", "get /info", "get /log", "post /firmware", "get /wifi", "put /wifi", "get /remote", "put /remote", "put /hostname", "get /remote/settings", "post /restart"};
     EXPECT_EQ(operations, expected);
 }
 

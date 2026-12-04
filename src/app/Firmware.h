@@ -40,6 +40,7 @@
 #include "adapters/sensors/DHTDevice.h"
 #include "adapters/sensors/XKC_Y23.h"
 #include "adapters/storage/NvsStore.h"
+#include "core/HostnameConfig.h"
 #include "core/Pace.h"
 #include "app/Controller.h"
 #include "app/Profile.h"
@@ -84,6 +85,7 @@ namespace CE::App
         // The sensor node's address, changed from the web page: the HTTP task hands it over, the control task switches to it.
         Core::ErrorCode RequestRestart();
         Core::ErrorCode ApplyRemote(const std::string& address);
+        Core::ErrorCode ApplyHostname(const std::string& hostname);
         void ApplyCpuSpeed();
         Core::RemoteStatus ReadRemoteStatus();
         void UpdatePace();
@@ -153,6 +155,7 @@ namespace CE::App
         // Copies of settings other tasks need; written by the control task only.
         std::atomic<uint32_t> _sensorDelayMs{1000};
         std::atomic<uint32_t> _xkcReadMs{2000};
+        std::string _hostname;                         // the name in use: the one chosen, or the profile's (set once at start)
         std::atomic<bool> _active{false};              // the pump is on, or a pump board that has it asked this device to read at that pace
         std::atomic<bool> _pumpOn{false};              // this device's own pump is on
         std::atomic<uint32_t> _answersAtActive{0};     // how many answers the sensor node had given when the pump went on

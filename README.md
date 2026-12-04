@@ -52,7 +52,7 @@ page, a **REST API** and a **WebSocket** over WiFi, and update themselves over W
 - **Stores** its settings and the pump state in flash, so the cooldown survives a reboot.
 - **Watches the network:** it pings the router, reconnects WiFi and restarts the board as a last resort. The pump logic does not
   depend on the network, except that the time limits need the clock.
-- **Answers to a name** (`Bomba.local`, `Tanque.local`, ...) with mDNS, so the address does not have to be remembered.
+- **Answers to a name** (`Pump.local`, `WaterTank.local`, ...) with mDNS, so the address does not have to be remembered. The name can be changed in Settings > Network.
 
 ## The devices
 
@@ -60,10 +60,8 @@ Each PlatformIO environment builds one **profile** (`src/app/profiles/`): which 
 
 | Environment | Role | Name | What it has |
 |---|---|---|---|
-| `esp32u-devkit` | Pump board | `Bomba.local` | Relay (GPIO 25), status LED (32 / 33 / 22). Takes the sensors from the node |
-| `esp32-devkit-v1` | Pump board (a second ESP32 DevKit V1) | `Esp32.local` | Same as the above, plus the battery on GPIO 34 (divider ratio 2) |
-| `esp32-c3-supermini` | Sensor node | `Tanque.local` | XKC_Y23 low / high (GPIO 3 / 4), A02YYUW (trigger 6, echo 7), DHT11 (GPIO 5), battery on GPIO 1 (divider ratio 2). No relay |
-| `example-sensor-node` | Example, not for production | `Sensores.local` | Sensors only on an ESP32 DevKit (GPIO 26, 27, 19, 18, 21) and the LED |
+| `esp32u-devkit` | Pump board | `Pump.local` | Relay (GPIO 25), status LED (32 / 33 / 22). Takes the sensors from the node |
+| `esp32-c3-supermini` | Sensor node | `WaterTank.local` | XKC_Y23 low / high (GPIO 3 / 4), A02YYUW (trigger 6, echo 7), DHT11 (GPIO 5), battery on GPIO 1 (divider ratio 2). No relay |
 
 Every part is optional in a profile: a pin of `kNoPin` (or a sensor type of `None`) means the board does not have it, and everything
 that depends on it is left out (see [Profiles](#profiles-choosing-what-a-board-has)). `GET /api/v1/info` carries a `features`
@@ -150,7 +148,7 @@ fails, the level becomes unknown (`null`); in the XKC mode the pump keeps workin
 
 A board whose profile has `remoteSensors` (the pump boards do) can take the **water level, the weather and the XKC states** from
 another device, the *sensor node*. In **Settings > Sensors > Sensor node** enter the node's IPv4 address or its name
-(`Tanque.local`) and press Save. The address is kept in flash.
+(`WaterTank.local`) and press Save. The address is kept in flash.
 
 - The board asks the node's `GET /api/v1/state` every `remotePollIdleS` seconds while the pump is off (default 30) and every `remotePollActiveS` while it is on (default 5). The level, weather and XKC cards appear on
   its Status page as soon as the node has answered and behave like local ones: when a value is unknown they keep the last one, dimmed,
@@ -179,7 +177,7 @@ another device, the *sensor node*. In **Settings > Sensors > Sensor node** enter
 
 A device whose profile has a battery pin (`batteryPin`, with `batteryDividerRatio`) measures a **1S Li-ion / LiPo cell** on an ADC1 pin
 through a voltage divider. It shows a **Battery** card on its Status page (percent, voltage and a bar from red to yellow to green) and a
-**Battery** tab in Settings. The SuperMini sensor node (GPIO 1) and the DevKit V1 profile (GPIO 34) have it; the other profiles do not.
+**Battery** tab in Settings. The SuperMini sensor node (GPIO 1) has it; the other profiles do not.
 
 - **Circuit:** battery + - R1 - **pin** - R2 - GND, with a 100 nF capacitor from the pin to GND and the battery's negative on the board's
   GND. Two equal 100 kOhm resistors give a ratio of 2 (`batteryDividerRatio`): the pin sees at most 2.1 V at 4.2 V. Use an ADC1 pin (the
@@ -209,12 +207,11 @@ through a voltage divider. It shows a **Battery** card on its Status page (perce
 |---|---|---|
 | ESP-32U DevKit (`esp32u-devkit`) | Pump board | Tested |
 | ESP32-C3 SuperMini (`esp32-c3-supermini`) | Sensor node | In use |
-| ESP32 DevKit V1 (`esp32-devkit-v1`) | Second pump board, battery test | Tested with the battery on GPIO 34 |
 | XKC_Y23 (contactless liquid level) x2 | Low and high level | Tested |
 | A02YYUW ultrasonic, pulse (trigger/echo) mode | Water level by distance | Tested (default in the profiles) |
 | A02YYUW ultrasonic, UART mode | Same, over a serial port | Implemented, frame parser unit tested, **not tested on hardware** |
 | DHT11 temperature/humidity (DHT22 also supported) | Air temperature and humidity | In use on the sensor node |
-| Battery divider on an ADC pin | Battery voltage | Tested on the DevKit V1 |
+| Battery divider on an ADC pin | Battery voltage | Tested |
 
 ### Pictures
 
@@ -247,7 +244,7 @@ sensor node ([wiring-c3-supermini.svg](docs/wiring-c3-supermini.svg)).
 
 ![Sensor node wiring](docs/wiring-c3-supermini.svg)
 
-**Pump board** (`Esp32UDevKit.h`, `Esp32DevKitV1.h`):
+**Pump board** (`Esp32UDevKit.h`):
 
 | Function | GPIO | Connects to | Notes |
 |---|---|---|---|
@@ -255,7 +252,6 @@ sensor node ([wiring-c3-supermini.svg](docs/wiring-c3-supermini.svg)).
 | Status LED **red** | **32** | LED red leg, through **150 Ohm** | Common cathode: the LED's long leg to GND |
 | Status LED **green** | **33** | LED green leg, through **100 Ohm** | |
 | Status LED **blue** | **22** | LED blue leg, through **100 Ohm** | |
-| Battery (DevKit V1 profile) | **34** | Divider middle point | Input only, ADC1 |
 
 **Sensor node** (`Esp32C3SuperMini.h`):
 
@@ -411,7 +407,7 @@ cp include/secrets.h.template include/secrets.h        (Linux / macOS)
 ### 3. Build and upload
 
 ```
-pio run -e esp32u-devkit -t upload          # or esp32-devkit-v1, esp32-c3-supermini, example-sensor-node
+pio run -e esp32u-devkit -t upload          # or esp32-c3-supermini
 pio device monitor                          # 115200 baud, to watch the log
 ```
 
@@ -423,7 +419,7 @@ you are on.
 - The relay is switched off, the sensors are read and WiFi connects (a few seconds; an `AUTH_EXPIRE` line during the first reconnects
   is normal).
 - The pump stays in a `noTime` fault for about 30 seconds until the clock is synchronized. Then you see `Fault cleared`.
-- The board's IP address appears in the log (`STA IP: 192.168.x.y`), or use its name: `Bomba.local`, `Esp32.local`, `Tanque.local`
+- The board's IP address appears in the log (`STA IP: 192.168.x.y`), or use its name: `Pump.local`, `WaterTank.local`
   (mDNS: Windows, macOS, iOS and recent Android resolve `.local` names; if a device does not, use the IP address and reserve it in the
   router so it stays the same).
 - Open the page, press **Log in** (`admin` / `admin`) and change the password in *Settings > General > Account*. Set your time zone with
@@ -433,7 +429,7 @@ you are on.
 
 ### The web page
 
-Open `http://<device-ip>/` (or `http://Bomba.local/`) in any browser.
+Open `http://<device-ip>/` (or `http://Pump.local/`) in any browser.
 
 - **Status**: the water level (with the start and stop marks), the XKC sensors, the pump (with an **on/off switch**), temperature and
   humidity, the **battery**, the device, and the **WiFi** widget (network, address, latency to the router every 5 s, signal). It
@@ -475,6 +471,7 @@ Replace `192.168.100.247` with your board's address. Both interfaces use port **
 | `GET` | `/api/v1/info` | no | Firmware, features, update state, uptime, memory |
 | `GET` / `PUT` | `/api/v1/wifi` | read: no, write: **yes** | The WiFi connection; join another network |
 | `GET` / `PUT` | `/api/v1/remote` | read: no, write: **yes** | The sensor node the device takes its sensors from |
+| `PUT` | `/api/v1/hostname` | **yes** | The name the device answers to as `<name>.local`, used after the next restart |
 | `GET` | `/api/v1/remote/settings` | no | The sensor node's settings as this board holds them (`?refresh=1` reads them again from the node) |
 | `GET` | `/api/v1/log?after=N` | **yes** | Recent log lines |
 | `POST` | `/api/v1/restart` | **yes** | Restarts the device |
@@ -570,7 +567,9 @@ This table is generated from the firmware's own list.
 | `batteryLowPercent` | 20 | 2..99 | A battery at or below this percent is low. Must stay above batteryCriticalPercent. |
 | `batteryCriticalPercent` | 10 | 1..98 | A battery at or below this percent is critical. Must stay below batteryLowPercent. |
 
-**Network** (Settings > Network)
+**Network** (Settings > Network). It also has the **Name on the network**: the device answers to `<name>.local` (the default is `Pump` on the pump board and
+`WaterTank` on the sensor node). Type another name (1 to 63 letters, digits or hyphens) and save it: it is kept in flash and used after a restart (the page
+offers a *Restart now* button). Empty goes back to the default.
 
 | Name | Default | Range | Meaning |
 |---|---|---|---|

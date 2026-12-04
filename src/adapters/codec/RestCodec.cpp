@@ -102,6 +102,8 @@ namespace CE::Adapters::RestCodec
         device["uptimeS"] = info.uptimeS;
         device["resetReason"] = info.resetReason;
         if (!info.hostname.empty()) device["hostname"] = info.hostname;
+        if (!info.hostnameDefault.empty()) device["hostnameDefault"] = info.hostnameDefault;
+        if (!info.hostnameNext.empty() && info.hostnameNext != info.hostname) device["hostnameNext"] = info.hostnameNext;
         device["freeHeap"] = info.freeHeap;
         device["minFreeHeap"] = info.minFreeHeap;
 
@@ -205,6 +207,24 @@ namespace CE::Adapters::RestCodec
         if (!IsValidRemoteAddress(parsed)) return ErrorCode::InvalidValue;
 
         address = parsed;
+        return ErrorCode::None;
+    }
+
+    ErrorCode DecodeHostnameBody(const char* body, const size_t length, std::string& hostname)
+    {
+        JsonDocument doc;
+        if (deserializeJson(doc, body, length) || !doc.is<JsonObject>()) return ErrorCode::BadRequest;
+
+        const JsonObject object = doc.as<JsonObject>();
+        for (const JsonPair pair : object)
+            if (std::string(pair.key().c_str()) != "hostname") return ErrorCode::UnknownField;
+
+        if (!object["hostname"].is<const char*>()) return ErrorCode::BadRequest;
+
+        const std::string parsed = object["hostname"].as<const char*>();
+        if (!parsed.empty() && !IsValidHostname(parsed)) return ErrorCode::InvalidValue;
+
+        hostname = parsed;
         return ErrorCode::None;
     }
 

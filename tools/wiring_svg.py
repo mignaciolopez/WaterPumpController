@@ -273,7 +273,7 @@ def u32():
     g.text(bx + bw / 2 + 12, 462, 'No sensors on this board', '')
     g.line([(bx + bw / 2, 430), (bx + bw / 2, 490)], 'dash')
     g.rect(bx - 20, 490, bw + 40, 46, 'box')
-    g.text(bx + bw / 2, 510, 'Sensor node (Tanque.local)', '', 'middle')
+    g.text(bx + bw / 2, 510, 'Sensor node (WaterTank.local)', '', 'middle')
     g.text(bx + bw / 2, 526, 'WiFi: level, weather, XKC states', 's', 'middle')
     g.text(480, 552, 'Dashed: not a wire (WiFi, mains). Red: supply. Grey: GND. Blue: signal.', 's', 'middle')
     return g
