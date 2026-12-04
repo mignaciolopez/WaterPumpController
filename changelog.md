@@ -6,6 +6,8 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
 ### Added
 - Fault `noLevel`: in the Water level mode (`pumpMode` 2), a level missing for `levelLostStopS` seconds puts the pump in a fault (off, a start is refused, red steady LED) until the level is back. In every other mode a level missing for that time shows the green and red breathing light instead of a fault.
 - Settings `xkcReadIdleS` and `xkcReadActiveS`, and the node-owned list grows from 10 to 13 sensor settings.
