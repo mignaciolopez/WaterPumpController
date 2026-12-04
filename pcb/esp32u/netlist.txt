@@ -1,0 +1,22 @@
+Netlist of esp32u (net: pads, reference.pad)
+
+3V3        C1.1  C2.1  J1.3  J2.3  J3.4  J4.3  J_RLY.3  M1.19  MINI_OUT+.1  R3.1
+5V         MINI_IN+.1  MT_VOUT+.1
+BATSENSE   C3.1  M1.15  R1.2  R2.1
+BATTN      J_BAT.1  J_JST.2  TP_B-.1
+DHT        J4.1  M2.14  R3.2
+ECHO       J3.1  M2.12
+GND        C1.2  C2.2  C3.2  J1.2  J2.2  J3.3  J4.2  J_DC.2  J_DC.3  J_LED.1  J_PWR.2  J_RLY.2  M1.6  M2.13  M2.19  MINI_IN-.1  MINI_OUT-.1  MT_VIN-.1  MT_VOUT-.1  R2.2  TP_IN-.1  TP_OUT-.1
+LEDB       J_LED.2  R6.2
+LEDB_GPIO  M2.17  R6.1
+LEDG       J_LED.3  R5.2
+LEDG_GPIO  M1.12  R5.1
+LEDR       J_LED.4  R4.2
+LEDR_GPIO  M1.13  R4.1
+RELAY      J_RLY.1  M1.11
+TRIG       J3.2  M2.11
+VBATP      J_BAT.2  J_JST.1  R1.1  TP_B+.1
+VCHG       MT_VIN+.1  TP_OUT+.1
+VIN5       J_DC.1  J_PWR.1  TP_IN+.1
+XKCH       J2.1  M1.9
+XKCL       J1.1  M1.10
