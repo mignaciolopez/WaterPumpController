@@ -97,7 +97,7 @@ def part_box(g, x, y, w, rows, title, subtitle=None):
 
 def c3():
     p = profile_pins('Esp32C3SuperMini')
-    g = Svg(960, 645, 'ESP32-C3 SuperMini sensor node wiring (%s.local)' % p['hostname'],
+    g = Svg(960, 665, 'ESP32-C3 SuperMini sensor node wiring (%s.local)' % p['hostname'],
             'The SuperMini with two XKC_Y23 sensors, a DHT11 and an A02YYUW distance sensor on the left, and the battery divider on GPIO 1 on the right.')
     bx, by, bw, bh = 380, 60, 200, 520
     g.rect(bx, by, bw, bh, 'board', 10)
@@ -155,6 +155,8 @@ def c3():
     g.text(px + 4, 572, 'level shifter where needed.', 's')
     g.text(px + 4, 596, 'DHT11: a bare sensor needs 4.7-10 kOhm from', 's')
     g.text(px + 4, 612, 'DATA to 3V3 (most breakout boards have it).', 's')
+    g.text(px + 4, 636, 'In a sealed box each sensor is an M12 4-pin port:', 's')
+    g.text(px + 4, 652, 'pin 1 3V3, pin 2 GND, pin 3 signal 1, pin 4 signal 2.', 's')
     # battery divider, right side
     gy = 190
     g.text(bx + bw - 12, gy + 4, 'GPIO %d' % p['batteryPin'], 'p', 'end')

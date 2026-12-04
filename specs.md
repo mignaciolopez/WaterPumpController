@@ -152,6 +152,13 @@ state of the equipment from a phone, and change the behaviour without climbing t
 - Red steady is a fault; yellow means not ready or firmware work; green and red breathing means a sensor has no data; green and blue breathing means the pump runs; green steady means all fine
 - Higher priority patterns win; the Guide tab shows the table
 
+### US-015: Build a sealed box
+**As** the owner **I want** each board in a weatherproof box with sealed connectors **So that** I can plug in or swap a sensor without opening the box and keep its rating
+**Acceptance Criteria:**
+- Every sensor plugs into a panel-mount M12 connector, all with the same pinout (BR-018)
+- Power and the relay have their own connectors that cannot be mixed up with a sensor port (BR-019)
+- One PCB design covers every profile, in two sizes (the SuperMini and the ESP32-U)
+
 ### US-014: Survive network trouble
 **As a** tank owner
 **I want** the board to recover from a lost network
@@ -224,6 +231,21 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **Acceptance Criteria:**
 - The time is measured on a timer, so it does not need the time of day
 - The fault clears by itself
+
+### BR-018: Sensor ports
+**Given** a box with sensor ports
+**When** a sensor is plugged in
+**Then** the port is a panel-mount M12, A-coded, 4-pin: pin 1 3V3, pin 2 GND, pin 3 signal 1, pin 4 signal 2
+**And** no port carries 5 V, and every port is wired to two fixed GPIOs of the board
+**And** the profile says which sensor is on which port, so any sensor fits any port
+**So that** a sensor can be swapped without opening the box
+
+### BR-019: Power and relay ports
+**Given** a box
+**When** it is powered or drives a pump
+**Then** power comes in through an M8 2-pin connector or a waterproof barrel plug (the PCB has both, one is soldered), and the relay lead uses an M8 3-pin connector, a different size from the sensor ports
+**And** mains is never on the PCB: the relay is a module outside the box
+**And** every unused port has a screw cap, the connectors are on the bottom face and there is a breather vent
 
 ### BR-007: Sensor node lost
 **Given** a pump board with a sensor node address
@@ -535,3 +557,8 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 **Date:** 12/04/2026
 **Decision:** The SuperMini measures its battery on GPIO 1, not GPIO 2. The pins 0, 1 and 10 are no longer kept for an RGB LED, which the board will not have
 **Rationale:** GPIO 2 is a strapping pin, and with no battery connected the lower resistor of the divider holds it low, which can affect booting; GPIO 1 is an ADC1 pin with no boot function (replaces the pin in DEC-014)
+
+### DEC-021: M12 connectors and one PCB design in two sizes
+**Date:** 12/04/2026
+**Decision:** Sensors connect to the box through panel-mount M12 A-coded 4-pin connectors with one standard pinout, power through M8 2-pin or a barrel plug (both footprints, one soldered), the relay through an M8 3-pin. One PCB design is made in two variants (SuperMini and ESP32-U), with the parts a profile does not need left unsoldered. The earlier RJ45 terminal link between two boards is dropped
+**Rationale:** A sealed connector keeps the box rating and lets a sensor be swapped without opening it; a fixed pin to port map keeps the profiles simple (see the ExternalBox section of the README)

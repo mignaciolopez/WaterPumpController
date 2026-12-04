@@ -19,6 +19,7 @@ page, a **REST API** and a **WebSocket** over WiFi, and update themselves over W
 - [Hardware](#hardware)
   - [Tested parts](#tested-parts)
   - [Wiring](#wiring)
+  - [ExternalBox](#externalbox)
   - [Status LED](#status-led)
 - [Getting started](#getting-started)
 - [Using it](#using-it)
@@ -253,6 +254,11 @@ UART mode the sensor sends a frame (`0xFF`, high, low, checksum; millimetres) ab
 seconds the log shows how many bytes and frames arrived. If bytes arrive but no frame is valid, or nothing arrives, set `A02YYUW_PWM`
 back.
 
+**In a sealed box (M12 ports).** Each sensor plugs into a panel-mount **M12, A-coded, 4-pin** connector, the same on every port:
+pin 1 **3V3**, pin 2 **GND**, pin 3 **signal 1** (XKC OUT, DHT11 DATA, A02YYUW trigger), pin 4 **signal 2** (A02YYUW echo). Never 5 V on
+a sensor port. Power comes in through an M8 2-pin connector or a barrel plug, and the relay lead uses an M8 3-pin. The profile says what is
+on each port. See [ExternalBox](#externalbox) for the box.
+
 **Placement and signals:**
 
 - **Low sensor:** at the water level where the pump should **start**. **High sensor:** where it should **stop**. The low sensor must
@@ -263,6 +269,33 @@ back.
 - **XKC_Y23 polarity:** variants differ. This firmware expects the output to go **LOW when it detects water**. If yours is the opposite,
   the change belongs in `src/adapters/sensors/XKC_Y23.cpp`.
 - **Relay:** the module must switch on when the GPIO is **HIGH**. If yours is active LOW, change `src/adapters/actuators/RelaySwitch.cpp`.
+
+### ExternalBox
+
+- Use an IP65-67 enclosure in ABS or polycarbonate with a gasketed lid. Don't use metal, because it blocks WiFi. The antenna stays inside.
+- Fit a breather vent (an M12 Gore-type membrane plug). It lets pressure and condensation out while keeping water out. This matters on the battery and solar node, which heats and cools every day.
+- Put all connectors on the bottom face, so water runs away from the seals. Add a drip loop to every cable.
+
+**Port to GPIO map (proposed, for the PCB).** Each of the four sensor ports (M12, 4-pin, pinout above) is wired to two fixed GPIOs; the
+profile says which sensor is on which port. One PCB design is made in two sizes, one per module, so each has its own map:
+
+| Port | SuperMini (signal 1 / signal 2) | ESP32-U (signal 1 / signal 2) |
+|---|---|---|
+| S1 | GPIO 3 / GPIO 4 | GPIO 26 / GPIO 27 |
+| S2 | GPIO 5 / GPIO 6 | GPIO 18 / GPIO 19 |
+| S3 | GPIO 7 / GPIO 10 | GPIO 21 / GPIO 23 |
+| S4 | GPIO 20 / GPIO 21 | GPIO 16 / GPIO 17 |
+| Battery (ADC1) | GPIO 1 | GPIO 34 (input only) |
+| Relay port (M8 3-pin) | none | GPIO 25 |
+| RGB status LED | none | GPIO 32 / 33 / 22 |
+
+- **Sensors on a port:** XKC_Y23 uses signal 1 (OUT); DHT11 uses signal 1 (DATA); the A02YYUW uses both (signal 1 trigger, signal 2 echo).
+- **Avoided:** the strapping pins (SuperMini 2, 8, 9; ESP32 0, 2, 12, 15), the USB lines (SuperMini 18, 19), the flash pins (ESP32 6 to 11)
+  and, for the battery, ADC2 (it does not work with WiFi). SuperMini GPIO 5 is on ADC2, which is fine for a digital sensor.
+- **SuperMini GPIO 20 and 21** are the UART0 pins: the console is the USB port, so they are free, but the boot ROM may print on GPIO 20
+  for a moment. **GPIO 0** is left over (a test pad). The SuperMini has 10 usable GPIOs, so four ports and the battery use almost all.
+- **Power in:** an M8 2-pin connector or a waterproof barrel plug (the PCB has both footprints, one is soldered). Mains never goes on the PCB.
+- The profiles will follow this map (some pins differ from the wiring above, which is what is built today).
 
 ### Status LED
 
