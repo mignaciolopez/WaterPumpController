@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1532 1277" width="1532" height="1277" role="img" aria-label="Board 1: sensor node, SuperMini variant - 132 x 92 mm">
+<style>
+  text { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #d8dee4; }
+  .t { font-size: 20px; font-weight: 600; fill: #ffffff; }
+  .s { font-size: 11px; fill: #9aa5b1; }
+  .g { font-size: 10px; fill: #e8d9a8; }
+  .gp { font-size: 10px; fill: #e8d9a8; }
+  .board { fill: #0a5240; stroke: #2f8f6f; stroke-width: 1.5; }
+  .hole { fill: #0a5240; stroke: #2f8f6f; stroke-width: 1.5; }
+  .term { fill: #0b4580; stroke: #4a8ad8; stroke-width: 1.5; }
+  .screw { fill: none; stroke: #7fb3f0; stroke-width: 1.5; }
+  .pad { fill: #7a4410; stroke: #f0a830; stroke-width: 1.5; }
+  .padoff { fill: none; stroke: #2f6f5c; stroke-width: 1; }
+  .res { fill: #7a4410; stroke: #f0a830; stroke-width: 1.5; }
+  .cap { fill: #3a3f47; stroke: #aab3bd; stroke-width: 1.5; }
+  .mod { fill: #1f4f46; stroke: #8fb8ac; stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .sock { fill: #2b2f36; stroke: #aab3bd; stroke-width: 1.5; }
+  .jst { fill: #d9d2b8; stroke: #8a8468; stroke-width: 1.5; }
+  .dc { fill: none; stroke: #f0a830; stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .flow { fill: none; stroke: #f0c040; stroke-width: 1.6; stroke-dasharray: 5 4; marker-end: url(#arrow); }
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0c040"/></marker></defs>
+<rect width="100%" height="100%" fill="#1a1a1a"/>
+<text class="t" x="40" y="20">Board 1: sensor node, SuperMini variant - 132 x 92 mm</text>
+<text class="s" x="40" y="32">Placement only (proposed). The ESP, the sensors and the relay run at 3.3 V. Module and part sizes are approximate.</text>
+<rect class="board" x="40.0" y="40.0" width="1452.0" height="1012.0" rx="22.0"/>
+<circle class="hole" cx="84.0" cy="84.0" r="18.7"/>
+<circle class="hole" cx="1118.0" cy="84.0" r="18.7"/>
+<circle class="hole" cx="84.0" cy="1008.0" r="18.7"/>
+<circle class="hole" cx="1448.0" cy="1008.0" r="18.7"/>
+<rect class="term" x="128.0" y="73.0" width="167.6" height="110.0" rx="6.6"/>
+<circle class="screw" cx="155.9" cy="117.0" r="19.8"/>
+<text class="s" x="155.9" y="204.6" text-anchor="middle">3V3</text>
+<circle class="screw" cx="211.8" cy="117.0" r="19.8"/>
+<text class="s" x="211.8" y="204.6" text-anchor="middle">GND</text>
+<circle class="screw" cx="267.7" cy="117.0" r="19.8"/>
+<text class="s" x="267.7" y="204.6" text-anchor="middle">OUT</text>
+<text class="gp" x="267.7" y="224.4" text-anchor="middle">G3</text>
+<text x="211.8" y="66.0" text-anchor="middle">XKC low (M12)</text>
+<rect class="term" x="326.0" y="73.0" width="167.6" height="110.0" rx="6.6"/>
+<circle class="screw" cx="353.9" cy="117.0" r="19.8"/>
+<text class="s" x="353.9" y="204.6" text-anchor="middle">3V3</text>
+<circle class="screw" cx="409.8" cy="117.0" r="19.8"/>
+<text class="s" x="409.8" y="204.6" text-anchor="middle">GND</text>
+<circle class="screw" cx="465.7" cy="117.0" r="19.8"/>
+<text class="s" x="465.7" y="204.6" text-anchor="middle">OUT</text>
+<text class="gp" x="465.7" y="224.4" text-anchor="middle">G4</text>
+<text x="409.8" y="66.0" text-anchor="middle">XKC high (M12)</text>
+<rect class="term" x="524.0" y="73.0" width="223.5" height="110.0" rx="6.6"/>
+<circle class="screw" cx="551.9" cy="117.0" r="19.8"/>
+<text class="s" x="551.9" y="204.6" text-anchor="middle">3V3</text>
+<circle class="screw" cx="607.8" cy="117.0" r="19.8"/>
+<text class="s" x="607.8" y="204.6" text-anchor="middle">GND</text>
+<circle class="screw" cx="663.7" cy="117.0" r="19.8"/>
+<text class="s" x="663.7" y="204.6" text-anchor="middle">TRIG/RX</text>
+<text class="gp" x="663.7" y="224.4" text-anchor="middle">G6</text>
+<circle class="screw" cx="719.6" cy="117.0" r="19.8"/>
+<text class="s" x="719.6" y="204.6" text-anchor="middle">ECHO/TX</text>
+<text class="gp" x="719.6" y="224.4" text-anchor="middle">G7</text>
+<text x="635.8" y="66.0" text-anchor="middle">Radar A02YYUW (M12)</text>
+<rect class="term" x="788.0" y="73.0" width="167.6" height="110.0" rx="6.6"/>
+<circle class="screw" cx="815.9" cy="117.0" r="19.8"/>
+<text class="s" x="815.9" y="204.6" text-anchor="middle">3V3</text>
+<circle class="screw" cx="871.8" cy="117.0" r="19.8"/>
+<text class="s" x="871.8" y="204.6" text-anchor="middle">GND</text>
+<circle class="screw" cx="927.7" cy="117.0" r="19.8"/>
+<text class="s" x="927.7" y="204.6" text-anchor="middle">DATA</text>
+<text class="gp" x="927.7" y="224.4" text-anchor="middle">G5</text>
+<text x="871.8" y="66.0" text-anchor="middle">DHT11 / DHT22 (M12)</text>
+<rect class="mod" x="128.0" y="326.0" width="247.5" height="198.0" rx="6.6"/>
+<circle class="padoff" cx="152.2" cy="341.4" r="8.2"/>
+<circle class="pad" cx="152.2" cy="508.6" r="8.2"/>
+<circle class="pad" cx="180.1" cy="341.4" r="8.2"/>
+<circle class="pad" cx="180.1" cy="508.6" r="8.2"/>
+<circle class="pad" cx="208.1" cy="341.4" r="8.2"/>
+<circle class="pad" cx="208.1" cy="508.6" r="8.2"/>
+<circle class="pad" cx="236.0" cy="341.4" r="8.2"/>
+<circle class="padoff" cx="236.0" cy="508.6" r="8.2"/>
+<circle class="pad" cx="264.0" cy="341.4" r="8.2"/>
+<circle class="padoff" cx="264.0" cy="508.6" r="8.2"/>
+<circle class="padoff" cx="291.9" cy="341.4" r="8.2"/>
+<circle class="padoff" cx="291.9" cy="508.6" r="8.2"/>
+<circle class="pad" cx="319.8" cy="341.4" r="8.2"/>
+<circle class="padoff" cx="319.8" cy="508.6" r="8.2"/>
+<circle class="padoff" cx="347.8" cy="341.4" r="8.2"/>
+<circle class="padoff" cx="347.8" cy="508.6" r="8.2"/>
+<text x="251.8" y="429.0" text-anchor="middle">ESP32-C3 SuperMini</text>
+<text class="s" x="251.8" y="455.4" text-anchor="middle">USB-C towards the left edge</text>
+<text class="g" x="251.8" y="321.2" text-anchor="middle">GPIO: 5V GND 3V3 4 3 2 1 0</text>
+<text class="g" x="251.8" y="547.8" text-anchor="middle">GPIO: 5 6 7 8 9 10 20 21</text>
+<text x="480.0" y="310.2" text-anchor="start">Battery divider (GPIO 1)</text>
+<rect class="res" x="480.0" y="319.4" width="55.0" height="26.4" rx="12.1"/>
+<text x="541.6" y="332.2" text-anchor="start">R1 100 k</text>
+<rect class="res" x="480.0" y="356.8" width="55.0" height="26.4" rx="12.1"/>
+<text x="541.6" y="369.6" text-anchor="start">R2 100 k</text>
+<rect class="res" x="480.0" y="394.2" width="55.0" height="26.4" rx="12.1"/>
+<text x="541.6" y="407.0" text-anchor="start">C 100 nF</text>
+<rect class="res" x="480.0" y="442.6" width="55.0" height="26.4" rx="12.1"/>
+<text x="541.6" y="455.4" text-anchor="start">10 k  DHT pull-up (optional)</text>
+<rect class="term" x="1338.0" y="128.0" width="110.0" height="111.8" rx="6.6"/>
+<circle class="screw" cx="1404.0" cy="155.9" r="19.8"/>
+<text class="s" x="1327.0" y="159.9" text-anchor="end">+</text>
+<circle class="screw" cx="1404.0" cy="211.8" r="19.8"/>
+<text class="s" x="1327.0" y="215.8" text-anchor="end">-</text>
+<text class="s" x="1305.0" y="107.8" text-anchor="middle">Battery</text>
+<rect class="jst" x="1173.0" y="139.0" width="44.0" height="52.8" rx="4.4"/>
+<circle class="pad" cx="1188.1" cy="165.4" r="6.6"/>
+<circle class="pad" cx="1201.9" cy="165.4" r="6.6"/>
+<text class="s" x="1195.0" y="215.6" text-anchor="middle">Battery JST 1.25</text>
+<rect class="mod" x="128.0" y="612.0" width="286.0" height="187.0" rx="6.6"/>
+<text x="271.0" y="700.7" text-anchor="middle">TP4056 charger</text>
+<text class="s" x="271.0" y="726.0" text-anchor="middle">USB-C on the left</text>
+<rect class="sock" x="132.4" y="616.4" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="146.7" cy="630.7" r="8.2"/>
+<text class="s" x="168.7" y="634.7" text-anchor="start">IN+</text>
+<rect class="sock" x="132.4" y="758.3" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="146.7" cy="772.6" r="8.2"/>
+<text class="s" x="168.7" y="776.6" text-anchor="start">IN-</text>
+<rect class="sock" x="381.0" y="631.8" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="395.3" cy="646.1" r="8.2"/>
+<text class="s" x="373.3" y="650.1" text-anchor="end">OUT+</text>
+<rect class="sock" x="381.0" y="662.6" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="395.3" cy="676.9" r="8.2"/>
+<text class="s" x="373.3" y="680.9" text-anchor="end">B+</text>
+<rect class="sock" x="381.0" y="731.9" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="395.3" cy="746.2" r="8.2"/>
+<text class="s" x="373.3" y="750.2" text-anchor="end">B-</text>
+<rect class="sock" x="381.0" y="762.7" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="395.3" cy="777.0" r="8.2"/>
+<text class="s" x="373.3" y="781.0" text-anchor="end">OUT-</text>
+<rect class="mod" x="524.0" y="612.0" width="352.0" height="176.0" rx="6.6"/>
+<text x="700.0" y="695.2" text-anchor="middle">MT3608 step-up</text>
+<text class="s" x="700.0" y="720.5" text-anchor="middle">adjust to 5 V</text>
+<rect class="sock" x="528.4" y="650.5" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="542.7" cy="664.8" r="8.2"/>
+<text class="s" x="564.7" y="668.8" text-anchor="start">VIN-</text>
+<rect class="sock" x="528.4" y="724.2" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="542.7" cy="738.5" r="8.2"/>
+<text class="s" x="564.7" y="742.5" text-anchor="start">VIN+</text>
+<rect class="sock" x="843.0" y="641.7" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="857.3" cy="656.0" r="8.2"/>
+<text class="s" x="835.3" y="660.0" text-anchor="end">VOUT-</text>
+<rect class="sock" x="843.0" y="709.9" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="857.3" cy="724.2" r="8.2"/>
+<text class="s" x="835.3" y="728.2" text-anchor="end">VOUT+</text>
+<rect class="mod" x="942.0" y="634.0" width="187.0" height="126.5" rx="6.6"/>
+<text x="1035.5" y="692.5" text-anchor="middle">Mini560</text>
+<text class="s" x="1035.5" y="717.8" text-anchor="middle">5 V to 3.3 V</text>
+<rect class="sock" x="946.4" y="643.9" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="960.7" cy="658.2" r="8.2"/>
+<text class="s" x="982.7" y="662.2" text-anchor="start">IN-</text>
+<rect class="sock" x="946.4" y="722.0" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="960.7" cy="736.3" r="8.2"/>
+<text class="s" x="982.7" y="740.3" text-anchor="start">IN+</text>
+<rect class="sock" x="1096.0" y="643.9" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="1110.3" cy="658.2" r="8.2"/>
+<text class="s" x="1088.3" y="662.2" text-anchor="end">OUT-</text>
+<rect class="sock" x="1096.0" y="722.0" width="28.6" height="28.6" rx="3.3"/>
+<circle class="pad" cx="1110.3" cy="736.3" r="8.2"/>
+<text class="s" x="1088.3" y="740.3" text-anchor="end">OUT+</text>
+<polyline class="flow" points="429.4,683.5 469.0,683.5 469.0,738.5 546.0,738.5"/>
+<text class="s" x="452.5" y="827.2" text-anchor="middle">OUT+ OUT- to VIN</text>
+<polyline class="flow" points="860.6,727.5 898.0,727.5 898.0,736.3 955.2,736.3"/>
+<circle class="cap" cx="1218.7" cy="668.6" r="34.6"/>
+<text class="s" x="1218.7" y="671.0" text-anchor="middle">+</text>
+<text class="s" x="1218.7" y="728.2" text-anchor="middle">100 uF</text>
+<rect class="res" x="1277.5" y="649.4" width="49.5" height="24.2" rx="12.1"/>
+<text class="s" x="1301.7" y="701.8" text-anchor="middle">100 nF</text>
+<polyline class="flow" points="1111.4,736.3 1162.0,736.3"/>
+<text class="s" x="1168.6" y="767.8" text-anchor="start">to 3V3 rail</text>
+<rect class="term" x="128.0" y="887.0" width="111.8" height="110.0" rx="6.6"/>
+<circle class="screw" cx="155.9" cy="953.0" r="19.8"/>
+<text class="s" x="155.9" y="880.0" text-anchor="middle">+</text>
+<circle class="screw" cx="211.8" cy="953.0" r="19.8"/>
+<text class="s" x="211.8" y="880.0" text-anchor="middle">-</text>
+<text class="s" x="183.0" y="1020.8" text-anchor="middle">Power in (M8)</text>
+<rect class="dc" x="282.0" y="892.5" width="132.0" height="99.0" rx="6.6"/>
+<text class="s" x="348.0" y="946.0" text-anchor="middle">DC jack</text>
+<polyline class="flow" points="161.0,887.0 161.0,840.8 101.6,840.8 101.6,630.7 130.2,630.7"/>
+<text class="s" x="436.0" y="935.0" text-anchor="start">Power in 5 V, or the TP4056's own USB</text>
+<text class="s" x="766.0" y="902.0" text-anchor="start">B+ and B- go to the battery connectors.</text>
+<text class="s" x="766.0" y="928.4" text-anchor="start">The 3.3 V rail feeds the ESP and the sensors.</text>
+<rect class="term" x="40" y="1085.0" width="30" height="16" rx="3"/>
+<text x="80" y="1098.0">Pluggable terminal, 5.08 mm (header on the board, plug with screws; wires from the M12 / M8 panel connector)</text>
+<circle class="pad" cx="55" cy="1117.2" r="8"/>
+<text x="80" y="1122.2">Pad to solder (leave unsoldered when a profile does not use it)</text>
+<rect class="res" x="40" y="1133.4" width="30" height="16" rx="3"/>
+<text x="80" y="1146.4">Resistor or capacitor</text>
+<rect class="mod" x="40" y="1157.6" width="30" height="16" rx="3"/>
+<text x="80" y="1170.6">Module soldered on its pins (the ESP board), or the room for a ready-made module</text>
+<rect class="sock" x="40" y="1181.8" width="30" height="16" rx="3"/>
+<text x="80" y="1194.8">Female header socket: the module plugs in, nothing hangs off the board</text>
+<rect class="jst" x="40" y="1206.0" width="30" height="16" rx="3"/>
+<text x="80" y="1219.0">Micro JST 1.25 mm 2-pin socket for the battery plug (use it or the screw terminal, not both)</text>
+<polyline class="flow" points="40,1238.2 70,1238.2"/>
+<text x="80" y="1243.2">Power path: Power in or the charger USB -> TP4056 -> MT3608 (5 V) -> Mini560 (3.3 V) -> every circuit</text>
+</svg>

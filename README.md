@@ -254,10 +254,10 @@ UART mode the sensor sends a frame (`0xFF`, high, low, checksum; millimetres) ab
 seconds the log shows how many bytes and frames arrived. If bytes arrive but no frame is valid, or nothing arrives, set `A02YYUW_PWM`
 back.
 
-**In a sealed box (M12 ports).** Each sensor plugs into a panel-mount **M12, A-coded, 4-pin** connector, the same on every port:
-pin 1 **3V3**, pin 2 **GND**, pin 3 **signal 1** (XKC OUT, DHT11 DATA, A02YYUW trigger), pin 4 **signal 2** (A02YYUW echo). Never 5 V on
-a sensor port. Power comes in through an M8 2-pin connector or a barrel plug, and the relay lead uses an M8 3-pin. The profile says what is
-on each port. See [ExternalBox](#externalbox) for the box.
+**In a sealed box (M12 ports).** Each sensor plugs into its own panel-mount **M12, A-coded, 4-pin** connector, named by the sensor
+(see [ExternalBox](#externalbox)). Pins: 1 **3V3**, 2 **GND**, then the signals. The XKC_Y23 and the DHT11 / DHT22 use three (OUT or DATA on
+pin 3); the A02YYUW uses four (pin 3 TRIG/RX, pin 4 ECHO/TX, named as the sensor's own wires). Everything runs at **3.3 V**: never 5 V on a
+sensor port. Power comes in through an M8 2-pin connector or a barrel plug, and the relay lead uses an M8 3-pin.
 
 **Placement and signals:**
 
@@ -276,26 +276,48 @@ on each port. See [ExternalBox](#externalbox) for the box.
 - Fit a breather vent (an M12 Gore-type membrane plug). It lets pressure and condensation out while keeping water out. This matters on the battery and solar node, which heats and cools every day.
 - Put all connectors on the bottom face, so water runs away from the seals. Add a drip loop to every cable.
 
-**Port to GPIO map (proposed, for the PCB).** Each of the four sensor ports (M12, 4-pin, pinout above) is wired to two fixed GPIOs; the
-profile says which sensor is on which port. One PCB design is made in two sizes, one per module, so each has its own map:
+**On the PCB: pluggable green screw terminals, 5.08 mm pitch.** Every wire of every port ends in a pluggable terminal block: a **header**
+soldered on the PCB and a **plug** with the screws that carries the wires (the plug can be pulled out without unscrewing anything). The
+panel-mount M12 and M8 connectors are bought with **flying leads** (a pigtail), and the leads screw into the plugs; no cable leaves the box
+except through a sealed connector. Blocks of 2, 3 or 4 positions sit side by side at the same pitch.
 
-| Port | SuperMini (signal 1 / signal 2) | ESP32-U (signal 1 / signal 2) |
-|---|---|---|
-| S1 | GPIO 3 / GPIO 4 | GPIO 26 / GPIO 27 |
-| S2 | GPIO 5 / GPIO 6 | GPIO 18 / GPIO 19 |
-| S3 | GPIO 7 / GPIO 10 | GPIO 21 / GPIO 23 |
-| S4 | GPIO 20 / GPIO 21 | GPIO 16 / GPIO 17 |
-| Battery (ADC1) | GPIO 1 | GPIO 34 (input only) |
-| Relay port (M8 3-pin) | none | GPIO 25 |
-| RGB status LED | none | GPIO 32 / 33 / 22 |
+Placement drawings (made by `tools/pcb_layout_svg.py`; module and part sizes are approximate, nothing is routed yet):
+[sensor node, SuperMini variant](docs/pcb-c3-supermini.svg) and [pump board, ESP32-U variant](docs/pcb-esp32u.svg).
 
-- **Sensors on a port:** XKC_Y23 uses signal 1 (OUT); DHT11 uses signal 1 (DATA); the A02YYUW uses both (signal 1 trigger, signal 2 echo).
-- **Avoided:** the strapping pins (SuperMini 2, 8, 9; ESP32 0, 2, 12, 15), the USB lines (SuperMini 18, 19), the flash pins (ESP32 6 to 11)
-  and, for the battery, ADC2 (it does not work with WiFi). SuperMini GPIO 5 is on ADC2, which is fine for a digital sensor.
-- **SuperMini GPIO 20 and 21** are the UART0 pins: the console is the USB port, so they are free, but the boot ROM may print on GPIO 20
-  for a moment. **GPIO 0** is left over (a test pad). The SuperMini has 10 usable GPIOs, so four ports and the battery use almost all.
-- **Power in:** an M8 2-pin connector or a waterproof barrel plug (the PCB has both footprints, one is soldered). Mains never goes on the PCB.
-- The profiles will follow this map (some pins differ from the wiring above, which is what is built today).
+![Sensor node board, SuperMini variant](docs/pcb-c3-supermini.svg)
+
+![Pump board, ESP32-U variant](docs/pcb-esp32u.svg)
+
+**The ports, named by the sensor.** One PCB design in two sizes, one per module. Both have the same ports; the pins follow the profiles:
+
+| Port | Terminal positions | SuperMini | ESP32-U |
+|---|---|---|---|
+| XKC low | 3: 3V3, GND, OUT | GPIO 3 | GPIO 26 |
+| XKC high | 3: 3V3, GND, OUT | GPIO 4 | GPIO 27 |
+| Radar (A02YYUW) | 4: 3V3, GND, TRIG/RX, ECHO/TX (the sensor's RX and TX) | TRIG/RX GPIO 6 (ESP TX), ECHO/TX GPIO 7 (ESP RX) | TRIG/RX GPIO 18 (ESP TX), ECHO/TX GPIO 19 (ESP RX) |
+| DHT11 / DHT22 | 3: 3V3, GND, DATA | GPIO 5 | GPIO 21 |
+| Relay (M8 3-pin) | 3: 3V3, GND, signal | none | GPIO 25 |
+| RGB status LED | 4: R, G, B, common (GND) | none | R GPIO 32, G GPIO 33, B GPIO 22 |
+| Battery (ADC1) | 2, plus a Micro JST 1.25 mm 2-pin socket (use one) | GPIO 1 | GPIO 34 (input only) |
+| Power in | 2 (M8) or a barrel jack (solder one): 5 V into the TP4056 | yes | yes |
+
+- **DHT22:** it needs one data pin, like the DHT11 (the firmware already supports both with `WeatherSensorType`), so no extra GPIO and no
+  profile change are needed: the DHT port is a 3-position terminal.
+- **The pins are the ones of today's profiles:** nothing changes in the code. The LED has its own terminal and its resistors (150 and two 100 ohm) on the board.
+- **Avoided:** the strapping pins (SuperMini 2, 8, 9; ESP32 0, 2, 12, 15), the USB lines (SuperMini 18, 19), the flash pins (ESP32 6 to 11) and,
+  for the battery, ADC2 (it does not work with WiFi). SuperMini GPIO 5 is on ADC2, which is fine for a digital sensor.
+- **The power chain, on both boards, in sockets (female headers) inside the board so nothing hangs off it:** a **TP4056** charger module, an
+  **MT3608** step-up (set to 5 V) and a **Mini560** step-down (5 V in, 3.3 V out). 5 V comes in through the Power in terminal (or the
+  TP4056's own USB) to the TP4056 input pads; the battery is on its B+ and B- pads; its OUT pads feed the MT3608, which feeds the Mini560, and
+  the Mini560's 3.3 V output feeds every circuit. Two capacitors (100 uF and 100 nF) sit on the 3.3 V rail. A profile that needs no part of
+  the chain leaves that module out.
+- **The modules, as in the photos:** the **TP4056** is the USB-C version, about 26 x 17 mm: IN+ and IN- at the USB end, and OUT+, B+, B- and
+  OUT- on the other end. The **MT3608** is about 32 x 16 mm: VIN- and VIN+ on one end, VOUT- and VOUT+ on the other. The **Mini560** is about
+  17 x 11.5 mm: IN on one end (the + marked at the bottom), OUT on the other (confirm which output pad is which on yours). The pads are not on
+  a 2.54 mm grid, so each module gets pin headers on its pads and the board has one socket per pad at that position.
+- **3.3 V:** the ESP, the sensors and the relay run at 3.3 V (the relay module must be one that switches with a 3.3 V supply and signal).
+- **Battery:** the screw terminal and a Micro JST 1.25 mm 2-pin socket are in parallel on the board: connect only one battery.
+- Mains never goes on the PCB: the relay is a module outside the box.
 
 ### Status LED
 

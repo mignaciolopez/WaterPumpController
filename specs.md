@@ -235,15 +235,18 @@ state of the equipment from a phone, and change the behaviour without climbing t
 ### BR-018: Sensor ports
 **Given** a box with sensor ports
 **When** a sensor is plugged in
-**Then** the port is a panel-mount M12, A-coded, 4-pin: pin 1 3V3, pin 2 GND, pin 3 signal 1, pin 4 signal 2
-**And** no port carries 5 V, and every port is wired to two fixed GPIOs of the board
-**And** the profile says which sensor is on which port, so any sensor fits any port
+**Then** each sensor has its own named port, a panel-mount M12, A-coded, 4-pin, wired as pin 1 3V3, pin 2 GND and then its signals: XKC_Y23 low and high use three terminal positions (OUT), the DHT11 and DHT22 three (DATA), the A02YYUW four (TRIG/RX, ECHO/TX: the sensor's own wires)
+**And** everything runs at 3.3 V and no port carries 5 V; every port is wired to the fixed GPIOs of its profile (no new GPIO is needed for the DHT22)
+**And** the connector's flying leads end in pluggable green screw terminals (5.08 mm pitch: a header on the PCB and a plug with the screws), so the board has room for them
 **So that** a sensor can be swapped without opening the box
 
-### BR-019: Power and relay ports
+### BR-019: Power, relay, LED and battery ports
 **Given** a box
-**When** it is powered or drives a pump
-**Then** power comes in through an M8 2-pin connector or a waterproof barrel plug (the PCB has both, one is soldered), and the relay lead uses an M8 3-pin connector, a different size from the sensor ports
+**When** it is powered, drives a pump or shows its status
+**Then** power comes in through an M8 2-pin connector or a barrel plug (the PCB has both, one is soldered), the relay lead uses an M8 3-pin (3V3, GND, signal) and the RGB LED has a 4-position terminal (R, G, B, common)
+**And** the battery connects to a 2-position terminal or to a Micro JST 1.25 mm 2-pin socket (both are on the board, only one is used)
+**And** the ESP, the sensors and the relay are fed at 3.3 V
+**And** both boards have sockets for a TP4056 charger, an MT3608 step-up (set to 5 V) and a Mini560 step-down (5 V to 3.3 V), chained in that order: power in or the charger USB, the TP4056 (battery on B+ and B-), the step-up, the step-down, and its 3.3 V feeds every circuit, with a 100 uF and a 100 nF capacitor on the rail
 **And** mains is never on the PCB: the relay is a module outside the box
 **And** every unused port has a screw cap, the connectors are on the bottom face and there is a breather vent
 
@@ -560,5 +563,5 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 
 ### DEC-021: M12 connectors and one PCB design in two sizes
 **Date:** 12/04/2026
-**Decision:** Sensors connect to the box through panel-mount M12 A-coded 4-pin connectors with one standard pinout, power through M8 2-pin or a barrel plug (both footprints, one soldered), the relay through an M8 3-pin. One PCB design is made in two variants (SuperMini and ESP32-U), with the parts a profile does not need left unsoldered. The earlier RJ45 terminal link between two boards is dropped
+**Decision:** Each sensor connects to the box through its own named panel-mount M12 A-coded 4-pin connector (3V3, GND, signals; 3 terminal positions for the XKC and the DHT, 4 for the radar), power through M8 2-pin or a barrel plug (both footprints, one soldered), the relay through an M8 3-pin, the RGB LED on a 4-position terminal, the battery on a 2-position terminal or a Micro JST 1.25 mm socket. Everything runs at 3.3 V: a TP4056, an MT3608 and a Mini560 plug into sockets on both boards and make the 3.3 V from the power input or the battery. One PCB design is made in two variants (SuperMini and ESP32-U), with the parts a profile does not need left unsoldered. The earlier RJ45 terminal link between two boards is dropped
 **Rationale:** A sealed connector keeps the box rating and lets a sensor be swapped without opening it; a fixed pin to port map keeps the profiles simple (see the ExternalBox section of the README)
