@@ -9,7 +9,7 @@ namespace CE::App
     // It is NOT an ESP32-WROVER-KIT: no PSRAM, no camera / LCD / JTAG connectors and no on-board RGB LED; GPIO 16 and 17 are
     // ordinary pins here.
     //
-    // What is printed on it (read from the picture Pictures/IMG_20261129_173349217_HDR.jpg):
+    // What is printed on it (read from the picture Pictures/ESP32 U.jpg):
     //   module:               ESP-32U, "WIFI+BT+BLE MCU", ISM 2.4G 802.11b/g/n, external antenna on a U.FL (IPEX) connector
     //   FCC ID:               2A54N-ESP32U
     //   Certificate Number:   240827ESP32U

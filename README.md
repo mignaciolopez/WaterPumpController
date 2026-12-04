@@ -18,6 +18,7 @@ page, a **REST API** and a **WebSocket** over WiFi, and update themselves over W
 - [The battery](#the-battery)
 - [Hardware](#hardware)
   - [Tested parts](#tested-parts)
+  - [Pictures](#pictures)
   - [Wiring](#wiring)
   - [ExternalBox](#externalbox)
   - [Status LED](#status-led)
@@ -214,6 +215,26 @@ through a voltage divider. It shows a **Battery** card on its Status page (perce
 | DHT11 temperature/humidity (DHT22 also supported) | Air temperature and humidity | In use on the sensor node |
 | Battery divider on an ADC pin | Battery voltage | Tested on the DevKit V1 |
 
+### Pictures
+
+The photos in `Pictures/` are the reference for the real parts (pin labels, wiring, sizes). What each one shows:
+
+| File | What it shows | What it settles |
+|---|---|---|
+| `ESP32 U.jpg` | The ESP-32U DevKit from above, USB at the bottom, the printed pin names of both header rows | Pin order (left, top to bottom: 3V3 EN VP VN 34 35 32 33 25 26 27 14 12 GND 13 D2 D3 CMD 5V; right: GND 23 22 TX RX 21 GND 19 18 5 17 16 4 0 2 15 D1 D0 CLK). About 49 x 30 mm. The profile and the placement drawing follow it |
+| `Relay 3.3 on High.jpg` | A BESTEP JQC3F-03VDC-C relay module: 3 V coil, optocouplers, a trigger jumper, the 3-position signal terminal on the right with purple, white and brown wires, the mains terminals on the left | It works at 3.3 V; the jumper is on **High** (the firmware needs active HIGH). The labels of the three signal screws are not readable in the photo |
+| `TP4056.jpg` | The USB-C TP4056 charger: B+, B-, OUT+ and OUT- pads on the end opposite the USB-C, the + and - pads (IN) beside it | The pad order of the charger socket |
+| `MT3608.jpg` | The step-up module with VOUT+ and VOUT- on one end and VIN+ and VIN- on the other, and its trim pot | The pad order of the step-up socket (about 32 x 12 mm, estimated) |
+| `Mini560 Front.jpg` | The step-down module from the components side, with a tape measure; the + marks of the two pad pairs | The orientation of the pads from the top side |
+| `Mini560 Back.jpg` | The same module from the back: OUT+, OUT-, IN+, IN-, an arrow from IN to OUT, and EN | Which pad is which: with this side up, IN+ top right, IN- bottom right, OUT+ top left, OUT- bottom left |
+| `XKC-Y23.jpg` | The XKC-Y23 sensor, with OUT printed on its body | The sensor and its marking |
+| `XKC-Y23 Cable and connector.jpg` | The XKC-Y23 with its three-wire cable (brown, green, yellow) ending in a 3-pin white connector, with Dupont adapters | Three terminal positions for an XKC. The photo does not say which wire is which |
+| `A02YYUW_PWM.jpg` | The sealed A02YYUW ultrasonic sensor, two transducers and two mounting tabs | The sensor in pulse (PWM) mode |
+| `A02YYUW_PWM Cable and Connector.jpg` | The A02YYUW with its cable ending in a 4-pin white connector, with four Dupont leads | Four terminal positions for the radar. The photo does not say which wire is which |
+| `DHT11.jpg` | A DHT11 on its small board with three pins, on a breadboard | Three terminal positions for the DHT |
+
+The photos used to have camera names (`IMG_20261129_...`); the files were renamed. The same photos are in the git history under the old names.
+
 ### Wiring
 
 Pins come from the profiles in `src/app/profiles/`.
@@ -311,10 +332,13 @@ Placement drawings (made by `tools/pcb_layout_svg.py`; module and part sizes are
   TP4056's own USB) to the TP4056 input pads; the battery is on its B+ and B- pads; its OUT pads feed the MT3608, which feeds the Mini560, and
   the Mini560's 3.3 V output feeds every circuit. Two capacitors (100 uF and 100 nF) sit on the 3.3 V rail. A profile that needs no part of
   the chain leaves that module out.
-- **The modules, as in the photos:** the **TP4056** is the USB-C version, about 26 x 17 mm: IN+ and IN- at the USB end, and OUT+, B+, B- and
-  OUT- on the other end. The **MT3608** is about 32 x 16 mm: VIN- and VIN+ on one end, VOUT- and VOUT+ on the other. The **Mini560** is about
-  17 x 11.5 mm: IN on one end (the + marked at the bottom), OUT on the other (confirm which output pad is which on yours). The pads are not on
-  a 2.54 mm grid, so each module gets pin headers on its pads and the board has one socket per pad at that position.
+- **The modules, read from the photos in [Pictures](#pictures):** the **TP4056** is the USB-C version, about 26 x 17 mm: IN+ and IN- at the
+  USB end, and OUT+, B+, B- and OUT- on the other end. The **MT3608** is about 32 x 12 mm: VOUT+ and VOUT- on one end, VIN+ and VIN- on the
+  other (turned so VIN is on the left, VIN- above VIN+). The **Mini560** is about 17 x 10 mm: its back says IN+ and IN- on one end and OUT+ and
+  OUT- on the other (the arrow points from IN to OUT); with its components up and IN on the left, IN+ is above IN- and OUT+ above OUT-.
+  The sizes of the MT3608 and the Mini560 are estimated from the size of the parts on them (the tape in the photos is not in the same plane):
+  measure them with a caliper before drawing the copper. The pads are not on a 2.54 mm grid, so each module gets pin headers on its pads and
+  the board has one socket per pad at that position.
 - **3.3 V:** the ESP, the sensors and the relay run at 3.3 V (the relay module must be one that switches with a 3.3 V supply and signal).
 - **Battery:** the screw terminal and a Micro JST 1.25 mm 2-pin socket are in parallel on the board: connect only one battery.
 - Mains never goes on the PCB: the relay is a module outside the box.

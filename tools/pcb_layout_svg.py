@@ -166,24 +166,24 @@ def legend(img, y_mm):
 
 
 def power_chain(img, x, y):
-    """The charger, step-up and step-down sockets (their pads as on the real modules), the capacitors on the 3.3 V rail, and the Power in
-    terminal below the charger. (x, y) is the top left corner of the charger; the whole block is about 70 x 32 mm."""
+    """The charger, step-up and step-down sockets (their pads as on the real modules, read from the photos in Pictures/), the capacitors on
+    the 3.3 V rail, and the Power in terminal below the charger. (x, y) is the top left corner of the charger; the block is about 70 x 33 mm."""
     # TP4056, USB-C version, 26 x 17 mm: USB-C on the left end; IN+ and IN- beside it; OUT+, B+, B- and OUT- on the right end
     img.socket(x, y, 26.0, 17.0, 'TP4056 charger', [('IN+', 1.7), ('IN-', 14.6)],
                [('OUT+', 3.1), ('B+', 5.9), ('B-', 12.2), ('OUT-', 15.0)], 'USB-C on the left')
-    # MT3608, about 32 x 16 mm: VIN on the left, VOUT on the right
-    img.socket(x + 32.0, y, 32.0, 16.0, 'MT3608 step-up', [('VIN-', 4.8), ('VIN+', 11.5)], [('VOUT-', 4.0), ('VOUT+', 10.2)], 'adjust to 5 V')
-    # Mini560, 17 x 11.5 mm, under the step-up: IN on the left (+ at the bottom), OUT on the right
-    img.socket(x + 34.0, y + 20.0, 17.0, 11.5, 'Mini560', [('IN-', 2.2), ('IN+', 9.3)], [('OUT-', 2.2), ('OUT+', 9.3)], '5 V to 3.3 V')
+    # MT3608 (the HW-045 type with VIN on one end), about 32 x 12 mm, turned so VIN is on the left: VIN- above VIN+, VOUT- above VOUT+
+    img.socket(x + 32.0, y, 32.0, 12.0, 'MT3608 step-up', [('VIN-', 3.6), ('VIN+', 7.9)], [('VOUT-', 3.8), ('VOUT+', 8.4)], 'adjust to 5 V')
+    # Mini560, about 17 x 10 mm, turned so IN is on the left (its components up): IN+ above IN-, OUT+ above OUT-
+    img.socket(x + 34.0, y + 16.0, 17.0, 10.0, 'Mini560', [('IN+', 1.9), ('IN-', 8.4)], [('OUT+', 1.9), ('OUT-', 8.4)], '5 V to 3.3 V')
     # the flow between them
-    img.flow([(x + 27.4, y + 6.5), (x + 29.5, y + 6.5), (x + 29.5, y + 11.5), (x + 33.9, y + 11.5)])
-    img.flow([(x + 63.9, y + 10.2), (x + 66.0, y + 10.2), (x + 66.0, y + 18.2), (x + 30.0, y + 18.2), (x + 30.0, y + 29.3), (x + 35.4, y + 29.3)])
+    img.flow([(x + 27.4, y + 6.5), (x + 29.5, y + 6.5), (x + 29.5, y + 7.9), (x + 33.9, y + 7.9)])
+    img.flow([(x + 63.9, y + 8.4), (x + 66.0, y + 8.4), (x + 66.0, y + 14.0), (x + 30.0, y + 14.0), (x + 30.0, y + 17.9), (x + 35.4, y + 17.9)])
     # capacitors on the 3.3 V output
-    img.electrolytic(x + 55.0, y + 21.0, '100 uF')
-    img.resistor(x + 63.0, y + 22.6, '', 4.5, 2.2)
-    img.text(x + 65.2, y + 26.8, '100 nF', 's')
-    img.flow([(x + 50.8, y + 29.3), (x + 53.4, y + 29.3)])
-    img.text(x + 55.0, y + 31.4, 'to the 3V3 rail', 's', 'start')
+    img.electrolytic(x + 55.0, y + 16.5, '100 uF')
+    img.resistor(x + 63.0, y + 18.0, '', 4.5, 2.2)
+    img.text(x + 65.2, y + 22.2, '100 nF', 's')
+    img.flow([(x + 50.8, y + 17.9), (x + 53.4, y + 17.9)])
+    img.text(x + 55.0, y + 26.6, 'to the 3V3 rail', 's', 'start')
     # Power in, below the charger: 5 V into IN+ and IN-
     img.terminal(x, y + 21.0, ['+', '-'], 'down', None)
     img.text(x + 5.0, y + 33.0, 'Power in (M8)', 's')
@@ -234,10 +234,10 @@ def c3():
 
 
 def esp32u():
-    img = Img(96, 92, 'Board 1: pump board, ESP32-U variant - 96 x 92 mm',
+    img = Img(96, 94, 'Board 1: pump board, ESP32-U variant - 96 x 94 mm',
               'Placement only (proposed). The ESP, the sensors and the relay run at 3.3 V. Module and part sizes are approximate.')
     frame(img)
-    for (x, y) in ((3.5, 3.5), (92.5, 3.5), (3.5, 88.5), (92.5, 88.5)):
+    for (x, y) in ((3.5, 3.5), (92.5, 3.5), (3.5, 90.5), (92.5, 90.5)):
         img.hole(x, y)
 
     img.terminal(6.0, 2.0, ['3V3', 'GND', 'OUT|G26'], 'up', 'XKC low (M12)')
@@ -246,21 +246,21 @@ def esp32u():
     img.terminal(60.0, 2.0, ['3V3', 'GND', 'DATA|G21'], 'up', 'DHT11 / DHT22 (M12)')
 
     mx, my = 6.0, 22.0
-    img.rect(mx, my, 51.0, 28.0, 'mod')
+    img.rect(mx, my, 49.0, 30.0, 'mod')
     top = ['5V', 'CMD', 'D3', 'D2', '13', 'GND', '12', '14', '27', '26', '25', '33', '32', '35', '34', 'VN', 'VP', 'EN', '3V3']
     bottom = ['CLK', 'D0', 'D1', '15', '2', '0', '4', '16', '17', '5', '18', '19', 'GND', '21', 'RX', 'TX', '22', '23', 'GND']
     used_top = {'GND', '27', '26', '25', '33', '32', '34', '3V3'}
     used_bottom = {'18', '19', 'GND', '21', '22'}
     for i in range(19):
-        px = mx + 2.2 + i * 2.54
-        img.pad(px, my + 1.3, 1.5, top[i] in used_top)
-        img.pad(px, my + 26.7, 1.5, bottom[i] in used_bottom)
+        px = mx + 1.64 + i * 2.54
+        img.pad(px, my + 2.3, 1.5, top[i] in used_top)
+        img.pad(px, my + 27.7, 1.5, bottom[i] in used_bottom)
         if top[i] in used_top:
-            img.text(px, my + 4.4, top[i], 'g')
+            img.text(px, my + 5.4, top[i], 'g')
         if bottom[i] in used_bottom:
-            img.text(px, my + 23.4, bottom[i], 'g')
-    img.text(mx + 25.5, my + 13.0, 'ESP-32U DevKit, 38 pins', '')
-    img.text(mx + 25.5, my + 15.6, 'USB towards the left edge', 's')
+            img.text(px, my + 24.6, bottom[i], 'g')
+    img.text(mx + 24.5, my + 14.0, 'ESP-32U DevKit, 38 pins (about 49 x 30 mm)', '')
+    img.text(mx + 24.5, my + 16.6, 'USB towards the left edge', 's')
 
     # right edge, wires entering from the right
     img.terminal(84.0, 21.0, ['3V3', 'GND', 'SIG|G25'], 'right', None)
@@ -280,9 +280,9 @@ def esp32u():
     img.resistor(59, 38.2, 'R2 100 k', 5.0, 2.2)
     img.resistor(59, 41.4, 'C 100 nF', 5.0, 2.2)
 
-    power_chain(img, 6.0, 54.0)
-    img.text(48, 90.0, 'Relay module outside the box; mains never on this board.', 's', 'end')
-    legend(img, 95.0)
+    power_chain(img, 6.0, 56.0)
+    img.text(90, 91.2, 'Relay module outside the box; mains never on this board.', 's', 'end')
+    legend(img, 97.0)
     return img.render(185)
 
 
