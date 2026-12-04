@@ -60,14 +60,15 @@
   .level-card { grid-column: span 2; }
   @media (max-width: 640px) { .level-card { grid-column: auto; } }
   .level-info { flex: 0 1 auto; min-width: 6.5em; overflow-wrap: anywhere; }
-  .tank { position: relative; flex: 1 1 200px; max-width: 320px; min-width: 150px; height: 340px; border: 6px solid var(--muted); border-top-width: 2px; border-radius: 8px 8px 24px 24px; background: var(--water-bg); overflow: hidden; }
-  .tank .mark { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed; z-index: 2; pointer-events: none; }
+  .tank { position: relative; flex: 1 1 200px; max-width: 320px; min-width: 150px; height: 400px; background: var(--muted); clip-path: polygon(30% 0, 70% 0, 72% 3%, 100% 20%, 100% 95%, 94% 100%, 6% 100%, 0 95%, 0 20%, 28% 3%); }
+  .tank::before { content: ''; position: absolute; inset: 4px; background: var(--water-bg); clip-path: polygon(30% 0, 70% 0, 72% 3%, 100% 20%, 100% 95%, 94% 100%, 6% 100%, 0 95%, 0 20%, 28% 3%); }
+  .tank .mark { position: absolute; left: 4px; right: 4px; height: 0; border-top: 1px dashed; z-index: 2; pointer-events: none; }
   .tank .mark span { position: absolute; right: 3px; bottom: 1px; font-size: .8rem; line-height: 1; font-weight: 700; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
   .tank .mark.xkc { border-top: 2px solid var(--muted); } .tank .mark.xkc span { left: 3px; right: auto; }
   .tank .mark.xkc.st-yes { border-color: var(--ok); } .tank .mark.xkc.st-no { border-color: var(--muted); } .tank .mark.xkc.st-approaching, .tank .mark.xkc.st-leaving { border-color: var(--warn); }
   #xkcLines { margin-top: 6px; } #xkcLines .row { padding: 3px 0; } #xkcLines.old .row span:last-child { opacity: .6; }
   .tank .mark.critical { border-color: var(--bad); } .tank .mark.min { border-color: var(--warn); } .tank .mark.stop { border-color: var(--ok); }
-  .tank .water { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--water); transition: height .6s ease; }
+  .tank .water { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 1; height: 0; background: var(--water); transition: height .6s ease; }
   .badge { display: inline-block; padding: 3px 12px; border-radius: 999px; font-weight: 700; color: #fff; background: var(--muted); }
   .badge.running { background: var(--ok); } .badge.cooldown { background: var(--warn); } .badge.fault { background: var(--bad); }
   .tag { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: .8rem; font-weight: 700; background: var(--line); }
@@ -1101,6 +1102,9 @@ function levelScale() {
   return { height: source.heightCm, margin: source.distanceMarginCm, min: source.minLevelCm, critical: source.criticalLevelCm, stop: source.levelStopPercent };
 }
 
+// 100 % is the line where the shoulder of the tank starts (the top of its straight part, 20 % down from the top of the drawing).
+function tankSpan(pct) { return 'calc((100% - 8px) * ' + (0.8 * pct / 100).toFixed(4) + ')'; }
+
 function renderStatus() {
   const scale = levelScale();
   const height = scale ? scale.height : null;
@@ -1118,7 +1122,7 @@ function renderStatus() {
   $('levelBig').classList.toggle('old', waiting && cm !== null);
   if (cm !== null && full) {
     const pct = Math.max(0, Math.min(100, cm / full * 100));
-    water.style.height = pct + '%';                                       // the tank keeps showing the last level
+    water.style.height = tankSpan(pct);                                       // the tank keeps showing the last level
     $('levelPct').textContent = Math.round(pct);
     $('level').textContent = num(cm);
     const distance = S.level && S.level.distanceCm ? S.level.distanceCm : height - cm;     // what the sensor really measured
@@ -1147,7 +1151,7 @@ function renderStatus() {
   for (const [id, name, pct] of marks) {
     const mark = $(id);
     mark.classList.remove('hidden');
-    mark.style.bottom = pct + '%';
+    mark.style.bottom = 'calc(4px + ' + tankSpan(pct) + ')';
     mark.firstChild.textContent = tr(name) + ' ' + pct + '%';
   }
   $('levelMarks').textContent = marks.length ? marks.map(([, name, pct]) => tr(name) + ' ' + pct + ' %').join(' · ') : '';
@@ -1386,7 +1390,7 @@ function renderXkcOnTank(full, pctOf) {
     if (!st || !height || !full) { el.className = 'mark xkc hidden'; continue; }
     placed++;
     el.className = 'mark xkc st-' + (st.cls || 'no');
-    el.style.bottom = pctOf(height) + '%';
+    el.style.bottom = 'calc(4px + ' + tankSpan(pctOf(height)) + ')';
     el.firstChild.className = st.cls ? 'xkc-' + st.cls : '';
     el.firstChild.textContent = tr(which === 'High' ? 'High sensor' : 'Low sensor') + ' · ' + st.text;
   }
