@@ -72,8 +72,16 @@ namespace CE::Core
             float stopPercent = 0.0f;
         };
 
+        /// Where the level stops the pump, where it starts it by day, and whether it may start it at night (at the critical level).
+        struct LevelLimits
+        {
+            float stopAt;
+            float dayStartAt;
+            bool levelStartsAtNight;
+        };
+
         /// The level modes: starts and stops the pump by the level, and stops it when the level has been lost for too long.
-        void DriveByLevel(bool levelDrives, bool night, int64_t now);
+        void DriveByLevel(const LevelLimits& limits, bool night, int64_t now);
 
         PumpController* _pump;
         ExternalLevel _external;

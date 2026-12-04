@@ -30,7 +30,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 - The pump mode (Manual, XKC, Level, XKC and level) decides who starts and stops the pump (BR-001)
 - In the XKC mode the pump starts when the low level sensor stops seeing water and stops when the high one sees it
 - In the Level mode the pump starts at or below the minimum level (the critical level at night) and stops at or above the stop percent
-- In the XKC and level mode the XKC sensors decide and the level takes over only while they are unavailable
+- In the XKC and level mode the XKC sensors and the level work together: either one stops the pump and either one starts it by day; at night both must agree. The heights of the XKC sensors (`xkcLowCm`, `xkcHighCm`) are the day start and the stop levels
 - A reading must hold for the confirmation time before the pump acts (BR-002)
 
 ### US-002: Protect the pump
@@ -167,7 +167,8 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **Then** mode 0 (Manual) starts only by hand, and the XKC high sensor and the time limits still stop it
 **And** mode 1 (XKC) starts when the low sensor is dry and stops when the high sensor sees water
 **And** mode 2 (Level) starts at or below `minLevelCm` (`criticalLevelCm` at night) and stops at or above `levelStopPercent` of the full tank, ignoring the XKC sensors
-**And** mode 3 (XKC and level) behaves as mode 1, and as mode 2 while the XKC sensors are unavailable (node lost, not confirmed yet)
+**And** mode 3 (XKC and level) needs `xkcLowCm` and `xkcHighCm` (cm from the bottom, low below high); either the XKC high sensor or the level at or above `xkcHighCm` stops the pump; by day either the XKC low sensor or the level at or below `xkcLowCm` starts it; at night it starts only with the level at or below `criticalLevelCm` and the XKC low sensor dry
+**And** in mode 3 the level works alone, with the same heights, while the XKC sensors are unavailable (node lost, not confirmed yet)
 
 ### BR-002: Confirmation
 **Given** an XKC reading or a level past the start or stop point
@@ -502,3 +503,8 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 **Date:** 12/03/2026
 **Decision:** The page and the API description are embedded compressed; the SuperMini profile has the WiFi radio sleeping between beacons and the CPU at 80 MHz, builds without the node-polling code and logs library lines at info level; the pump boards keep the radio always listening; the router is pinged only while a page asks for the latency
 **Rationale:** The sensor node runs on a battery and a solar panel, and the WiFi radio listening all the time was the largest consumer; flash was at 96 % (commit follows)
+
+### DEC-019: XKC and level work together
+**Date:** 12/03/2026
+**Decision:** In `pumpMode` 3 the XKC sensors and the level both act: either one stops the pump, either one starts it by day, and at night both must agree (level at or below `criticalLevelCm` and the XKC low sensor dry). The heights of the XKC sensors, `xkcLowCm` and `xkcHighCm`, replace `minLevelCm` and `levelStopPercent` in this mode and are required to choose it; a device that saved mode 3 before they existed goes back to mode 1 at start
+**Rationale:** The owner wanted the level and the XKC sensors to confirm each other instead of the level being only a backup (replaces the "level is a backup" part of DEC-008)

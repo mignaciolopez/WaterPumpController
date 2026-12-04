@@ -1245,6 +1245,8 @@
           "pumpMaxTimeOnM",
           "pumpCooldownTimeM",
           "pumpMode",
+          "xkcLowCm",
+          "xkcHighCm",
           "pumpAtNight",
           "levelStopPercent",
           "levelLostStopS",
@@ -1278,14 +1280,14 @@
             "minimum": 0,
             "maximum": 450,
             "default": 50,
-            "description": "Level at or below which the pump starts by day (level modes). Set on the device that has the distance sensor. Must stay above criticalLevelCm."
+            "description": "Level at or below which the pump starts by day (level modes). Must stay above criticalLevelCm."
           },
           "criticalLevelCm": {
             "type": "integer",
             "minimum": 0,
             "maximum": 450,
             "default": 20,
-            "description": "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Set on the device that has the distance sensor. Must stay below minLevelCm."
+            "description": "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm."
           },
           "distanceMarginCm": {
             "type": "integer",
@@ -1355,7 +1357,21 @@
             "minimum": 0,
             "maximum": 3,
             "default": 1,
-            "description": "0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors, the level taking over while they are unavailable."
+            "description": "0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors and level together (needs xkcLowCm and xkcHighCm)."
+          },
+          "xkcLowCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 0,
+            "description": "Mode 3: height of the XKC low sensor, cm from the bottom (day start level). 0 = not set."
+          },
+          "xkcHighCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 0,
+            "description": "Mode 3: height of the XKC high sensor, cm from the bottom (stop level). 0 = not set."
           },
           "pumpAtNight": {
             "type": "integer",
@@ -1369,7 +1385,7 @@
             "minimum": 1,
             "maximum": 100,
             "default": 95,
-            "description": "Level modes: stop at or above this percent of the full tank. Set on the device that has the distance sensor."
+            "description": "Level modes: stop at or above this percent of the full tank."
           },
           "levelLostStopS": {
             "type": "integer",
@@ -1383,7 +1399,7 @@
             "minimum": 0,
             "maximum": 600,
             "default": 10,
-            "description": "Level modes: seconds the level must stay at or below the start level, or at or above the stop percent, before the pump starts or stops. 0 = at once."
+            "description": "Level modes: seconds the start or stop level must hold before the pump acts. 0 = at once."
           },
           "nightStartHour": {
             "type": "integer",
@@ -1411,14 +1427,14 @@
             "minimum": 0,
             "maximum": 60,
             "default": 5,
-            "description": "Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once."
+            "description": "Seconds an XKC sensor must read the same before the pump reacts. 0 = at once."
           },
           "remoteTimeoutS": {
             "type": "integer",
             "minimum": 2,
             "maximum": 120,
             "default": 10,
-            "description": "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner."
+            "description": "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off."
           },
           "remotePollS": {
             "type": "integer",
@@ -1474,21 +1490,21 @@
             "minimum": 0,
             "maximum": 240,
             "default": 0,
-            "description": "CPU speed in MHz, applied at the next restart: 0 = the device's default, or 80, 160 or 240 (the ESP32-C3 has 80 and 160 only). A lower speed uses less power."
+            "description": "CPU speed in MHz, applied at the next restart: 0 = the device's default, 80, 160 or 240 (ESP32-C3: 80 or 160). Lower uses less power."
           },
           "logRoutineRequests": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1,
             "default": 0,
-            "description": "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."
+            "description": "1 = log the web page's routine reads (GET info, state, settings, wifi, log). Off by default."
           },
           "logLibraryLines": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1,
             "default": 1,
-            "description": "1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear."
+            "description": "1 = the serial monitor and web log also carry library and ESP-IDF lines; 0 = left out. The firmware's own lines always appear."
           }
         }
       },
@@ -1575,6 +1591,18 @@
             "minimum": 0,
             "maximum": 3,
             "default": 1
+          },
+          "xkcLowCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 0
+          },
+          "xkcHighCm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 450,
+            "default": 0
           },
           "pumpAtNight": {
             "type": "integer",

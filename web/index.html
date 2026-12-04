@@ -433,7 +433,7 @@
       <li><b>Manual:</b> only you, with the switch. The high level sensor and the time limits still stop it.</li>
       <li><b>XKC sensors:</b> it starts when the low sensor stops seeing water and stops when the high sensor sees water.</li>
       <li><b>Water level:</b> it starts when the level falls to the <i>Min</i> level (<i>Critical</i> at night) and stops at the <i>Stop</i> percent. The level sensors are ignored.</li>
-      <li><b>XKC sensors and water level:</b> the level sensors decide; the water level takes over only while they are not available.</li>
+      <li><b>XKC sensors and water level:</b> both work together. Either one stops the pump (the high sensor, or the level reaching the height of the XKC high sensor) and either one starts it by day. At night it starts only when the level is at or below the critical level and the low sensor sees no water. While the XKC sensors are not available the level works alone. It needs the heights of both XKC sensors (Settings, Pump).</li>
     </ul>
     <p>Always, in every mode:</p>
     <ul>
@@ -546,7 +546,7 @@
       <li><b>Manual:</b> solo usted, con el interruptor. El sensor de nivel alto y los límites de tiempo igual la detienen.</li>
       <li><b>Sensores XKC:</b> arranca cuando el sensor bajo deja de ver agua y se detiene cuando el sensor alto ve agua.</li>
       <li><b>Nivel de agua:</b> arranca cuando el nivel baja al nivel <i>Mín</i> (<i>Crítico</i> de noche) y se detiene en el porcentaje de <i>Parada</i>. Se ignoran los sensores de nivel.</li>
-      <li><b>Sensores XKC y nivel de agua:</b> deciden los sensores de nivel; el nivel de agua toma el mando solo mientras ellos no están disponibles.</li>
+      <li><b>Sensores XKC y nivel de agua:</b> trabajan juntos. Cualquiera de los dos detiene la bomba (el sensor alto, o el nivel al llegar a la altura del sensor XKC alto) y cualquiera la arranca de día. De noche arranca solo cuando el nivel está en o bajo el nivel crítico y el sensor bajo no ve agua. Mientras los sensores XKC no están disponibles, el nivel trabaja solo. Necesita las alturas de ambos sensores XKC (Ajustes, Bomba).</li>
     </ul>
     <p>Siempre, en todos los modos:</p>
     <ul>
@@ -706,7 +706,8 @@ const ES = {
   'XKC sensors and water level': 'Sensores XKC y nivel de agua', 'Pump during night hours': 'Bomba durante las horas nocturnas',
   'Water level: the pump starts when the level is low and stops at the set percent of the full tank. The XKC sensors are ignored.': 'Nivel de agua: la bomba arranca cuando el nivel está bajo y se detiene al porcentaje indicado del tanque lleno. Los sensores XKC se ignoran.',
   'This device has no water level: it only runs when you switch it on.': 'Este dispositivo no tiene nivel de agua: solo funciona cuando usted la enciende.',
-  'XKC sensors and water level: the XKC sensors drive the pump; the water level takes over while they are unavailable.': 'Sensores XKC y nivel de agua: los sensores XKC manejan la bomba; el nivel de agua los reemplaza mientras no están disponibles.',
+  'XKC sensors and water level: either one stops the pump and either one starts it by day; at night it starts only below the critical level with the low sensor dry. The level works alone while the XKC sensors are unavailable.': 'Sensores XKC y nivel de agua: cualquiera detiene la bomba y cualquiera la arranca de día; de noche arranca solo bajo el nivel crítico con el sensor bajo seco. El nivel trabaja solo mientras los sensores XKC no están disponibles.',
+  'Set the heights of both XKC sensors first (xkcLowCm and xkcHighCm in Settings, Pump).': 'Primero ajuste las alturas de ambos sensores XKC (xkcLowCm y xkcHighCm en Ajustes, Bomba).',
   'The sensor reads {0} cm, more than the tank height set ({1} cm): check heightCm.': 'El sensor lee {0} cm, más que la altura del tanque configurada ({1} cm): revise heightCm.',
   'This device has no water level (no distance sensor and no sensor node).': 'Este dispositivo no tiene nivel de agua (ni sensor de distancia ni nodo de sensores).',
   'Latency to the router': 'Latencia al router', 'no answer': 'sin respuesta',
@@ -877,7 +878,9 @@ const ES_SETTINGS = {
   batteryCriticalPercent: 'Una batería en este porcentaje o menos está crítica. Debe ser menor que batteryLowPercent.',
   remotePollS: 'Segundos entre una consulta y otra al nodo de sensores. Debe ser menor que remoteTimeoutS.',
   remoteTimeoutS: 'Segundos sin datos frescos del nodo de sensores antes de considerar perdidos sus sensores: la bomba se detiene y permanece apagada, y los widgets muestran los últimos valores con un círculo girando.',
-  pumpMode: '0 = solo a mano, 1 = sensores XKC, 2 = nivel de agua (se ignoran los XKC), 3 = sensores XKC, con el nivel como reemplazo mientras no están disponibles.',
+  pumpMode: '0 = solo a mano, 1 = sensores XKC, 2 = nivel de agua (se ignoran los XKC), 3 = sensores XKC y nivel de agua juntos: cualquiera detiene la bomba y cualquiera la arranca de día; de noche arranca solo bajo criticalLevelCm con el sensor bajo XKC seco. Necesita xkcLowCm y xkcHighCm.',
+  xkcLowCm: 'Modo 3: altura del sensor XKC bajo, en cm desde el fondo del tanque. La bomba arranca de día en o bajo esta altura. 0 = sin definir. Debe ser menor que xkcHighCm.',
+  xkcHighCm: 'Modo 3: altura del sensor XKC alto, en cm desde el fondo del tanque. La bomba se detiene en o sobre esta altura. 0 = sin definir. Debe ser mayor que xkcLowCm.',
   pumpAtNight: '1 = la bomba puede arrancar sola de noche; 0 = nunca lo hace (a mano sí puede).',
   levelStopPercent: 'Modos de nivel: se detiene al llegar a este porcentaje del tanque lleno. Se ajusta en el dispositivo que tiene el sensor de distancia.',
   levelLostStopS: 'Modos de nivel: segundos sin nivel antes de detener una bomba en marcha.',
@@ -1219,7 +1222,7 @@ function features() {
 const SETTING_NEEDS = {
   pumpMinRunS: 'pump', pumpMinRestartS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
   nightStartHour: 'pump', nightEndHour: 'pump', levelStopPercent: 'levelLocal', levelLostStopS: 'level', levelConfirmS: 'level',
-  xkcConfirmS: 'xkcLocal',
+  xkcConfirmS: 'xkcLocal', xkcLowCm: 'pump', xkcHighCm: 'pump',
   heightCm: 'levelLocal', criticalLevelCm: 'levelLocal', minLevelCm: 'levelLocal', distanceMarginCm: 'levelLocal',
   filteredDistanceOffsetCm: 'levelLocal', radarDelayS: 'levelLocal', medianWindow: 'levelLocal',
   weatherDelayS: 'weatherLocal',
@@ -1229,7 +1232,7 @@ const SETTING_NEEDS = {
 };
 // Which sub tab of Settings each setting is shown in (a setting not listed goes to General).
 const SETTING_GROUP = {
-  pumpMode: 'pump', pumpAtNight: 'pump', minLevelCm: 'pump', criticalLevelCm: 'pump', levelStopPercent: 'pump', levelLostStopS: 'pump',
+  pumpMode: 'pump', pumpAtNight: 'pump', xkcLowCm: 'pump', xkcHighCm: 'pump', minLevelCm: 'pump', criticalLevelCm: 'pump', levelStopPercent: 'pump', levelLostStopS: 'pump',
   levelConfirmS: 'pump', nightStartHour: 'pump', nightEndHour: 'pump', pumpMinRunS: 'pump', pumpMinRestartS: 'pump',
   pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
   heightCm: 'sensors', distanceMarginCm: 'sensors', filteredDistanceOffsetCm: 'sensors', radarDelayS: 'sensors', medianWindow: 'sensors',
@@ -1409,7 +1412,7 @@ function renderPumpAuto() {
                                   : tr('This device has no level sensors for the pump: it only runs when you switch it on.'))
     : mode === 2 ? (f.level ? tr('Water level: the pump starts when the level is low and stops at the set percent of the full tank. The XKC sensors are ignored.')
                             : tr('This device has no water level: it only runs when you switch it on.'))
-    : tr('XKC sensors and water level: the XKC sensors drive the pump; the water level takes over while they are unavailable.');
+    : tr('XKC sensors and water level: either one stops the pump and either one starts it by day; at night it starts only below the critical level with the low sensor dry. The level works alone while the XKC sensors are unavailable.');
   $('pumpAutoNote').textContent = note;
 }
 
@@ -1421,7 +1424,8 @@ async function savePumpSetting(change) {
     if (S.settings) Object.assign(S.settings, change);
     $('pumpMsg').className = 'msg hidden';
   } catch (e) {
-    show($('pumpMsg'), tr('Could not change it on the device.'), 'bad');   // the device did not change: the controls show what it really does
+    const needsHeights = change.pumpMode === 3;                             // the likely reason: the XKC heights are not set
+    show($('pumpMsg'), tr(needsHeights ? 'Set the heights of both XKC sensors first (xkcLowCm and xkcHighCm in Settings, Pump).' : 'Could not change it on the device.'), 'bad');   // the device did not change: the controls show what it really does
   }
   pumpModeBusy = false;
   renderPumpAuto();

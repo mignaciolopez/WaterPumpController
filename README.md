@@ -74,8 +74,11 @@ The setting **`pumpMode`** (also a selector in Settings > Pump) says who starts 
 | 0 Manual | only by hand | the XKC high sensor, the time limits |
 | 1 XKC | the low sensor stops seeing water | the high sensor sees water |
 | 2 Level | the level is at or below `minLevelCm` (at night, `criticalLevelCm`) | the level is at or above `levelStopPercent` of the full tank; the XKC sensors are ignored |
-| 3 XKC and level | as XKC; while the XKC sensors are unavailable (node lost, not confirmed yet), as Level | as XKC; as Level while they are unavailable |
+| 3 XKC and level | either one: the XKC low sensor stops seeing water, or the level is at or below `xkcLowCm`. At night, both: the level at or below `criticalLevelCm` and the low sensor dry | either one: the XKC high sensor sees water, or the level is at or above `xkcHighCm` |
 
+- **XKC and level needs the heights of the XKC sensors:** `xkcLowCm` and `xkcHighCm` (cm from the bottom of the tank to each sensor, low below high)
+  must be set before the mode can be chosen. They replace `minLevelCm` and `levelStopPercent` in this mode. While the XKC sensors are
+  unavailable (node lost, not confirmed yet) the level works alone with the same heights (at night, `criticalLevelCm`).
 - **Confirmation:** an XKC reading must hold for `xkcConfirmS` seconds, and in the level modes the level must stay past the start or
   stop level for `levelConfirmS` seconds, before the pump acts. A shorter glitch does nothing.
 - **Night:** between `nightStartHour` and `nightEndHour` (local time, `utcOffsetHours`), **every automatic start** needs
@@ -402,20 +405,22 @@ The device also **pushes events**: `pump.state`, `tank.level`, `tank.xkc`, `tank
 ### Settings
 
 Change any of these with `PUT /api/v1/settings` (or `settings.set` over the WebSocket), or in the Settings tab. They are saved in flash.
-Rules: `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` and `batteryCriticalPercent < batteryLowPercent`, and `cpuMhz` one of 0, 80, 160, 240.
+Rules: `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` and `batteryCriticalPercent < batteryLowPercent`, `cpuMhz` one of 0, 80, 160, 240, and `pumpMode` 3 needs `0 < xkcLowCm < xkcHighCm`.
 This table is generated from the firmware's own list.
 
 **Pump** (Settings > Pump)
 
 | Name | Default | Range | Meaning |
 |---|---|---|---|
-| `pumpMode` | 1 | 0..3 | 0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors, the level taking over while they are unavailable. |
+| `pumpMode` | 1 | 0..3 | 0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors and level together (needs xkcLowCm and xkcHighCm). |
 | `pumpAtNight` | 1 | 0..1 | 1 = the pump may start by itself at night; 0 = it never does (by hand it still can). |
-| `minLevelCm` | 50 | 0..450 | Level at or below which the pump starts by day (level modes). Set on the device that has the distance sensor. Must stay above criticalLevelCm. |
-| `criticalLevelCm` | 20 | 0..450 | Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Set on the device that has the distance sensor. Must stay below minLevelCm. |
-| `levelStopPercent` | 95 | 1..100 | Level modes: stop at or above this percent of the full tank. Set on the device that has the distance sensor. |
+| `xkcLowCm` | 0 | 0..450 | Mode 3: height of the XKC low sensor, cm from the bottom (day start level). 0 = not set. |
+| `xkcHighCm` | 0 | 0..450 | Mode 3: height of the XKC high sensor, cm from the bottom (stop level). 0 = not set. |
+| `minLevelCm` | 50 | 0..450 | Level at or below which the pump starts by day (level modes). Must stay above criticalLevelCm. |
+| `criticalLevelCm` | 20 | 0..450 | Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm. |
+| `levelStopPercent` | 95 | 1..100 | Level modes: stop at or above this percent of the full tank. |
 | `levelLostStopS` | 60 | 5..3600 | Level modes: seconds without a level before a running pump is stopped. |
-| `levelConfirmS` | 10 | 0..600 | Level modes: seconds the level must stay at or below the start level, or at or above the stop percent, before the pump starts or stops. 0 = at once. |
+| `levelConfirmS` | 10 | 0..600 | Level modes: seconds the start or stop level must hold before the pump acts. 0 = at once. |
 | `nightStartHour` | 22 | 0..23 | Local hour the night starts (see pumpAtNight). |
 | `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |
 | `pumpMinRunS` | 10 | 0..600 | Minimum seconds the pump runs before a stop request is accepted. |
@@ -433,8 +438,8 @@ This table is generated from the firmware's own list.
 | `radarDelayS` | 1 | 1..3600 | Seconds between distance readings. |
 | `medianWindow` | 5 | 1..15 | Number of distance readings the median is taken over. |
 | `weatherDelayS` | 30 | 2..3600 | Seconds between temperature and humidity readings (a DHT sensor needs at least 2). |
-| `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once. |
-| `remoteTimeoutS` | 10 | 2..120 | Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner. |
+| `xkcConfirmS` | 5 | 0..60 | Seconds an XKC sensor must read the same before the pump reacts. 0 = at once. |
+| `remoteTimeoutS` | 10 | 2..120 | Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off. |
 | `remotePollS` | 5 | 1..120 | Seconds between the requests to the sensor node. Must stay below remoteTimeoutS. |
 
 **Battery** (Settings > Battery)
@@ -458,9 +463,9 @@ This table is generated from the firmware's own list.
 | Name | Default | Range | Meaning |
 |---|---|---|---|
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving. |
-| `cpuMhz` | 0 | 0..240 | CPU speed in MHz, applied at the next restart: 0 = the device's default, or 80, 160 or 240 (the ESP32-C3 has 80 and 160 only). A lower speed uses less power. |
-| `logRoutineRequests` | 0 | 0..1 | 1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default. |
-| `logLibraryLines` | 1 | 0..1 | 1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear. |
+| `cpuMhz` | 0 | 0..240 | CPU speed in MHz, applied at the next restart: 0 = the device's default, 80, 160 or 240 (ESP32-C3: 80 or 160). Lower uses less power. |
+| `logRoutineRequests` | 0 | 0..1 | 1 = log the web page's routine reads (GET info, state, settings, wifi, log). Off by default. |
+| `logLibraryLines` | 1 | 0..1 | 1 = the serial monitor and web log also carry library and ESP-IDF lines; 0 = left out. The firmware's own lines always appear. |
 
 ### What the serial console shows
 

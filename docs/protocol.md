@@ -140,8 +140,8 @@ Same data object as the `settings.get` response.
 | Name | Default | Range | Meaning |
 |---|---|---|---|
 | `heightCm` | 140 | 20..450 | Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance. |
-| `minLevelCm` | 50 | 0..450 | Level at or below which the pump starts by day (level modes). Set on the device that has the distance sensor. Must stay above criticalLevelCm. |
-| `criticalLevelCm` | 20 | 0..450 | Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Set on the device that has the distance sensor. Must stay below minLevelCm. |
+| `minLevelCm` | 50 | 0..450 | Level at or below which the pump starts by day (level modes). Must stay above criticalLevelCm. |
+| `criticalLevelCm` | 20 | 0..450 | Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm. |
 | `distanceMarginCm` | 2 | 0..50 | Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin. |
 | `filteredDistanceOffsetCm` | 0 | 0..100 | Added to the measured distance before the level is computed, in cm. |
 | `radarDelayS` | 1 | 1..3600 | Seconds between distance readings. |
@@ -151,16 +151,18 @@ Same data object as the `settings.get` response.
 | `pumpMinRestartS` | 10 | 0..600 | Minimum seconds the pump stays off before it may start again. |
 | `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run in minutes; then the pump is stopped and put on cooldown. |
 | `pumpCooldownTimeM` | 60 | 1..1440 | Minutes the pump is locked out after a maximum-run stop. |
-| `pumpMode` | 1 | 0..3 | 0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors, the level taking over while they are unavailable. |
+| `pumpMode` | 1 | 0..3 | 0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors and level together (needs xkcLowCm and xkcHighCm). |
 | `pumpAtNight` | 1 | 0..1 | 1 = the pump may start by itself at night; 0 = it never does (by hand it still can). |
-| `levelStopPercent` | 95 | 1..100 | Level modes: stop at or above this percent of the full tank. Set on the device that has the distance sensor. |
+| `xkcLowCm` | 0 | 0..450 | Mode 3: height of the XKC low sensor, cm from the bottom (day start level). 0 = not set. |
+| `xkcHighCm` | 0 | 0..450 | Mode 3: height of the XKC high sensor, cm from the bottom (stop level). 0 = not set. |
+| `levelStopPercent` | 95 | 1..100 | Level modes: stop at or above this percent of the full tank. |
 | `levelLostStopS` | 60 | 5..3600 | Level modes: seconds without a level before a running pump is stopped. |
-| `levelConfirmS` | 10 | 0..600 | Level modes: seconds the level must stay at or below the start level, or at or above the stop percent, before the pump starts or stops. 0 = at once. |
+| `levelConfirmS` | 10 | 0..600 | Level modes: seconds the start or stop level must hold before the pump acts. 0 = at once. |
 | `nightStartHour` | 22 | 0..23 | Local hour the night starts (see pumpAtNight). |
 | `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving. |
-| `xkcConfirmS` | 5 | 0..60 | Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once. |
-| `remoteTimeoutS` | 10 | 2..120 | Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner. |
+| `xkcConfirmS` | 5 | 0..60 | Seconds an XKC sensor must read the same before the pump reacts. 0 = at once. |
+| `remoteTimeoutS` | 10 | 2..120 | Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off. |
 | `remotePollS` | 5 | 1..120 | Seconds between the requests to the sensor node. Must stay below remoteTimeoutS. |
 | `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks (a ping to the router). |
 | `maxReconnects` | 10 | 1..100 | Failed reconnect rounds in a row before the board restarts. |
@@ -168,9 +170,9 @@ Same data object as the `settings.get` response.
 | `batteryReadS` | 10 | 1..3600 | Seconds between battery measurements (each is the average of several samples). |
 | `batteryLowPercent` | 20 | 2..99 | A battery at or below this percent is low. Must stay above batteryCriticalPercent. |
 | `batteryCriticalPercent` | 10 | 1..98 | A battery at or below this percent is critical. Must stay below batteryLowPercent. |
-| `cpuMhz` | 0 | 0..240 | CPU speed in MHz, applied at the next restart: 0 = the device's default, or 80, 160 or 240 (the ESP32-C3 has 80 and 160 only). A lower speed uses less power. |
-| `logRoutineRequests` | 0 | 0..1 | 1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default. |
-| `logLibraryLines` | 1 | 0..1 | 1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear. |
+| `cpuMhz` | 0 | 0..240 | CPU speed in MHz, applied at the next restart: 0 = the device's default, 80, 160 or 240 (ESP32-C3: 80 or 160). Lower uses less power. |
+| `logRoutineRequests` | 0 | 0..1 | 1 = log the web page's routine reads (GET info, state, settings, wifi, log). Off by default. |
+| `logLibraryLines` | 1 | 0..1 | 1 = the serial monitor and web log also carry library and ESP-IDF lines; 0 = left out. The firmware's own lines always appear. |
 
 Rules between settings: `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` and
 `batteryCriticalPercent < batteryLowPercent` and `cpuMhz` one of 0, 80, 160, 240. The table in `src/core/Settings.cpp` is the source of truth; this table is generated from it

@@ -76,7 +76,7 @@ TEST(SettingsTest, ThePumpModeDefaultsToTheXkcSensorsAndTheNewSettingsHaveSensib
     EXPECT_EQ(s.logLibraryLines, 1);
     EXPECT_EQ(SetSetting(s, "logLibraryLines", 2), SettingResult::OutOfRange);
 
-    EXPECT_EQ(SetSetting(s, "pumpMode", 3), SettingResult::Ok);
+    EXPECT_EQ(SetSetting(s, "pumpMode", 3), SettingResult::Inconsistent);      // the XKC heights are not set
     EXPECT_EQ(SetSetting(s, "pumpMode", 4), SettingResult::OutOfRange);
     EXPECT_EQ(SetSetting(s, "pumpAtNight", 2), SettingResult::OutOfRange);
     EXPECT_EQ(SetSetting(s, "levelStopPercent", 0), SettingResult::OutOfRange);
@@ -103,6 +103,42 @@ TEST(SettingsTest, AnOldSavedAutomaticSettingBecomesThePumpMode)
     Settings level;
     LoadSettings(store, level);
     EXPECT_EQ(level.pumpMode, PumpDrive::Level);
+}
+
+TEST(SettingsTest, TheXkcAndLevelModeNeedsBothXkcHeightsWithTheLowOneBelowTheHighOne)
+{
+    Settings s;
+    EXPECT_EQ(s.xkcLowCm, 0);
+    EXPECT_EQ(s.xkcHighCm, 0);
+
+    const SettingUpdate together[] = {{"pumpMode", 3}, {"xkcLowCm", 40}, {"xkcHighCm", 120}};
+    EXPECT_EQ(SetSettings(s, together, 3), SettingResult::Ok);          // the heights and the mode in one update
+
+    EXPECT_EQ(SetSetting(s, "xkcHighCm", 40), SettingResult::Inconsistent);     // not above the low one
+    EXPECT_EQ(SetSetting(s, "xkcLowCm", 0), SettingResult::Inconsistent);       // not set
+    EXPECT_EQ(SetSetting(s, "xkcHighCm", 451), SettingResult::OutOfRange);
+    EXPECT_EQ(s.xkcLowCm, 40);
+    EXPECT_EQ(s.xkcHighCm, 120);
+
+    EXPECT_EQ(SetSetting(s, "pumpMode", 1), SettingResult::Ok);         // in the other modes they may be anything
+    EXPECT_EQ(SetSetting(s, "xkcLowCm", 0), SettingResult::Ok);
+}
+
+TEST(SettingsTest, ADeviceThatSavedTheXkcAndLevelModeWithoutTheHeightsGoesBackToTheXkcMode)
+{
+    Fakes::FakeStore store;
+    store.values["set.pumpMode"] = 3;
+    store.values["set.pumpAtNight"] = 0;                  // the rest of what it saved is kept
+    Settings loaded;
+    LoadSettings(store, loaded);
+    EXPECT_EQ(loaded.pumpMode, PumpDrive::Xkc);
+    EXPECT_EQ(loaded.pumpAtNight, 0);
+
+    store.values["set.xkcLowCm"] = 40;
+    store.values["set.xkcHighCm"] = 120;
+    Settings withHeights;
+    LoadSettings(store, withHeights);
+    EXPECT_EQ(withHeights.pumpMode, PumpDrive::XkcAndLevel);
 }
 
 TEST(SettingsTest, UnknownFieldIsRejected)

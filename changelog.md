@@ -6,6 +6,16 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ## [Unreleased]
 
+### Changed
+- The XKC and level pump mode (`pumpMode` 3): the XKC sensors and the level now work together. Either one stops the pump, either one starts it by day, and at night it starts only with the level at or below `criticalLevelCm` and the XKC low sensor dry. The level works alone while the XKC sensors are unavailable.
+- A device that saved mode 3 goes back to mode 1 (XKC) at start until the two new heights are set.
+
+### Added
+- Settings `xkcLowCm` and `xkcHighCm` (Settings, Pump): the height in cm of the XKC low and high sensors from the bottom. They replace `minLevelCm` and `levelStopPercent` in mode 3, and both must be set to choose it.
+
+### Fixed
+- Shorter descriptions of a few settings in the API description, to keep it inside its size limit.
+
 ## [1.0.0] - 2026-12-03
 
 First release. What the firmware does is in [README.md](README.md) and [specs.md](specs.md); the history before this version is in git.

@@ -10,8 +10,8 @@ namespace CE::Core
     {
         constexpr SettingField kSettingFields[] = {
             {"heightCm",                 &Settings::heightCm,                   20,  450,  "Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance."},
-            {"minLevelCm",               &Settings::minLevelCm,                 0,   450,  "Level at or below which the pump starts by day (level modes). Set on the device that has the distance sensor. Must stay above criticalLevelCm."},
-            {"criticalLevelCm",          &Settings::criticalLevelCm,            0,   450,  "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Set on the device that has the distance sensor. Must stay below minLevelCm."},
+            {"minLevelCm",               &Settings::minLevelCm,                 0,   450,  "Level at or below which the pump starts by day (level modes). Must stay above criticalLevelCm."},
+            {"criticalLevelCm",          &Settings::criticalLevelCm,            0,   450,  "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm."},
             {"distanceMarginCm",         &Settings::distanceMarginCm,           0,   50,   "Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin."},
             {"filteredDistanceOffsetCm", &Settings::filteredDistanceOffsetCm,   0,   100,  "Added to the measured distance before the level is computed, in cm."},
             {"radarDelayS",              &Settings::radarDelayS,                1,   3600, "Seconds between distance readings."},
@@ -21,16 +21,18 @@ namespace CE::Core
             {"pumpMinRestartS",          &Settings::pumpMinRestartS,            0,   600,  "Minimum seconds the pump stays off before it may start again."},
             {"pumpMaxTimeOnM",           &Settings::pumpMaxTimeOnM,             1,   240,  "Longest continuous run in minutes; then the pump is stopped and put on cooldown."},
             {"pumpCooldownTimeM",        &Settings::pumpCooldownTimeM,          1,   1440, "Minutes the pump is locked out after a maximum-run stop."},
-            {"pumpMode",                 &Settings::pumpMode,                   0,   3,    "0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors, the level taking over while they are unavailable."},
+            {"pumpMode",                 &Settings::pumpMode,                   0,   3,    "0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors and level together (needs xkcLowCm and xkcHighCm)."},
+            {"xkcLowCm",                 &Settings::xkcLowCm,                   0,   450,  "Mode 3: height of the XKC low sensor, cm from the bottom (day start level). 0 = not set."},
+            {"xkcHighCm",                &Settings::xkcHighCm,                  0,   450,  "Mode 3: height of the XKC high sensor, cm from the bottom (stop level). 0 = not set."},
             {"pumpAtNight",              &Settings::pumpAtNight,                0,   1,    "1 = the pump may start by itself at night; 0 = it never does (by hand it still can)."},
-            {"levelStopPercent",         &Settings::levelStopPercent,           1,   100,  "Level modes: stop at or above this percent of the full tank. Set on the device that has the distance sensor."},
+            {"levelStopPercent",         &Settings::levelStopPercent,           1,   100,  "Level modes: stop at or above this percent of the full tank."},
             {"levelLostStopS",           &Settings::levelLostStopS,             5,   3600, "Level modes: seconds without a level before a running pump is stopped."},
-            {"levelConfirmS",            &Settings::levelConfirmS,              0,   600,  "Level modes: seconds the level must stay at or below the start level, or at or above the stop percent, before the pump starts or stops. 0 = at once."},
+            {"levelConfirmS",            &Settings::levelConfirmS,              0,   600,  "Level modes: seconds the start or stop level must hold before the pump acts. 0 = at once."},
             {"nightStartHour",           &Settings::nightStartHour,             0,   23,   "Local hour the night starts (see pumpAtNight)."},
             {"nightEndHour",             &Settings::nightEndHour,               0,   23,   "Local hour the night ends (see pumpAtNight)."},
             {"utcOffsetHours",           &Settings::utcOffsetHours,             -12, 14,   "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."},
-            {"xkcConfirmS",              &Settings::xkcConfirmS,                0,   60,   "Seconds a level sensor (XKC_Y23) must read the same before the pump reacts: a shorter glitch is ignored. 0 = react at once."},
-            {"remoteTimeoutS",           &Settings::remoteTimeoutS,             2,   120,  "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off, and the widgets show the last values with a spinner."},
+            {"xkcConfirmS",              &Settings::xkcConfirmS,                0,   60,   "Seconds an XKC sensor must read the same before the pump reacts. 0 = at once."},
+            {"remoteTimeoutS",           &Settings::remoteTimeoutS,             2,   120,  "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off."},
             {"remotePollS",              &Settings::remotePollS,                1,   120,  "Seconds between the requests to the sensor node. Must stay below remoteTimeoutS."},
             {"watchdogDelayS",           &Settings::watchdogDelayS,             10,  3600, "Seconds between network checks (a ping to the router)."},
             {"maxReconnects",            &Settings::maxReconnects,              1,   100,  "Failed reconnect rounds in a row before the board restarts."},
@@ -38,9 +40,9 @@ namespace CE::Core
             {"batteryReadS",             &Settings::batteryReadS,               1,   3600, "Seconds between battery measurements (each is the average of several samples)."},
             {"batteryLowPercent",        &Settings::batteryLowPercent,          2,   99,   "A battery at or below this percent is low. Must stay above batteryCriticalPercent."},
             {"batteryCriticalPercent",   &Settings::batteryCriticalPercent,     1,   98,   "A battery at or below this percent is critical. Must stay below batteryLowPercent."},
-            {"cpuMhz",                   &Settings::cpuMhz,                     0,   240,  "CPU speed in MHz, applied at the next restart: 0 = the device's default, or 80, 160 or 240 (the ESP32-C3 has 80 and 160 only). A lower speed uses less power."},
-            {"logRoutineRequests",       &Settings::logRoutineRequests,         0,   1,    "1 = write a log line for the web page's routine reads (GET info, state, settings, wifi and log, repeated every few seconds), so it is off by default."},
-            {"logLibraryLines",          &Settings::logLibraryLines,            0,   1,    "1 = the serial monitor and the web log also carry the lines of the libraries and the ESP-IDF (WiFi, HTTP client...); 0 = they are left out of both. The firmware's own lines always appear."},
+            {"cpuMhz",                   &Settings::cpuMhz,                     0,   240,  "CPU speed in MHz, applied at the next restart: 0 = the device's default, 80, 160 or 240 (ESP32-C3: 80 or 160). Lower uses less power."},
+            {"logRoutineRequests",       &Settings::logRoutineRequests,         0,   1,    "1 = log the web page's routine reads (GET info, state, settings, wifi, log). Off by default."},
+            {"logLibraryLines",          &Settings::logLibraryLines,            0,   1,    "1 = the serial monitor and web log also carry library and ESP-IDF lines; 0 = left out. The firmware's own lines always appear."},
         };
 
         constexpr size_t kFieldCount = sizeof(kSettingFields) / sizeof(kSettingFields[0]);
@@ -87,7 +89,8 @@ namespace CE::Core
                settings.minLevelCm < settings.heightCm &&
                settings.remotePollS < settings.remoteTimeoutS &&
                settings.batteryCriticalPercent < settings.batteryLowPercent &&
-               (settings.cpuMhz == 0 || settings.cpuMhz == 80 || settings.cpuMhz == 160 || settings.cpuMhz == 240);
+               (settings.cpuMhz == 0 || settings.cpuMhz == 80 || settings.cpuMhz == 160 || settings.cpuMhz == 240) &&
+               (settings.pumpMode != PumpDrive::XkcAndLevel || (settings.xkcLowCm > 0 && settings.xkcLowCm < settings.xkcHighCm));
     }
 
     bool AssignSetting(Settings& settings, const char* name, const int64_t value)
@@ -173,6 +176,10 @@ namespace CE::Core
 
         // A device that saved a short remoteTimeoutS before remotePollS existed must not lose all its settings for it.
         if (candidate.remotePollS >= candidate.remoteTimeoutS) candidate.remotePollS = std::max<int32_t>(1, candidate.remoteTimeoutS - 1);
+
+        // A device that saved the XKC and Level mode before the XKC heights existed goes back to the XKC mode (what it did before) until they are set.
+        if (candidate.pumpMode == PumpDrive::XkcAndLevel && !(candidate.xkcLowCm > 0 && candidate.xkcLowCm < candidate.xkcHighCm))
+            candidate.pumpMode = PumpDrive::Xkc;
 
         if (IsConsistent(candidate)) settings = candidate;
     }

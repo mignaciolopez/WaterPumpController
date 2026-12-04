@@ -443,3 +443,5 @@ A02YYUW_PWM wiring and the XKC_Y23 pins are correct as in `Esp32UDevKit.h`. `A02
 
 ## Rejection Log
 None.
+
+- XKC and level (`pumpMode` 3) reworked: the XKC sensors and the level act together (either stops, either starts by day, both at night) with the new settings `xkcLowCm` / `xkcHighCm` as the level thresholds; mode 3 is refused until both are set, and a stored mode 3 without them loads as mode 1. See specs.md DEC-019.

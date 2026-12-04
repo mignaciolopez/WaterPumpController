@@ -461,35 +461,137 @@ namespace
         EXPECT_FALSE(relay.on);
     }
 
-    TEST_F(TankModeTest, XkcAndLevelFollowsTheXkcSensorsWhileTheyAreThere)
+    // XKC and Level: the low sensor is 40 cm from the bottom, the high one 120 cm (the tank is 137 cm full, minLevelCm 50, critical 20).
+    class TankTogetherTest : public TankModeTest
     {
-        settings.pumpMode = PumpDrive::XkcAndLevel;
+    protected:
+        void SetUp() override
+        {
+            TankModeTest::SetUp();
+            settings.pumpMode = PumpDrive::XkcAndLevel;
+            settings.xkcLowCm = 40;
+            settings.xkcHighCm = 120;
+        }
+    };
 
-        Level(40);                                // the level is low, but the low sensor sees water: the XKC decides
+    TEST_F(TankTogetherTest, TheXkcLowSensorStartsItByDayEvenWhenTheLevelIsAboveTheLowHeight)
+    {
+        Level(60);                                // above xkcLowCm: the level does not ask
         EXPECT_FALSE(relay.on);
 
-        low.wet = false;                          // low and high dry: the XKC starts the pump
+        low.wet = false;                          // the low sensor does
         tank.Update();
         EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankTogetherTest, TheLevelAtTheLowHeightStartsItByDayWhileTheXkcSensorSeesWater)
+    {
+        Level(41);
+        EXPECT_FALSE(relay.on);
+
+        Level(40);                                // at xkcLowCm, the low sensor still wet: either one starts it
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankTogetherTest, TheHighSensorStopsItWhateverTheLevelSays)
+    {
+        low.wet = false;
+        Level(60);
+        ASSERT_TRUE(relay.on);
 
         clock.Advance(20);
-        high.wet = true;                          // the high sensor stops it, whatever the level says
+        high.wet = true;
         low.wet = true;
-        tank.Update();
+        Level(60);
         EXPECT_FALSE(relay.on);
     }
 
-    TEST_F(TankModeTest, XkcAndLevelFallsBackToTheLevelWhileTheXkcSensorsAreUnavailable)
+    TEST_F(TankTogetherTest, TheLevelAtTheHighHeightStopsItWhileTheHighSensorIsStillDry)
     {
-        settings.pumpMode = PumpDrive::XkcAndLevel;
+        low.wet = false;
+        Level(60);
+        ASSERT_TRUE(relay.on);
+
+        clock.Advance(20);
+        low.wet = true;
+        Level(119);
+        EXPECT_TRUE(relay.on);
+        Level(120);                               // xkcHighCm, not the stop percent (95 % of 137 cm = 130 cm)
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankTogetherTest, AtNightItStartsOnlyWhenTheLevelIsCriticalAndTheLowSensorIsDry)
+    {
+        clock.localHour = 23;
+
+        low.wet = false;
+        Level(30);                                // the low sensor is dry, the level is not critical (20)
+        EXPECT_FALSE(relay.on);
+
+        low.wet = true;
+        Level(15);                                // the level is critical, the low sensor sees water
+        EXPECT_FALSE(relay.on);
+
+        low.wet = false;                          // both agree
+        Level(15);
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankTogetherTest, AtNightWithoutALevelTheXkcSensorsAloneDoNotStartIt)
+    {
+        clock.localHour = 23;
+        low.wet = false;
+        tank.Update();
+
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankTogetherTest, WithPumpAtNightOffNothingStartsItByItselfAtNight)
+    {
+        settings.pumpAtNight = 0;
+        clock.localHour = 23;
+        low.wet = false;
+
+        Level(15);
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankTogetherTest, WithoutTheHeightsSetItUsesTheMinimumLevelAndThePercent)
+    {
+        settings.xkcLowCm = 0;                    // a state the setting rules do not allow: the old levels are the safe answer
+        settings.xkcHighCm = 0;
+
+        Level(60);
+        EXPECT_FALSE(relay.on);
+        Level(50);
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(TankTogetherTest, TheLevelWorksAloneWithTheXkcHeightsWhileTheXkcSensorsAreUnavailable)
+    {
         low.known = false;                        // the sensor node is lost
 
+        Level(41);
+        EXPECT_FALSE(relay.on);
         Level(40);
         EXPECT_TRUE(relay.on);
 
         clock.Advance(20);
-        Level(129);
+        Level(119);
+        EXPECT_TRUE(relay.on);
+        Level(120);
         EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(TankTogetherTest, AtNightTheLevelAloneStartsItBelowTheCriticalLevelWhileTheXkcSensorsAreUnavailable)
+    {
+        low.known = false;
+        clock.localHour = 23;
+
+        Level(30);
+        EXPECT_FALSE(relay.on);
+        Level(15);
+        EXPECT_TRUE(relay.on);
     }
 
     TEST_F(TankModeTest, XkcAndLevelAlsoStopsWhenTheLevelIsLostForTooLong)

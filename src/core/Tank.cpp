@@ -69,12 +69,26 @@ namespace CE::Core
 
         const bool night = timeValid && IsNightHour(_clock.LocalHour(), _settings.nightStartHour, _settings.nightEndHour);
         const bool nightBlocked = night && _settings.pumpAtNight == 0;
-        const bool xkcMayStart = xkcDrives && useSensors && !nightBlocked;
+        // In XKC and Level the level and the XKC sensors work together: either one stops the pump, either one starts it by day, and
+        // at night the XKC low sensor only starts it when the level is also at or below the critical level.
+        const bool together = drive == PumpDrive::XkcAndLevel;
+        const bool nightNeedsLevel = together && night && (!HasLevel() || LevelCm() > CriticalLevelCm());
+        const bool xkcMayStart = xkcDrives && useSensors && !nightBlocked && !nightNeedsLevel;
         _pump->Update(veto || !xkcMayStart ? PumpController::AutoStart::Inhibit : PumpController::AutoStart::Allow);
 
-        // The level modes. In XKC and Level the level only drives while the XKC sensors are unavailable (the node lost, or
-        // not confirmed yet); the lost-level stop applies in both.
-        if (levelModes) DriveByLevel(drive == PumpDrive::Level || !useSensors, night, timeValid ? _clock.NowS() : 0);
+        if (levelModes)
+        {
+            LevelLimits limits{MaxLevelCm() * StopPercent() / 100.0f, MinLevelCm(), true};
+            if (together)
+            {
+                // The heights of the XKC sensors (cm from the bottom) are the stop and the day start levels; the setting rules
+                // keep them set in this mode (0 only before they are: the percent and the minimum level are used then).
+                if (_settings.xkcHighCm > 0) limits.stopAt = static_cast<float>(_settings.xkcHighCm);
+                if (_settings.xkcLowCm > 0) limits.dayStartAt = static_cast<float>(_settings.xkcLowCm);
+                limits.levelStartsAtNight = !useSensors;        // with the XKC sensors there, the night start needs both
+            }
+            DriveByLevel(limits, night, timeValid ? _clock.NowS() : 0);
+        }
         else ResetLevelTimers();
 
         // Refusals (too soon, cooldown, ...) are fine: the rules ask again on the next Update.
@@ -82,7 +96,7 @@ namespace CE::Core
         else if (_rulesMayStart && wantOn && !veto) (void)_pump->Request(true);
     }
 
-    void Tank::DriveByLevel(const bool levelDrives, const bool night, const int64_t now)
+    void Tank::DriveByLevel(const LevelLimits& limits, const bool night, const int64_t now)
     {
         const bool pumpOn = _pump->State().isOn;
 
@@ -98,11 +112,6 @@ namespace CE::Core
         }
 
         _levelLostSince = 0;
-        if (!levelDrives)
-        {
-            _startHeldSince = _stopHeldSince = 0;
-            return;
-        }
 
         // A level reading starts or stops the pump only after it has held, without a break, for levelConfirmS seconds: a
         // wave or a single odd reading must not switch it.
@@ -116,14 +125,13 @@ namespace CE::Core
         if (pumpOn)
         {
             _startHeldSince = 0;
-            const float stopAt = MaxLevelCm() * StopPercent() / 100.0f;
-            if (held(_stopHeldSince, level >= stopAt)) (void)_pump->Request(false);
+            if (held(_stopHeldSince, level >= limits.stopAt)) (void)_pump->Request(false);
             return;
         }
 
         _stopHeldSince = 0;
-        const float startAt = night ? CriticalLevelCm() : MinLevelCm();
-        const bool mayStart = !(night && _settings.pumpAtNight == 0);
+        const float startAt = night ? CriticalLevelCm() : limits.dayStartAt;
+        const bool mayStart = !(night && (_settings.pumpAtNight == 0 || !limits.levelStartsAtNight));
         if (held(_startHeldSince, mayStart && level <= startAt)) (void)_pump->Request(true);
     }
 }
