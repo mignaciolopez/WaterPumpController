@@ -16,7 +16,8 @@ namespace CE::App
         {
             return a.isOn == b.isOn && a.isOnCooldown == b.isOnCooldown && a.fault == b.fault &&
                    a.timeStampOn == b.timeStampOn && a.timeStampOff == b.timeStampOff &&
-                   a.timeStampCooldown == b.timeStampCooldown;
+                   a.timeStampCooldown == b.timeStampCooldown && a.cooldownS == b.cooldownS &&
+                   a.lastRunS == b.lastRunS && a.lastRestS == b.lastRestS;
         }
 
         // The same as far as what is sent goes (volts to a hundredth).

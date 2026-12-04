@@ -9,6 +9,9 @@ namespace CE::Core
         constexpr const char* kKeyOn       = "pump.tOn";
         constexpr const char* kKeyOff      = "pump.tOff";
         constexpr const char* kKeyCdAt     = "pump.tCd";
+        constexpr const char* kKeyCdLen    = "pump.cdS";
+        constexpr const char* kKeyLastRun  = "pump.run";
+        constexpr const char* kKeyLastRest = "pump.rest";
     }
 
     PumpController::PumpController(ISwitch& relay, IFloatSwitch* lowSensor, IFloatSwitch* highSensor,
@@ -41,6 +44,10 @@ namespace CE::Core
         _state.timeStampOn = tOn;
         _state.timeStampOff = tOff;
         _state.timeStampCooldown = tCd;
+        int64_t cdLen = 0, lastRun = 0, lastRest = 0;       // newer keys: a state saved by an older firmware has a rest as long as the setting
+        _state.cooldownS = _store.GetI64(kKeyCdLen, cdLen) && cdLen >= 0 ? static_cast<uint32_t>(cdLen) : _config.cooldownS;
+        if (_store.GetI64(kKeyLastRun, lastRun) && lastRun >= 0) _state.lastRunS = static_cast<uint32_t>(lastRun);
+        if (_store.GetI64(kKeyLastRest, lastRest) && lastRest >= 0) _state.lastRestS = static_cast<uint32_t>(lastRest);
 
         if (isOn != 0)
         {
@@ -109,7 +116,7 @@ namespace CE::Core
 
         const int64_t now = _clock.NowS();
 
-        if (_state.isOnCooldown && now - _state.timeStampCooldown >= static_cast<int64_t>(_config.cooldownS))
+        if (_state.isOnCooldown && now - _state.timeStampCooldown >= static_cast<int64_t>(_state.cooldownS))
         {
             _log.Log(LogLevel::Info, kTag, "Cooldown finished");
             _state.isOnCooldown = false;
@@ -126,9 +133,7 @@ namespace CE::Core
             else if (now - _state.timeStampOn >= static_cast<int64_t>(_config.maxOnTimeS))
             {
                 _log.Log(LogLevel::Warn, kTag, "Max on-time reached, stopping and cooling down");
-                _state.isOnCooldown = true;
-                _state.timeStampCooldown = now;
-                Stop(now);
+                Stop(now);                  // a run of the maximum time earns the whole rest
             }
         }
         else if (autoStart == AutoStart::Allow && lowWet.has_value() && highWet.has_value() && !_state.isOnCooldown && !*lowWet)
@@ -155,7 +160,7 @@ namespace CE::Core
 
         if (_state.fault != PumpFault::None || !_clock.IsSynced()) return PumpResult::Fault;
         if ((low != nullptr && !low->IsKnown()) || (high != nullptr && !high->IsKnown())) return PumpResult::Fault;   // sensors not confirmed yet
-        if (_state.isOnCooldown) return PumpResult::Cooldown;
+        if (_state.isOnCooldown && _clock.NowS() - _state.timeStampCooldown < static_cast<int64_t>(_state.cooldownS)) return PumpResult::Cooldown;
         if (high != nullptr && high->IsDetectingWater()) return PumpResult::HighLevel;
         if (_state.isOn) return PumpResult::Ok;
 
@@ -169,23 +174,22 @@ namespace CE::Core
 
     void PumpController::Lockout(const uint32_t seconds)
     {
-        // The cooldown ends at timeStampCooldown + cooldownS, so place its start accordingly.
         const int64_t now = _clock.IsSynced() ? _clock.NowS() : 0;
-        _state.isOnCooldown = true;
-        _state.timeStampCooldown = now + static_cast<int64_t>(seconds) - static_cast<int64_t>(_config.cooldownS);
         _log.Log(LogLevel::Warn, kTag, "Pump locked out");
 
         if (_state.isOn) Stop(now);
-        else
-        {
-            _relay.Set(false);
-            Persist();
-        }
+        else _relay.Set(false);
+
+        _state.isOnCooldown = true;                 // this rest is the given time, not the one the run earned
+        _state.timeStampCooldown = now;
+        _state.cooldownS = seconds;
+        Persist();
     }
 
     void PumpController::Start(const int64_t now)
     {
         _relay.Set(true);
+        _state.lastRestS = _state.timeStampOff != 0 && now > _state.timeStampOff ? static_cast<uint32_t>(now - _state.timeStampOff) : 0;
         _state.isOn = true;
         _state.timeStampOn = now;
         _log.Log(LogLevel::Info, kTag, "Pump ON");
@@ -197,6 +201,14 @@ namespace CE::Core
         _relay.Set(false);
         _state.isOn = false;
         _state.timeStampOff = now;
+        _state.lastRunS = now > _state.timeStampOn ? static_cast<uint32_t>(now - _state.timeStampOn) : 0;
+        const uint32_t rest = RestAfterRunS(_state.lastRunS, _config.maxOnTimeS, _config.cooldownS);
+        if (rest > 0)
+        {
+            _state.isOnCooldown = true;
+            _state.timeStampCooldown = now;
+            _state.cooldownS = rest;
+        }
         _log.Log(LogLevel::Info, kTag, "Pump OFF");
         Persist();
     }
@@ -230,6 +242,9 @@ namespace CE::Core
                         _store.SetI64(kKeyOn, _state.timeStampOn) &&
                         _store.SetI64(kKeyOff, _state.timeStampOff) &&
                         _store.SetI64(kKeyCdAt, _state.timeStampCooldown) &&
+                        _store.SetI64(kKeyCdLen, _state.cooldownS) &&
+                        _store.SetI64(kKeyLastRun, _state.lastRunS) &&
+                        _store.SetI64(kKeyLastRest, _state.lastRestS) &&
                         _store.Commit();
 
         if (!ok) _log.Log(LogLevel::Error, kTag, "Failed to persist state");

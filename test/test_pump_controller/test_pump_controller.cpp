@@ -128,6 +128,57 @@ namespace
         EXPECT_FALSE(relay.on);
     }
 
+    TEST(PumpRestCurveTest, GrowsSmoothlyFromNothingToTheWholeRest)
+    {
+        const uint32_t max = 20 * 60, rest = 60 * 60;
+        EXPECT_EQ(RestAfterRunS(0, max, rest), 0u);
+        EXPECT_EQ(RestAfterRunS(max, max, rest), rest);
+        EXPECT_EQ(RestAfterRunS(max * 2, max, rest), rest);
+        EXPECT_EQ(RestAfterRunS(max / 2, max, rest), rest / 2);        // the middle of the curve is the middle of the rest
+        uint32_t before = 0;
+        for (uint32_t run = 60; run <= max; run += 60)
+        {
+            const uint32_t now = RestAfterRunS(run, max, rest);
+            EXPECT_GE(now, before) << run;                              // never shorter for a longer run
+            before = now;
+        }
+        EXPECT_LT(RestAfterRunS(max / 4, max, rest), rest / 4);         // a short run costs less than a straight line would
+        EXPECT_EQ(RestAfterRunS(100, 0, rest), 0u);
+        EXPECT_EQ(RestAfterRunS(100, max, 0), 0u);
+    }
+
+    TEST_F(PumpControllerTest, EveryStopGetsARestThatGrowsWithTheRun)
+    {
+        NeedWater();
+        pump.Update();
+        clock.Advance(15 * 60);                       // 15 of the 20 minutes
+        pump.Request(false);
+
+        const uint32_t expected = RestAfterRunS(15 * 60, 20 * 60, 60 * 60);
+        EXPECT_TRUE(pump.State().isOnCooldown);
+        EXPECT_EQ(pump.State().cooldownS, expected);
+        EXPECT_EQ(pump.State().lastRunS, 15u * 60u);
+        EXPECT_EQ(pump.Request(true), PumpResult::Cooldown);
+
+        clock.Advance(expected - 1);
+        EXPECT_EQ(pump.Request(true), PumpResult::Cooldown);
+        clock.Advance(1);
+        pump.Update();
+        EXPECT_FALSE(pump.State().isOnCooldown);
+        EXPECT_EQ(pump.Request(true), PumpResult::Ok);
+        EXPECT_EQ(pump.State().lastRestS, expected);                    // measured from the stop to the next start
+    }
+
+    TEST_F(PumpControllerTest, ARunOfTheMaximumTimeGetsTheWholeRest)
+    {
+        NeedWater();
+        pump.Update();
+        clock.Advance(20 * 60);
+        pump.Update();
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(pump.State().cooldownS, 60u * 60u);
+    }
+
     TEST_F(PumpControllerTest, RefusesRestartWithinMinInterval)
     {
         NeedWater();

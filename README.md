@@ -107,6 +107,7 @@ The setting **`pumpMode`** (also a selector in Settings > Pump) says who starts 
 | Situation | What happens |
 |---|---|
 | Pump has run `pumpMaxTimeOnM` minutes (default 20) | Forced stop, then **cooldown** for `pumpCooldownTimeM` minutes (default 60): no start until it ends. Also in manual mode |
+| Any stop of the pump (level reached, manual, forced) | A **rest** that depends on how long it ran: 0 for no run, `pumpCooldownTimeM` for a run of `pumpMaxTimeOnM`, and a smooth curve in between (half the maximum run rests half the time; a quarter rests only about 16 %). It starts again only when the rest is over. The Status page shows the last run, the last rest and the time left |
 | Stop requested within `pumpHoldS` (10 s) of starting | Refused (`PUMP_TOO_SOON`) so the pump does not cycle. Safety stops are never delayed |
 | Start requested within `pumpHoldS` (10 s) of stopping | Refused (`PUMP_TOO_SOON`) |
 | The high sensor sees water | Start refused (`HIGH_LEVEL`) and a running pump stops |
@@ -536,8 +537,8 @@ This table is generated from the firmware's own list.
 | `nightStartHour` | 22 | 0..23 | Local hour the night starts (see pumpAtNight). |
 | `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |
 | `pumpHoldS` | 10 | 0..600 | Minimum seconds the pump stays in its state (on or off) before a request to change it is accepted. Safety stops are never delayed. |
-| `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run in minutes; then the pump is stopped and put on cooldown. |
-| `pumpCooldownTimeM` | 60 | 1..1440 | Minutes the pump is locked out after a maximum-run stop. |
+| `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run in minutes; then the pump is stopped and rests for `pumpCooldownTimeM`. |
+| `pumpCooldownTimeM` | 60 | 1..1440 | Minutes of rest after a run of `pumpMaxTimeOnM`; a shorter run rests less, on a smooth curve. |
 
 **Sensors** (Settings > Sensors)
 

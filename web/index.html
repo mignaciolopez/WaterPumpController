@@ -221,6 +221,8 @@
         <p id="pumpText" class="muted">&nbsp;</p>
         <div class="row"><span>Switched on</span><span id="pumpOnAt">–</span></div>
         <div class="row"><span>Switched off</span><span id="pumpOffAt">–</span></div>
+        <div class="row hidden" id="pumpRunRow"><span>Last run</span><span id="pumpLastRun">–</span></div>
+        <div class="row hidden" id="pumpRestRow"><span>Last rest</span><span id="pumpLastRest">–</span></div>
       </div>
 
       <div class="card hidden" id="weatherCard">
@@ -824,7 +826,7 @@ const ES = {
     'Esperando que el reloj se sincronice con internet. La bomba permanece apagada hasta entonces.',
   'The two level sensors disagree (the high one sees water, the low one does not). Check the XKC sensors.':
     'Los dos sensores de nivel no coinciden (el alto detecta agua y el bajo no). Revise los sensores XKC.',
-  'Resting after running too long': 'Descansando después de funcionar demasiado tiempo', ': back in {0}.': ': vuelve en {0}.',
+  'Resting after running': 'Descansando después de funcionar', 'Last run': 'Último funcionamiento', 'Last rest': 'Último descanso', ': back in {0}.': ': vuelve en {0}.',
   '{0} % full': '{0} % lleno', 'Water is {0} cm below the sensor': 'El agua está {0} cm por debajo del sensor',
   'Level unknown (no valid reading)': 'Nivel desconocido (sin lectura válida)',
   'No valid reading yet.': 'Todavía no hay una lectura válida.', 'This device has no temperature sensor.': 'Este dispositivo no tiene sensor de temperatura.',
@@ -877,7 +879,7 @@ const ES_SETTINGS = {
   weatherDelayS: 'Segundos entre lecturas de temperatura y humedad (un sensor DHT necesita al menos 2).',
   pumpHoldS: 'Segundos mínimos que la bomba permanece en su estado (encendida o apagada) antes de aceptar una orden para cambiarlo. Las paradas de seguridad nunca se retrasan.',
   pumpMaxTimeOnM: 'Funcionamiento continuo máximo en minutos; luego la bomba se detiene y entra en descanso.',
-  pumpCooldownTimeM: 'Minutos que la bomba queda bloqueada después de una parada por tiempo máximo.',
+  pumpCooldownTimeM: 'Minutos de descanso después de un funcionamiento de pumpMaxTimeOnM; si funcionó menos, descansa menos, según una curva suave.',
   nightStartHour: 'Hora local en que empieza la noche (ver pumpAtNight).',
   nightEndHour: 'Hora local en que termina la noche (ver pumpAtNight).',
   utcOffsetHours: 'Hora local = UTC + este desfase, en horas enteras (-3 = Argentina). Sin horario de verano.',
@@ -1173,13 +1175,17 @@ function renderStatus() {
     else if (p.mode === 'idle') text = tr('Waiting for the level to drop.');
     else if (p.mode === 'fault') text = tr(FAULTS[p.fault] || p.fault);
     if (p.cooldown) {
-      const cooldownMin = S.settings ? S.settings.pumpCooldownTimeM : 0;
-      const left = p.cooldownAt + cooldownMin * 60 - deviceNow();
-      text = (p.mode === 'fault' ? text + ' ' : '') + tr('Resting after running too long') + (cooldownMin && left > 0 ? tr(': back in {0}.', duration(left)) : '.');
+      const rest = p.restS !== undefined ? p.restS : (S.settings ? S.settings.pumpCooldownTimeM * 60 : 0);   // the rest this run earned
+      const left = p.cooldownAt + rest - deviceNow();
+      text = (p.mode === 'fault' ? text + ' ' : '') + tr('Resting after running') + (rest && left > 0 ? tr(': back in {0}.', duration(left)) : '.');
     }
     $('pumpText').textContent = text;
     $('pumpOnAt').textContent = ago(p.onAt);
     $('pumpOffAt').textContent = ago(p.offAt);
+    $('pumpRunRow').classList.toggle('hidden', p.lastRunS === undefined || !p.onAt);
+    $('pumpRestRow').classList.toggle('hidden', !p.lastRestS);
+    $('pumpLastRun').textContent = p.lastRunS ? duration(p.lastRunS) : '–';
+    $('pumpLastRest').textContent = p.lastRestS ? duration(p.lastRestS) : '–';
   }
 
   const w = S.weather;

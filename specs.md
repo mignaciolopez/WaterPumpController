@@ -194,6 +194,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **Given** a pump that has run `pumpMaxTimeOnM` minutes continuously, in any mode
 **When** the limit is reached
 **Then** it is stopped and locked out for `pumpCooldownTimeM` minutes
+**And** after every stop (not only this one) the pump rests for a time that grows smoothly with how long it ran: 0 for no run, `pumpCooldownTimeM` for `pumpMaxTimeOnM`, and `cooldown × x²(3 − 2x)` in between (x = run / `pumpMaxTimeOnM`); the state shows `lastRunS`, `lastRestS` and `restS` (BR-021)
 **And** a start request during the cooldown is refused with `PUMP_COOLDOWN`
 **And** neither setting can be 0, so the cooldown cannot be switched off
 
@@ -257,6 +258,13 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **Then** the device keeps it in flash and announces `<name>.local` after the next restart; until then it keeps the name in use, and `GET /api/v1/info` shows both (`hostname`, `hostnameNext`)
 **And** the name is 1 to 63 letters, digits or hyphens, not starting or ending with a hyphen; empty goes back to the profile's default
 **So that** two devices of the same kind can have different names
+
+### BR-021: The rest grows with the run
+**Given** a pump that stops for any reason except a fault
+**When** it has run for `R` seconds
+**Then** it rests `pumpCooldownTimeM × s(R / pumpMaxTimeOnM)` where `s(x) = x²(3 − 2x)` and x is at most 1, and a start is refused (`PUMP_COOLDOWN`) until the rest is over
+**And** a new run after a short one is not made to wait for the full cooldown, but running almost the maximum time and starting again at once is no longer possible
+**So that** the pump cannot run the maximum, stop just short of the limit and run the maximum again
 
 ### BR-007: Sensor node lost
 **Given** a pump board with a sensor node address
@@ -578,3 +586,8 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 **Date:** 12/04/2026
 **Decision:** The profile's names are now `Pump` (pump board) and `WaterTank` (sensor node); the owner can choose another name in Settings > Network. It is not one of the numeric settings (it is text, like the WiFi and the sensor node address): it has its own endpoint, `PUT /api/v1/hostname`, and is kept in flash under `net.host`. It takes effect at the next restart, because the name is announced when WiFi starts
 **Rationale:** Two devices of the same kind need different names, and a restart is acceptable; changing the name while running would mean restarting the mDNS responder under a client
+
+### DEC-023: Smoothstep for the rest
+**Date:** 12/04/2026
+**Decision:** The rest after a run is `cooldown × x²(3 − 2x)` (smoothstep), fixed, with no setting for its shape; every stop earns one, and the unpaid rest of an earlier run is not carried over to the next
+**Rationale:** A pump that ran 99 % of the maximum used to be free to run the maximum again; a smooth curve is gentle for short runs and steepest around half the maximum

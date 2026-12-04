@@ -1086,7 +1086,7 @@
           },
           "cooldown": {
             "type": "boolean",
-            "description": "The pump is locked out after running its maximum time."
+            "description": "The pump is resting after a run: the rest grows with how long it ran, up to pumpCooldownTimeM after pumpMaxTimeOnM."
           },
           "fault": {
             "type": "string",
@@ -1097,6 +1097,18 @@
               "sensorInconsistent",
               "noLevel"
             ]
+          },
+          "restS": {
+            "type": "integer",
+            "description": "How long the current or last rest lasts, from cooldownAt. It grows with how long the pump ran, up to pumpCooldownTimeM."
+          },
+          "lastRunS": {
+            "type": "integer",
+            "description": "Seconds the pump ran the last time it was on."
+          },
+          "lastRestS": {
+            "type": "integer",
+            "description": "Seconds the pump was off before its last run (0 = unknown)."
           },
           "onAt": {
             "type": "integer",
@@ -1471,14 +1483,14 @@
             "minimum": 1,
             "maximum": 240,
             "default": 20,
-            "description": "Longest continuous run in minutes; then the pump is stopped and put on cooldown."
+            "description": "Longest continuous run in minutes; then the pump is stopped and rests for pumpCooldownTimeM."
           },
           "pumpCooldownTimeM": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1440,
             "default": 60,
-            "description": "Minutes the pump is locked out after a maximum-run stop."
+            "description": "Minutes of rest after a run of pumpMaxTimeOnM; a shorter run rests less, on a smooth curve."
           },
           "pumpMode": {
             "type": "integer",

@@ -41,7 +41,7 @@ namespace CE::Core
         uint32_t minRunTimeS         = 10;       // minimum time ON before a manual/level stop is accepted
         uint32_t minRestartIntervalS = 10;       // minimum time between OFF and the next ON
         uint32_t maxOnTimeS          = 20 * 60;  // longest continuous run before forced OFF + cooldown
-        uint32_t cooldownS           = 60 * 60;  // lockout after a max on-time stop
+        uint32_t cooldownS           = 60 * 60;  // the longest rest: after a run of maxOnTimeS (shorter runs rest less, see RestAfterRunS)
     };
 
     struct PumpState
@@ -52,7 +52,20 @@ namespace CE::Core
         int64_t   timeStampOn       = 0;
         int64_t   timeStampOff      = 0;
         int64_t   timeStampCooldown = 0;
+        uint32_t  cooldownS         = 0;   // how long the current rest lasts, from timeStampCooldown
+        uint32_t  lastRunS          = 0;   // how long the pump ran the last time it was on
+        uint32_t  lastRestS         = 0;   // how long it was off before that run (0 = unknown)
     };
+
+    /// The rest the pump gets after a run: 0 for no run, the whole `cooldownS` for a run of `maxOnTimeS` or more, and a smooth
+    /// curve between them (smoothstep: gentle for short runs, steepest around half of the maximum).
+    inline uint32_t RestAfterRunS(const uint32_t runS, const uint32_t maxOnTimeS, const uint32_t cooldownS)
+    {
+        if (maxOnTimeS == 0 || cooldownS == 0 || runS == 0) return 0;
+        if (runS >= maxOnTimeS) return cooldownS;
+        const double x = static_cast<double>(runS) / static_cast<double>(maxOnTimeS);
+        return static_cast<uint32_t>(static_cast<double>(cooldownS) * x * x * (3.0 - 2.0 * x));      // whole seconds, rounded down
+    }
 
     /// Mode derived from a state snapshot (faults take priority, then running, then cooldown).
     inline PumpMode PumpModeOf(const PumpState& state)

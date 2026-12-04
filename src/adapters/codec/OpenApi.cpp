@@ -387,7 +387,7 @@ namespace CE::Adapters::OpenApi
                 modes.add(Codec::ModeName(m));
 
             Property(properties, "on", "boolean", "The relay is on.");
-            Property(properties, "cooldown", "boolean", "The pump is locked out after running its maximum time.");
+            Property(properties, "cooldown", "boolean", "The pump is resting after a run: the rest grows with how long it ran, up to pumpCooldownTimeM after pumpMaxTimeOnM.");
 
             const JsonObject fault = properties["fault"].to<JsonObject>();
             fault["type"] = "string";
@@ -396,6 +396,15 @@ namespace CE::Adapters::OpenApi
             const JsonArray faults = fault["enum"].to<JsonArray>();
             for (const PumpFault f : {PumpFault::None, PumpFault::NoTime, PumpFault::SensorInconsistent, PumpFault::NoLevel})
                 faults.add(Codec::FaultName(f));
+
+            for (const char* name : {"restS", "lastRunS", "lastRestS"})
+            {
+                const JsonObject seconds = properties[name].to<JsonObject>();
+                seconds["type"] = "integer";
+                seconds["description"] = std::string(name) == "restS" ? "How long the current or last rest lasts, from cooldownAt. It grows with how long the pump ran, up to pumpCooldownTimeM."
+                                       : std::string(name) == "lastRunS" ? "Seconds the pump ran the last time it was on."
+                                                                         : "Seconds the pump was off before its last run (0 = unknown).";
+            }
 
             for (const char* name : {"onAt", "offAt", "cooldownAt"})
             {

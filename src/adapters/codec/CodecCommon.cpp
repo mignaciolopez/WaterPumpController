@@ -62,6 +62,9 @@ namespace CE::Adapters::Codec
         out["onAt"] = pump.timeStampOn;
         out["offAt"] = pump.timeStampOff;
         out["cooldownAt"] = pump.timeStampCooldown;
+        out["restS"] = pump.cooldownS;
+        out["lastRunS"] = pump.lastRunS;
+        out["lastRestS"] = pump.lastRestS;
     }
 
     void FillLevel(const JsonObject out, const LevelState& level)
