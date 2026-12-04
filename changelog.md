@@ -6,6 +6,9 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ## [Unreleased]
 
+### Changed
+- The Status page: the water tank is wider, with its title on top and the percentage on its right; the two XKC sensors are marks on the tank (at xkcHighCm and xkcLowCm) labelled with their state (Water Present, No Water, Water Approaching, Water Leaving). The separate Level sensors card is gone.
+
 ### Added
 - The name the device answers to can be changed: Settings > Network, *Name on the network* (or `PUT /api/v1/hostname`, with a login). It is kept in flash and used after a restart; `GET /api/v1/info` shows `device.hostnameDefault` and, while a new name waits for the restart, `device.hostnameNext`.
 

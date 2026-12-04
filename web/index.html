@@ -56,10 +56,16 @@
   .row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
   .row:last-child { border-bottom: 0; }
   .row span:first-child { color: var(--muted); }
-  .level-card { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
-  .tank { position: relative; width: 168px; height: 340px; border: 6px solid var(--muted); border-top-width: 2px; border-radius: 8px 8px 24px 24px; background: var(--water-bg); overflow: hidden; flex: none; }
+  .level-body { display: flex; gap: 20px; align-items: center; }
+  .level-card { grid-column: span 2; }
+  @media (max-width: 640px) { .level-card { grid-column: auto; } }
+  .level-info { flex: 0 1 auto; min-width: 6.5em; overflow-wrap: anywhere; }
+  .tank { position: relative; flex: 1 1 200px; max-width: 320px; min-width: 150px; height: 340px; border: 6px solid var(--muted); border-top-width: 2px; border-radius: 8px 8px 24px 24px; background: var(--water-bg); overflow: hidden; }
   .tank .mark { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed; z-index: 2; pointer-events: none; }
   .tank .mark span { position: absolute; right: 3px; bottom: 1px; font-size: .8rem; line-height: 1; font-weight: 700; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
+  .tank .mark.xkc { border-top: 2px solid var(--muted); } .tank .mark.xkc span { left: 3px; right: auto; }
+  .tank .mark.xkc.st-yes { border-color: var(--ok); } .tank .mark.xkc.st-no { border-color: var(--muted); } .tank .mark.xkc.st-approaching, .tank .mark.xkc.st-leaving { border-color: var(--warn); }
+  #xkcLines { margin-top: 6px; } #xkcLines .row { padding: 3px 0; } #xkcLines.old .row span:last-child { opacity: .6; }
   .tank .mark.critical { border-color: var(--bad); } .tank .mark.min { border-color: var(--warn); } .tank .mark.stop { border-color: var(--ok); }
   .tank .water { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--water); transition: height .6s ease; }
   .badge { display: inline-block; padding: 3px 12px; border-radius: 999px; font-weight: 700; color: #fff; background: var(--muted); }
@@ -132,7 +138,6 @@
   .setting.disabled { opacity: .5; }
   .setting .why { grid-column: 1 / -1; font-size: .8rem; color: var(--warn); }
   .xkc-yes { color: var(--ok); font-weight: 700; } .xkc-no { color: var(--muted); font-weight: 700; } .xkc-approaching { color: var(--warn); font-weight: 700; } .xkc-leaving { color: var(--accent); font-weight: 700; }
-  #xkcBody.old .row span:last-child { opacity: .6; }
   #fwFileInfo { white-space: pre-line; }
   .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .switch { position: relative; display: inline-block; width: 52px; height: 30px; flex: none; }
@@ -191,25 +196,19 @@
   <section id="view-status">
     <div class="grid">
       <div class="card level-card hidden" id="levelCard">
-        <div class="tank" id="tank" title="Water level"><div class="water" id="water"></div><div class="mark stop hidden" id="markStop"><span></span></div><div class="mark min hidden" id="markMin"><span></span></div><div class="mark critical hidden" id="markCritical"><span></span></div></div>
-        <div>
-          <h2>Water level</h2>
-          <div class="big pct" id="levelBig"><span id="levelPct">–</span><span class="unit">%</span><span class="spinner hidden" id="levelSpin" role="status"></span></div>
-          <div class="muted cm"><span id="level">–</span> cm</div>
-          <div class="muted" id="levelDistance">&nbsp;</div>
-          <div class="muted" id="levelMarks"></div>
-          <div class="msg bad hidden" id="levelWarn"></div>
-          <div class="muted" id="levelNote">&nbsp;</div>
+        <h2>Water level</h2>
+        <div class="level-body">
+          <div class="tank" id="tank" title="Water level"><div class="water" id="water"></div><div class="mark stop hidden" id="markStop"><span></span></div><div class="mark min hidden" id="markMin"><span></span></div><div class="mark critical hidden" id="markCritical"><span></span></div><div class="mark xkc hidden" id="markXkcHigh"><span></span></div><div class="mark xkc hidden" id="markXkcLow"><span></span></div></div>
+          <div class="level-info">
+            <div class="big pct" id="levelBig"><span id="levelPct">–</span><span class="unit">%</span><span class="spinner hidden" id="levelSpin" role="status"></span></div>
+            <div class="muted cm"><span id="level">–</span> cm</div>
+            <div class="muted" id="levelDistance">&nbsp;</div>
+            <div class="muted" id="levelMarks"></div>
+            <div id="xkcLines"></div>
+            <div class="msg bad hidden" id="levelWarn"></div>
+            <div class="muted" id="levelNote">&nbsp;</div>
+          </div>
         </div>
-      </div>
-
-      <div class="card hidden" id="xkcCard">
-        <h2>Level sensors (XKC)</h2>
-        <div id="xkcBody">
-          <div class="row hidden" id="xkcHighRow"><span>High sensor</span><span><span id="xkcHighText">–</span><span class="spinner hidden" id="xkcHighSpin" role="status"></span></span></div>
-          <div class="row hidden" id="xkcLowRow"><span>Low sensor</span><span><span id="xkcLowText">–</span><span class="spinner hidden" id="xkcLowSpin" role="status"></span></span></div>
-        </div>
-        <div class="muted" id="xkcNote"></div>
       </div>
 
       <div class="card hidden" id="pumpCard">
@@ -426,8 +425,7 @@
     <h2>The Status page</h2>
     <p>Each card appears only if the device has that part. The page updates live.</p>
     <ul>
-      <li><b>Water level:</b> the percentage of the tank that is full (large) and the level in cm, measured from the bottom up. The dashed lines on the tank are the configured levels: <i>Critical</i> (red, where the pump starts at night), <i>Min</i> (orange, where it starts by day) and <i>Stop</i> (green, where it stops). If the sensor has no reading, the last level stays dimmed with a spinner. If the sensor reads a longer distance than the tank height, the page warns that the height setting does not fit the tank.</li>
-      <li><b>Level sensors:</b> the high and the low level sensor: <i>Water Present</i>, <i>No Water</i>, <i>Water Approaching</i> (it sees water, but not for long enough yet to count) or <i>Water Leaving</i>.</li>
+      <li><b>Water level:</b> the percentage of the tank that is full (large) and the level in cm, measured from the bottom up. The solid lines labelled <i>High sensor</i> and <i>Low sensor</i> are the two XKC level sensors (at the heights set in <i>xkcHighCm</i> and <i>xkcLowCm</i>; without them the states are listed under the percentage), each with its state: <i>Water Present</i>, <i>No Water</i>, <i>Water Approaching</i> (it sees water, but not for long enough yet to count) or <i>Water Leaving</i>. The dashed lines on the tank are the configured levels: <i>Critical</i> (red, where the pump starts at night), <i>Min</i> (orange, where it starts by day) and <i>Stop</i> (green, where it stops). If the sensor has no reading, the last level stays dimmed with a spinner. If the sensor reads a longer distance than the tank height, the page warns that the height setting does not fit the tank.</li>
       <li><b>Pump:</b> <i>Idle</i>, <i>Running</i>, <i>Resting</i> (after running too long) or <i>Fault</i>, with a short explanation, when it was last switched on and off, and the switch that turns it on or off by hand. The safety rules below still apply to the switch.</li>
       <li><b>Weather:</b> air temperature, humidity and how warm it feels.</li>
       <li><b>Battery:</b> the charge in percent (large), the voltage and a bar that goes from red (empty) through yellow to green (full). <i>Low battery</i> and <i>Critical battery</i> appear under the levels set in Settings; <i>No battery connected</i> means the device does not see a battery.</li>
@@ -539,8 +537,7 @@
     <h2>La página de estado</h2>
     <p>Cada tarjeta aparece solo si el dispositivo tiene esa parte. La página se actualiza en vivo.</p>
     <ul>
-      <li><b>Nivel de agua:</b> el porcentaje del tanque que está lleno (grande) y el nivel en cm, medido desde el fondo hacia arriba. Las líneas discontinuas del tanque son los niveles configurados: <i>Crítico</i> (rojo, donde la bomba arranca de noche), <i>Mín</i> (naranja, donde arranca de día) y <i>Parada</i> (verde, donde se detiene). Si el sensor no tiene lectura, el último nivel se ve atenuado con un indicador giratorio. Si el sensor mide una distancia mayor que la altura del tanque, la página avisa que el ajuste de la altura no corresponde al tanque.</li>
-      <li><b>Sensores de nivel:</b> el sensor alto y el bajo: <i>Hay agua</i>, <i>Sin agua</i>, <i>Agua acercándose</i> (ve agua, pero todavía no el tiempo suficiente para que cuente) o <i>Agua retirándose</i>.</li>
+      <li><b>Nivel de agua:</b> el porcentaje del tanque que está lleno (grande) y el nivel en cm, medido desde el fondo hacia arriba. Las líneas continuas <i>Sensor alto</i> y <i>Sensor bajo</i> son los dos sensores de nivel XKC (a las alturas de <i>xkcHighCm</i> y <i>xkcLowCm</i>; sin ellas los estados se listan bajo el porcentaje), cada una con su estado: <i>Hay agua</i>, <i>Sin agua</i>, <i>Agua acercándose</i> o <i>Agua retirándose</i>. Las líneas discontinuas del tanque son los niveles configurados: <i>Crítico</i> (rojo, donde la bomba arranca de noche), <i>Mín</i> (naranja, donde arranca de día) y <i>Parada</i> (verde, donde se detiene). Si el sensor no tiene lectura, el último nivel se ve atenuado con un indicador giratorio. Si el sensor mide una distancia mayor que la altura del tanque, la página avisa que el ajuste de la altura no corresponde al tanque.</li>
       <li><b>Bomba:</b> <i>En reposo</i>, <i>Funcionando</i>, <i>Descansando</i> (después de funcionar demasiado) o <i>Falla</i>, con una breve explicación, cuándo se encendió y apagó por última vez, y el interruptor que la enciende o apaga a mano. Las reglas de seguridad de abajo siguen valiendo para el interruptor.</li>
       <li><b>Clima:</b> temperatura del aire, humedad y sensación térmica.</li>
       <li><b>Batería:</b> la carga en porcentaje (grande), el voltaje y una barra que va de rojo (vacía) pasando por amarillo a verde (llena). <i>Batería baja</i> y <i>Batería crítica</i> aparecen según los niveles de Ajustes; <i>Sin batería conectada</i> significa que el dispositivo no ve una batería.</li>
@@ -1020,7 +1017,7 @@ async function loadAll() {
   try {
     const [state, settings, info] = await Promise.all([api('GET', '/state'), api('GET', '/settings'), api('GET', '/info')]);
     if (state.status === 200) applyState(state.data);
-    if (settings.status === 200) { S.settings = settings.data; fillSettingsForm(false); }
+    if (settings.status === 200) { S.settings = settings.data; fillSettingsForm(false); render(); }
     if (info.status === 200) applyInfo(info.data);
     if (S.mode === 'offline') setMode('polling');
     render();
@@ -1052,7 +1049,7 @@ function handleEvent(message) {
     case 'tank.battery': S.battery = message.data; break;
     case 'remote.settings': S.nodeSettings = message.data; fillSettingsForm(false); break;   // the sensor node's settings, as the board holds them
     case 'tank.xkc': S.xkc = message.data; break;
-    case 'settings.changed': S.settings = message.data; fillSettingsForm(false); break;
+    case 'settings.changed': S.settings = message.data; fillSettingsForm(false); render(); break;
     default: return;
   }
   render();
@@ -1111,7 +1108,9 @@ function renderStatus() {
   const full = scale && sensorMin !== null ? Math.max(0, scale.height - (sensorMin + scale.margin)) : 0;   // 100 %: the highest level the sensor can show (not the whole height)
   const reading = S.level ? S.level.cm : null;
   if (reading !== null && reading !== undefined) S.lastCm = reading;      // remembered for while the sensor has no valid reading
-  const waiting = reading === null || reading === undefined;
+  const f = features();
+  const hasLevel = !f || f.level;                                           // a device with only XKC sensors has no level to wait for
+  const waiting = hasLevel && (reading === null || reading === undefined);
   const cm = waiting ? S.lastCm : reading;                                // when waiting: the last level known
 
   const water = $('water');
@@ -1152,6 +1151,7 @@ function renderStatus() {
     mark.firstChild.textContent = tr(name) + ' ' + pct + '%';
   }
   $('levelMarks').textContent = marks.length ? marks.map(([, name, pct]) => tr(name) + ' ' + pct + ' %').join(' · ') : '';
+  renderXkcOnTank(full, pctOf);
 
   // A distance larger than heightCm cannot be right: the tank is configured shallower than what the sensor sees.
   const tooFar = !waiting && height && S.level && S.level.distanceCm && Math.round(S.level.distanceCm) > Math.round(height);   // whole centimetres only: 20.1 against 20 is no misconfiguration
@@ -1304,8 +1304,7 @@ function applyFeatures() {
   const f = features();
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
   if (f && f.remote && !S.nodeSettingsAsked) loadNodeSettings(false);       // at least once at start
-  show('levelCard', f && f.level);
-  show('xkcCard', f && f.xkc);
+  show('levelCard', f && (f.level || f.xkc));            // a device with only the XKC sensors still shows their states on the tank card
   show('pumpCard', f && f.pump);
   show('weatherCard', f && f.weather);
   show('batteryCard', f && f.battery);
@@ -1347,38 +1346,67 @@ function needRange() {
   api('GET', '/state').then(r => { if (r.status === 200) { if (!r.data.sensor) rangeAsked = Date.now() + 25000; applyState(r.data); } }).catch(() => { /* the next time */ });
 }
 
-function render() { renderStatus(); renderFirmware(); renderXkc(); renderNode(); renderHostname(); applyFeatures(); needRange(); }
+function render() { renderStatus(); renderFirmware(); renderNode(); renderHostname(); applyFeatures(); needRange(); }
 setInterval(() => { if (!wifiWatching) loadWifi(); }, 5000);                 // the WiFi widget on the Status page lives on it
 
 // ---------------------------------------------------------------- status: the XKC level sensors
-// Like the level and the weather: while a sensor's state is unknown (not confirmed, or the sensor node cannot be reached) the
-// last known state stays, dimmed, with a spinner.
-function renderXkc() {
+// They are shown on the tank: a mark at the height of each sensor (the settings xkcLowCm and xkcHighCm) with its state, or, when the heights
+// are not set, as two lines under the percentage. Like the level and the weather: while a sensor's state is unknown (not confirmed, or the
+// sensor node cannot be reached) the last known state stays, dimmed, with a spinner.
+function xkcView() {
   const x = S.xkc;
-  let waiting = false, any = false;
-  for (const which of ['Low', 'High']) {
-    const key = which.toLowerCase();
-    const row = $('xkc' + which + 'Row');
-    const present = x && Object.prototype.hasOwnProperty.call(x, key);
-    row.classList.toggle('hidden', !present);
-    if (!present) continue;
-    any = true;
+  const view = { low: null, high: null, waiting: false };
+  for (const key of ['low', 'high']) {
+    if (!x || !Object.prototype.hasOwnProperty.call(x, key)) continue;
     const value = x[key];
     if (value === true || value === false) S.lastXkc[key] = value;
     const unknown = value === null || value === undefined;
     const shown = unknown ? S.lastXkc[key] : value;
-    waiting = waiting || unknown;
-    const text = $('xkc' + which + 'Text');
+    view.waiting = view.waiting || unknown;
     // Water Approaching: the sensor already sees water but is still waiting out its confirmation time (xkcConfirmS).
     // Water Leaving: the sensor no longer sees water but is still waiting out the same time before it says "No Water".
     const approaching = !unknown && value === false && !!(x.approaching && x.approaching[key]);
     const leaving = !unknown && value === true && !!(x.leaving && x.leaving[key]);
-    text.textContent = shown === undefined ? '–' : tr(approaching ? 'Water Approaching' : leaving ? 'Water Leaving' : shown ? 'Water Present' : 'No Water');
-    text.className = shown === undefined ? '' : approaching ? 'xkc-approaching' : leaving ? 'xkc-leaving' : shown ? 'xkc-yes' : 'xkc-no';
-    $('xkc' + which + 'Spin').classList.toggle('hidden', !unknown);
+    view[key] = {
+      unknown,
+      text: shown === undefined ? '–' : tr(approaching ? 'Water Approaching' : leaving ? 'Water Leaving' : shown ? 'Water Present' : 'No Water'),
+      cls: shown === undefined ? '' : approaching ? 'approaching' : leaving ? 'leaving' : shown ? 'yes' : 'no'
+    };
   }
-  $('xkcBody').classList.toggle('old', waiting && any);
-  $('xkcNote').textContent = waiting ? tr('Reading… showing the last known states') : '';
+  return view;
+}
+
+function renderXkcOnTank(full, pctOf) {
+  const view = xkcView();
+  let placed = 0, present = 0;
+  for (const which of ['High', 'Low']) {
+    const key = which.toLowerCase(), st = view[key], el = $('markXkc' + which);
+    const height = S.settings ? S.settings['xkc' + which + 'Cm'] : 0;
+    if (st) present++;
+    if (!st || !height || !full) { el.className = 'mark xkc hidden'; continue; }
+    placed++;
+    el.className = 'mark xkc st-' + (st.cls || 'no');
+    el.style.bottom = pctOf(height) + '%';
+    el.firstChild.className = st.cls ? 'xkc-' + st.cls : '';
+    el.firstChild.textContent = tr(which === 'High' ? 'High sensor' : 'Low sensor') + ' · ' + st.text;
+  }
+  // The sensors that are not on the tank (their heights are not set) are lines under the percentage.
+  const box = $('xkcLines');
+  box.textContent = '';
+  box.classList.toggle('old', view.waiting);
+  if (placed < present)
+    for (const which of ['High', 'Low']) {
+      const st = view[which.toLowerCase()], height = S.settings ? S.settings['xkc' + which + 'Cm'] : 0;
+      if (!st || (height && full)) continue;
+      const row = document.createElement('div'), name = document.createElement('span'), value = document.createElement('span');
+      row.className = 'row';
+      name.textContent = tr(which === 'High' ? 'High sensor' : 'Low sensor');
+      value.textContent = st.text;
+      value.className = st.cls ? 'xkc-' + st.cls : '';
+      if (st.unknown) { const spin = document.createElement('span'); spin.className = 'spinner'; spin.setAttribute('role', 'status'); value.appendChild(spin); }
+      row.append(name, value);
+      box.appendChild(row);
+    }
 }
 
 // ---------------------------------------------------------------- the pump: the switch on the Status page
