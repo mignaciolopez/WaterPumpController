@@ -78,7 +78,8 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **So that** each board sits where its parts are
 **Acceptance Criteria:**
 - A pump board takes the level, the weather and the XKC states from a sensor node, by IP address or name
-- The node is asked every `remotePollS` seconds; its loss stops the pump and keeps it off (BR-007)
+- The node is asked every `remotePollIdleS` seconds while the pump is off and every `remotePollActiveS` while it is on; its loss stops the pump and keeps it off (BR-007)
+- Sensors are read at an idle pace while the pump is off and an active one while it is on, and a pump board tells the node which (BR-016)
 - The sensors' settings are changed on the node; on the pump board they are greyed out, read-only, show the node's real values and link to the node (BR-015)
 - The tank's scale and levels are not sent with every level reading: they are in the settings, which a board reads from the node (BR-015) and every page reads at start and when Settings opens
 - Settings that nothing owns (the pump settings on the sensor node) are greyed out and empty
@@ -205,11 +206,11 @@ state of the equipment from a phone, and change the behaviour without climbing t
 
 ### BR-007: Sensor node lost
 **Given** a pump board with a sensor node address
-**When** no fresh data arrives for `remoteTimeoutS` seconds
+**When** no fresh data arrives for `remoteTimeoutActiveS` seconds (pump on, once an answer has come in since it went on) or `remoteTimeoutIdleS` seconds (pump off)
 **Then** the pump is stopped and kept off, even in manual mode, and the LED is red
 **And** it works again by itself when the node answers
 **And** the node's values stay on the page, dimmed, with a spinner
-**And** `remotePollS` must stay below `remoteTimeoutS`
+**And** each poll setting must stay below its own timeout
 
 ### BR-008: Level lost in the level modes
 **Given** a running pump in a level mode
@@ -249,7 +250,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 
 ### BR-013: Settings validation
 **Given** one or more settings in a request
-**When** a value is not an integer, is out of range, or breaks `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` or `batteryCriticalPercent < batteryLowPercent`
+**When** a value is not an integer, is out of range, or breaks `criticalLevelCm < minLevelCm < heightCm`, each poll below its own timeout, an active delay above its idle one or `batteryCriticalPercent < batteryLowPercent`
 **Then** the whole request is refused with `INVALID_VALUE` and nothing changes
 **And** a valid request is applied, saved in flash and announced with `settings.changed`
 
@@ -284,7 +285,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 
 ### Remote settings (a pump board's copy of the sensor node's settings)
 - `known`: boolean (a copy exists); `fresh`: boolean (read from the node since the address was set or the device started); `ageS`: integer (when fresh)
-- `settings`: the node's 10 sensor settings by name (`heightCm`, `minLevelCm`, `criticalLevelCm`, `levelStopPercent`, `distanceMarginCm`, `filteredDistanceOffsetCm`, `radarDelayS`, `medianWindow`, `weatherDelayS`, `xkcConfirmS`)
+- `settings`: the node's 13 sensor settings by name (`heightCm`, `minLevelCm`, `criticalLevelCm`, `levelStopPercent`, `distanceMarginCm`, `filteredDistanceOffsetCm`, `radarDelayIdleS`, `radarDelayActiveS`, `medianWindow`, `weatherDelayS`, `xkcConfirmS`, `xkcReadIdleS`, `xkcReadActiveS`)
 - Kept in flash; the revision number of the node's settings (`settingsRev` in its state) at the time of the read is kept with it
 
 ### XKC state
@@ -441,7 +442,7 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 
 ### DEC-006: A lost sensor node stops the pump
 **Date:** 11/30/2026
-**Decision:** If the node does not answer for `remoteTimeoutS`, the pump is stopped and kept off, even in manual mode; the node's values stay on the page, dimmed
+**Decision:** If the node does not answer for `remoteTimeoutActiveS` (pump on) or `remoteTimeoutIdleS` (pump off), the pump is stopped and kept off, even in manual mode; the node's values stay on the page, dimmed
 **Rationale:** The pump must not run on stale sensor data (commit 5afe1be)
 
 ### DEC-007: The tank is 100 % where the sensor can still read
@@ -476,7 +477,7 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 
 ### DEC-013: Polling the sensor node
 **Date:** 12/03/2026
-**Decision:** `remotePollS` (default 5, 1 to 120) sets how often the node is asked; it must stay below `remoteTimeoutS`
+**Decision:** `remotePollIdleS` (default 30) and `remotePollActiveS` (default 5), 1 to 120, set how often the node is asked while the pump is off and on; each stays below its own timeout (`remoteTimeoutIdleS` 40, `remoteTimeoutActiveS` 10)
 **Rationale:** Once a second was needless traffic for slow-changing values (commit bfad26d)
 
 ### DEC-014: Battery

@@ -3,6 +3,8 @@
 #ifndef WPC_NO_REMOTE_CLIENT
 
 #include <Arduino.h>
+
+#include <algorithm>
 #include <HTTPClient.h>
 #include <WiFi.h>
 
@@ -48,7 +50,7 @@ namespace CE::Adapters
         static_cast<RemoteClient*>(self)->Loop();
     }
 
-    bool RemoteClient::Poll(const std::string& address, std::string& error)
+    bool RemoteClient::Poll(const std::string& address, const bool pumpOn, std::string& error)
     {
         if (WiFi.status() != WL_CONNECTED)
         {
@@ -62,7 +64,10 @@ namespace CE::Adapters
         http.setTimeout(kTimeoutMs);
         http.setReuse(false);
 
-        const String url = String("http://") + address.c_str() + "/api/v1/state";
+        // The request tells the node whether the pump is on, and for how long to read at the pump-on pace: three polls of it. The node goes back to
+        // its idle pace by itself when the requests stop.
+        const uint32_t holdS = std::max<uint32_t>(3, (3 * _pollActiveMs.load() + 999) / 1000);
+        const String url = String("http://") + address.c_str() + "/api/v1/state?active=" + String(pumpOn ? holdS : 0);
         if (!http.begin(client, url))
         {
             error = "bad address";
@@ -176,7 +181,8 @@ namespace CE::Adapters
             }
 
             std::string error;
-            const bool ok = Poll(address, error);
+            const bool pumpOn = _pumpOn.load();
+            const bool ok = Poll(address, pumpOn, error);
 
             if (ok)
             {
@@ -198,9 +204,11 @@ namespace CE::Adapters
                 if (_address == address) _error = ok ? std::string() : error;   // not if the address changed meanwhile
             }
 
-            // Wait for the next poll, but start again at once (after a short pause) when the Settings page asked for a read.
+            // Wait for the next poll, but start again at once (after a short pause) when the Settings page asked for a read, or when the pump
+            // went on or off (the node is told, and the pace changes).
             uint32_t waited = 0;
-            while (waited < _pollEveryMs.load() && (waited < kIdleMs || !_settings.SyncWanted()))
+            while (waited < (pumpOn ? _pollActiveMs.load() : _pollIdleMs.load()) &&
+                   (waited < kIdleMs || !(_settings.SyncWanted() || _pumpOn.load() != pumpOn)))
             {
                 vTaskDelay(pdMS_TO_TICKS(kSliceMs));
                 waited += kSliceMs;

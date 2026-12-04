@@ -308,7 +308,7 @@
     <div class="group hidden" id="group-sensors">
     <div class="card hidden" id="remoteCard" style="margin-bottom:16px">
       <h2>Sensor node</h2>
-      <p class="muted">The device that has the sensors. This device takes the water level, the weather and the XKC states from it, every <i>remotePollS</i> seconds. If it stops answering, the pump is stopped and kept off until it does. The sensors' own settings are changed on the sensor node, not here.</p>
+      <p class="muted">The device that has the sensors. This device takes the water level, the weather and the XKC states from it, every <i>remotePollIdleS</i> seconds while the pump is off and every <i>remotePollActiveS</i> while it is on. If it stops answering, the pump is stopped and kept off until it does. The sensors' own settings are changed on the sensor node, not here.</p>
       <div class="row"><span>Address</span><span id="rmAddr">–</span></div>
       <div class="row"><span>Link</span><span id="rmState">–</span></div>
       <div class="row"><span>Last answer</span><span id="rmAge">–</span></div>
@@ -673,7 +673,7 @@ const S = { nodeSettings: null, nodeSettingsAsked: false, xkc: null, lastXkc: {}
 
 const ERRORS = {
   BAD_REQUEST: 'The request was not understood.', UNKNOWN_COMMAND: 'Unknown command.', UNKNOWN_FIELD: 'Unknown setting.',
-  INVALID_VALUE: 'A value is out of range or breaks a rule between settings (critical < min < max <= height; remotePollS < remoteTimeoutS).',
+  INVALID_VALUE: 'A value is out of range or breaks a rule between settings (critical < min < max <= height; each remotePoll below its remoteTimeout; each active delay at most its idle one).',
   PUMP_COOLDOWN: 'The pump is resting after running too long.', PUMP_TOO_SOON: 'Too soon after the last start or stop.',
   HIGH_LEVEL: 'The tank is full (the high sensor sees water).', PUMP_FAULT: 'The pump is in a fault: see the Status page.',
   UNAUTHORIZED: 'Login required.', TOO_MANY_ATTEMPTS: 'Too many attempts. Wait a minute and try again.',
@@ -736,7 +736,7 @@ const ES = {
   'Link': 'Enlace', 'Open its page': 'Abrir su página', 'Save': 'Guardar',
   'An IPv4 address or a name such as Tanque.local; empty for none': 'Una dirección IPv4 o un nombre como Tanque.local; vacía para ninguna',
   'The device that has the sensors. This device takes the water level, the weather and the XKC states from it, once a second. If it stops answering, the pump is stopped and kept off until it does. The sensors\' own settings are changed on the sensor node, not here.':
-    'El dispositivo que tiene los sensores. Este dispositivo toma de él el nivel de agua, el clima y los estados XKC, cada <i>remotePollS</i> segundos. Si deja de responder, la bomba se detiene y permanece apagada hasta que responda. Los ajustes de los sensores se cambian en el nodo de sensores, no aquí.',
+    'El dispositivo que tiene los sensores. Este dispositivo toma de él el nivel de agua, el clima y los estados XKC, cada <i>remotePollIdleS</i> segundos con la bomba apagada y cada <i>remotePollActiveS</i> con la bomba encendida. Si deja de responder, la bomba se detiene y permanece apagada hasta que responda. Los ajustes de los sensores se cambian en el nodo de sensores, no aquí.',
   'none': 'ninguno', 'lost': 'perdido', 'waiting for the first answer': 'esperando la primera respuesta',
   'Enter an IPv4 address or a name such as Tanque.local.': 'Escriba una dirección IPv4 o un nombre como Tanque.local.',
   'Saved. This device now takes its sensors from {0}.': 'Guardado. Este dispositivo ahora toma sus sensores de {0}.',
@@ -798,8 +798,8 @@ const ES = {
 
   // messages and values built by the script
   'The request was not understood.': 'No se entendió la solicitud.', 'Unknown command.': 'Comando desconocido.', 'Unknown setting.': 'Ajuste desconocido.',
-  'A value is out of range or breaks a rule between settings (critical < min < max <= height; remotePollS < remoteTimeoutS).':
-    'Un valor está fuera de rango o rompe una regla entre ajustes (crítico < mínimo < máximo <= altura).',
+  'A value is out of range or breaks a rule between settings (critical < min < max <= height; each remotePoll below its remoteTimeout; each active delay at most its idle one).':
+    'Un valor está fuera de rango o rompe una regla entre ajustes (crítico < mínimo < máximo <= altura; cada consulta menor que su tiempo límite; cada pausa activa como máximo su pausa inactiva).',
   'The pump is resting after running too long.': 'La bomba está descansando después de funcionar demasiado tiempo.',
   'Too soon after the last start or stop.': 'Demasiado pronto después del último arranque o parada.',
   'The tank is full (the high sensor sees water).': 'El tanque está lleno (el sensor alto detecta agua).',
@@ -858,7 +858,10 @@ const ES_SETTINGS = {
   minLevelCm: 'Nivel igual o inferior al cual la bomba arranca de día (modos de nivel). Debe ser mayor que criticalLevelCm. Se ajusta en el dispositivo que tiene el sensor de distancia.',
   distanceMarginCm: 'Distancia que se mantiene del límite más cercano del sensor (3 cm para el A02YYUW). El tanque está al 100 % en heightCm menos eso menos este margen.',
   filteredDistanceOffsetCm: 'Se suma a la distancia medida antes de calcular el nivel, en cm.',
-  radarDelayS: 'Segundos entre lecturas de distancia.',
+  radarDelayIdleS: 'Segundos entre lecturas de distancia con la bomba apagada. Al menos radarDelayActiveS.',
+  radarDelayActiveS: 'Segundos entre lecturas de distancia con la bomba encendida. Como máximo radarDelayIdleS.',
+  xkcReadIdleS: 'Segundos entre lecturas de los sensores XKC con la bomba apagada. Al menos xkcReadActiveS.',
+  xkcReadActiveS: 'Segundos entre lecturas de los sensores XKC con la bomba encendida. Como máximo xkcReadIdleS.',
   medianWindow: 'Cantidad de lecturas de distancia sobre las que se calcula la mediana.',
   weatherDelayS: 'Segundos entre lecturas de temperatura y humedad (un sensor DHT necesita al menos 2).',
   pumpHoldS: 'Segundos mínimos que la bomba permanece en su estado (encendida o apagada) antes de aceptar una orden para cambiarlo. Las paradas de seguridad nunca se retrasan.',
@@ -875,8 +878,10 @@ const ES_SETTINGS = {
   batteryReadS: 'Segundos entre mediciones de la batería (cada una es el promedio de varias muestras).',
   batteryLowPercent: 'Una batería en este porcentaje o menos está baja. Debe ser mayor que batteryCriticalPercent.',
   batteryCriticalPercent: 'Una batería en este porcentaje o menos está crítica. Debe ser menor que batteryLowPercent.',
-  remotePollS: 'Segundos entre una consulta y otra al nodo de sensores. Debe ser menor que remoteTimeoutS.',
-  remoteTimeoutS: 'Segundos sin datos frescos del nodo de sensores antes de considerar perdidos sus sensores: la bomba se detiene y permanece apagada, y los widgets muestran los últimos valores con un círculo girando.',
+  remotePollIdleS: 'Bomba apagada: segundos entre una consulta y otra al nodo de sensores. Al menos remotePollActiveS y menos que remoteTimeoutIdleS.',
+  remotePollActiveS: 'Bomba encendida: segundos entre una consulta y otra al nodo de sensores. Como máximo remotePollIdleS y menos que remoteTimeoutActiveS.',
+  remoteTimeoutIdleS: 'Bomba apagada: segundos sin datos frescos antes de considerar perdido al nodo de sensores. Más que remotePollIdleS.',
+  remoteTimeoutActiveS: 'Bomba encendida: segundos sin datos frescos antes de considerar perdido al nodo de sensores; la bomba se detiene y permanece apagada. Más que remotePollActiveS.',
   pumpMode: '0 = solo a mano, 1 = sensores XKC, 2 = nivel de agua (se ignoran los XKC), 3 = sensores XKC y nivel de agua juntos: cualquiera detiene la bomba y cualquiera la arranca de día; de noche arranca solo bajo criticalLevelCm con el sensor bajo XKC seco. Necesita xkcLowCm y xkcHighCm.',
   xkcLowCm: 'Modo 3: altura del sensor XKC bajo, en cm desde el fondo del tanque. La bomba arranca de día en o bajo esta altura. 0 = sin definir. Debe ser menor que xkcHighCm.',
   xkcHighCm: 'Modo 3: altura del sensor XKC alto, en cm desde el fondo del tanque. La bomba se detiene en o sobre esta altura. 0 = sin definir. Debe ser mayor que xkcLowCm.',
@@ -1221,11 +1226,11 @@ function features() {
 const SETTING_NEEDS = {
   pumpHoldS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
   nightStartHour: 'pump', nightEndHour: 'pump', levelStopPercent: 'levelLocal', levelLostStopS: 'level', levelConfirmS: 'level',
-  xkcConfirmS: 'xkcLocal', xkcLowCm: 'pump', xkcHighCm: 'pump',
+  xkcConfirmS: 'xkcLocal', xkcReadIdleS: 'xkcLocal', xkcReadActiveS: 'xkcLocal', xkcLowCm: 'pump', xkcHighCm: 'pump',
   heightCm: 'levelLocal', criticalLevelCm: 'levelLocal', minLevelCm: 'levelLocal', distanceMarginCm: 'levelLocal',
-  filteredDistanceOffsetCm: 'levelLocal', radarDelayS: 'levelLocal', medianWindow: 'levelLocal',
+  filteredDistanceOffsetCm: 'levelLocal', radarDelayIdleS: 'levelLocal', radarDelayActiveS: 'levelLocal', medianWindow: 'levelLocal',
   weatherDelayS: 'weatherLocal',
-  remoteTimeoutS: 'remote', remotePollS: 'remote',
+  remoteTimeoutIdleS: 'remote', remoteTimeoutActiveS: 'remote', remotePollIdleS: 'remote', remotePollActiveS: 'remote',
   batteryCalibrationMv: 'battery', batteryReadS: 'battery', batteryLowPercent: 'battery', batteryCriticalPercent: 'battery',
   pumpMode: 'never', pumpAtNight: 'never'                 // have their own controls in the pump card
 };
@@ -1234,8 +1239,8 @@ const SETTING_GROUP = {
   pumpMode: 'pump', pumpAtNight: 'pump', xkcLowCm: 'pump', xkcHighCm: 'pump', minLevelCm: 'pump', criticalLevelCm: 'pump', levelStopPercent: 'pump', levelLostStopS: 'pump',
   levelConfirmS: 'pump', nightStartHour: 'pump', nightEndHour: 'pump', pumpHoldS: 'pump',
   pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
-  heightCm: 'sensors', distanceMarginCm: 'sensors', filteredDistanceOffsetCm: 'sensors', radarDelayS: 'sensors', medianWindow: 'sensors',
-  weatherDelayS: 'sensors', xkcConfirmS: 'sensors', remoteTimeoutS: 'sensors', remotePollS: 'remote',
+  heightCm: 'sensors', distanceMarginCm: 'sensors', filteredDistanceOffsetCm: 'sensors', radarDelayIdleS: 'sensors', radarDelayActiveS: 'sensors', medianWindow: 'sensors',
+  weatherDelayS: 'sensors', xkcConfirmS: 'sensors', xkcReadIdleS: 'sensors', xkcReadActiveS: 'sensors', remoteTimeoutIdleS: 'sensors', remoteTimeoutActiveS: 'sensors', remotePollIdleS: 'remote', remotePollActiveS: 'remote',
   batteryCalibrationMv: 'battery', batteryReadS: 'battery', batteryLowPercent: 'battery', batteryCriticalPercent: 'battery',
   watchdogDelayS: 'network', maxReconnects: 'network'
 };

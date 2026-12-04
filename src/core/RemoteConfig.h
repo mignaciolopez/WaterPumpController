@@ -14,7 +14,7 @@ namespace CE::Core
         bool linked = false;          // an answer arrived within the timeout
         bool everLinked = false;      // an answer has arrived at least once since the address was set
         uint32_t lastContactS = 0;    // seconds since the last answer (meaningful when everLinked)
-        uint32_t timeoutS = 10;       // the setting remoteTimeoutS
+        uint32_t timeoutS = 10;       // the timeout in use (remoteTimeoutIdleS or remoteTimeoutActiveS)
         std::string error;            // why the last attempt failed ("" when it did not)
     };
 

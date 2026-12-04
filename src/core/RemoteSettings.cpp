@@ -9,7 +9,7 @@ namespace CE::Core
     {
         constexpr const char* kSensorSettings[] = {
             "heightCm", "minLevelCm", "criticalLevelCm", "levelStopPercent", "distanceMarginCm", "filteredDistanceOffsetCm",
-            "radarDelayS", "medianWindow", "weatherDelayS", "xkcConfirmS"};
+            "radarDelayIdleS", "radarDelayActiveS", "medianWindow", "weatherDelayS", "xkcConfirmS", "xkcReadIdleS", "xkcReadActiveS"};
 
         bool Key(char* buffer, const size_t size, const char* name)
         {

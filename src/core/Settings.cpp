@@ -14,7 +14,10 @@ namespace CE::Core
             {"criticalLevelCm",          &Settings::criticalLevelCm,            0,   450,  "Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm."},
             {"distanceMarginCm",         &Settings::distanceMarginCm,           0,   50,   "Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin."},
             {"filteredDistanceOffsetCm", &Settings::filteredDistanceOffsetCm,   0,   100,  "Added to the measured distance before the level is computed, in cm."},
-            {"radarDelayS",              &Settings::radarDelayS,                1,   3600, "Seconds between distance readings."},
+            {"radarDelayIdleS",          &Settings::radarDelayIdleS,            1,   3600, "Seconds between distance readings while the pump is off. At least radarDelayActiveS."},
+            {"radarDelayActiveS",        &Settings::radarDelayActiveS,          1,   3600, "Seconds between distance readings while the pump is on. At most radarDelayIdleS."},
+            {"xkcReadIdleS",             &Settings::xkcReadIdleS,               1,   60,   "Seconds between XKC sensor readings while the pump is off. At least xkcReadActiveS."},
+            {"xkcReadActiveS",           &Settings::xkcReadActiveS,             1,   60,   "Seconds between XKC sensor readings while the pump is on. At most xkcReadIdleS."},
             {"medianWindow",             &Settings::medianWindow,               1,   15,   "Number of distance readings the median is taken over."},
             {"weatherDelayS",            &Settings::weatherDelayS,              2,   3600, "Seconds between temperature and humidity readings (a DHT sensor needs at least 2)."},
             {"pumpHoldS",                &Settings::pumpHoldS,                  0,   600,  "Minimum seconds the pump stays in its state (on or off) before a request to change it is accepted. Safety stops are never delayed."},
@@ -31,8 +34,10 @@ namespace CE::Core
             {"nightEndHour",             &Settings::nightEndHour,               0,   23,   "Local hour the night ends (see pumpAtNight)."},
             {"utcOffsetHours",           &Settings::utcOffsetHours,             -12, 14,   "Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving."},
             {"xkcConfirmS",              &Settings::xkcConfirmS,                0,   60,   "Seconds an XKC sensor must read the same before the pump reacts. 0 = at once."},
-            {"remoteTimeoutS",           &Settings::remoteTimeoutS,             2,   120,  "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off."},
-            {"remotePollS",              &Settings::remotePollS,                1,   120,  "Seconds between the requests to the sensor node. Must stay below remoteTimeoutS."},
+            {"remoteTimeoutIdleS",       &Settings::remoteTimeoutIdleS,         2,   120,  "Pump off: seconds without fresh data from the sensor node before it counts as lost. Above remotePollIdleS."},
+            {"remoteTimeoutActiveS",     &Settings::remoteTimeoutActiveS,       2,   120,  "Pump on: seconds without fresh data before the node counts as lost, and the pump is stopped. Above remotePollActiveS."},
+            {"remotePollIdleS",          &Settings::remotePollIdleS,            1,   120,  "Pump off: seconds between the requests to the sensor node. At least remotePollActiveS, below remoteTimeoutIdleS."},
+            {"remotePollActiveS",        &Settings::remotePollActiveS,          1,   120,  "Pump on: seconds between the requests to the sensor node. At most remotePollIdleS, below remoteTimeoutActiveS."},
             {"watchdogDelayS",           &Settings::watchdogDelayS,             10,  3600, "Seconds between network checks (a ping to the router)."},
             {"maxReconnects",            &Settings::maxReconnects,              1,   100,  "Failed reconnect rounds in a row before the board restarts."},
             {"batteryCalibrationMv",     &Settings::batteryCalibrationMv,       -500, 500, "Millivolts added to the measured battery voltage, to make it match a multimeter."},
@@ -86,7 +91,11 @@ namespace CE::Core
     {
         return settings.criticalLevelCm < settings.minLevelCm &&
                settings.minLevelCm < settings.heightCm &&
-               settings.remotePollS < settings.remoteTimeoutS &&
+               settings.remotePollIdleS < settings.remoteTimeoutIdleS &&
+               settings.remotePollActiveS < settings.remoteTimeoutActiveS &&
+               settings.remotePollActiveS <= settings.remotePollIdleS &&
+               settings.radarDelayActiveS <= settings.radarDelayIdleS &&
+               settings.xkcReadActiveS <= settings.xkcReadIdleS &&
                settings.batteryCriticalPercent < settings.batteryLowPercent &&
                (settings.cpuMhz == 0 || settings.cpuMhz == 80 || settings.cpuMhz == 160 || settings.cpuMhz == 240) &&
                (settings.pumpMode != PumpDrive::XkcAndLevel || (settings.xkcLowCm > 0 && settings.xkcLowCm < settings.xkcHighCm));
@@ -172,9 +181,6 @@ namespace CE::Core
         int64_t chosen = 0, legacy = 0;
         if (!store.GetI64("set.pumpMode", chosen) && store.GetI64("set.pumpAutomatic", legacy))
             candidate.pumpMode = legacy != 0 ? PumpDrive::Xkc : PumpDrive::Manual;
-
-        // A device that saved a short remoteTimeoutS before remotePollS existed must not lose all its settings for it.
-        if (candidate.remotePollS >= candidate.remoteTimeoutS) candidate.remotePollS = std::max<int32_t>(1, candidate.remoteTimeoutS - 1);
 
         // A device that saved the XKC and Level mode before the XKC heights existed goes back to the XKC mode (what it did before) until they are set.
         if (candidate.pumpMode == PumpDrive::XkcAndLevel && !(candidate.xkcLowCm > 0 && candidate.xkcLowCm < candidate.xkcHighCm))

@@ -138,7 +138,7 @@ namespace
     {
         Settings values;
         const std::string body = R"({"heightCm":20,"minLevelCm":5,"criticalLevelCm":2,"levelStopPercent":92,"distanceMarginCm":1,)"
-                                 R"("filteredDistanceOffsetCm":3,"radarDelayS":2,"medianWindow":7,"weatherDelayS":45,"xkcConfirmS":8,)"
+                                 R"("filteredDistanceOffsetCm":3,"radarDelayIdleS":4,"radarDelayActiveS":2,"medianWindow":7,"weatherDelayS":45,"xkcConfirmS":8,"xkcReadIdleS":3,"xkcReadActiveS":1,)"
                                  R"("pumpMode":3,"batteryLowPercent":30})";                  // what is not the sensors' is not taken
         ASSERT_TRUE(CE::Adapters::RemoteCodec::DecodeNodeSettings(body.c_str(), body.size(), values));
 
@@ -159,7 +159,7 @@ namespace
         EXPECT_EQ(values.heightCm, Settings{}.heightCm);                                      // nothing of it was taken
 
         const std::string bad = R"({"heightCm":5,"minLevelCm":5,"criticalLevelCm":2,"levelStopPercent":92,"distanceMarginCm":1,)"
-                                R"("filteredDistanceOffsetCm":3,"radarDelayS":2,"medianWindow":7,"weatherDelayS":45,"xkcConfirmS":8})";
+                                R"("filteredDistanceOffsetCm":3,"radarDelayIdleS":4,"radarDelayActiveS":2,"medianWindow":7,"weatherDelayS":45,"xkcConfirmS":8,"xkcReadIdleS":3,"xkcReadActiveS":1})";
         EXPECT_FALSE(CE::Adapters::RemoteCodec::DecodeNodeSettings(bad.c_str(), bad.size(), values));       // heightCm 5 is below 20
 
         EXPECT_FALSE(CE::Adapters::RemoteCodec::DecodeNodeSettings("not json", 8, values));

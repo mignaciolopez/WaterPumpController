@@ -79,6 +79,14 @@ namespace CE::Core
             _snapshot = snapshot;
             _receivedMs = _now();
             _everReceived = true;
+            ++_answers;
+        }
+
+        /// How many answers have arrived since the start (never reset): two readings that differ say a new one came in between.
+        uint32_t AnswerCount() const
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            return _answers;
         }
 
         /// Forget everything (another address was set, or none): nothing of the old data is used, and the time the node
@@ -143,6 +151,7 @@ namespace CE::Core
         uint32_t _receivedMs = 0;
         uint32_t _startMs = 0;      // when the wait for the first answer began
         bool _everReceived = false;
+        uint32_t _answers = 0;
         bool _paused = false;
         uint32_t _pausedAtMs = 0;
     };

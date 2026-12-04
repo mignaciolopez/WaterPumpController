@@ -58,6 +58,10 @@ namespace CE::Adapters
         /// for a new read from the node. Without one the route answers NOT_AVAILABLE: the device has no sensor node.
         void SetRemoteSettings(std::function<Core::RemoteSettingsView(bool refresh)> provider) { _remoteSettings = std::move(provider); }
 
+        /// Called with `active` of GET /api/v1/state (seconds the device should read its sensors at the pump-on pace; 0 = the pump is off,
+        /// back to the idle pace at once): a pump board says it in every request it makes to this node.
+        void SetActivityAsk(std::function<void(uint32_t)> ask) { _activityAsk = std::move(ask); }
+
         /// What POST /api/v1/restart does (the composition root restarts the device, after the answer is sent).
         void SetRestart(std::function<Core::ErrorCode()> restart) { _restart = std::move(restart); }
 
@@ -70,6 +74,7 @@ namespace CE::Adapters
     private:
         static constexpr uint32_t kWriteTimeoutMs = 2000;
         static constexpr size_t kMaxLogAnswerBytes = 6000;
+        static constexpr uint32_t kMaxActiveHoldS = 300;     // the longest a request can ask for the pump-on pace
 
         static esp_err_t OnState(httpd_req_t* req);
         static esp_err_t OnSettingsGet(httpd_req_t* req);
@@ -111,6 +116,7 @@ namespace CE::Adapters
         std::function<Core::WifiStatus()> _wifiStatus;
         std::function<Core::RemoteStatus()> _remoteStatus;
         std::function<Core::RemoteSettingsView(bool)> _remoteSettings;
+        std::function<void(uint32_t)> _activityAsk;
         std::function<Core::ErrorCode()> _restart;
         std::function<Core::ErrorCode(const std::string&)> _remoteApply;
         std::function<Core::ErrorCode(const Core::WifiCredentials&)> _wifiApply;

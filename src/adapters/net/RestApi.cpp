@@ -60,6 +60,13 @@ namespace CE::Adapters
     {
         RestApi* self = Self(req);
         self->_http.LogRequest(req, nullptr);
+
+        char query[32];
+        char value[12];
+        if (self->_activityAsk && httpd_req_get_url_query_str(req, query, sizeof query) == ESP_OK &&
+            httpd_query_key_value(query, "active", value, sizeof value) == ESP_OK)
+            self->_activityAsk(std::min<uint32_t>(kMaxActiveHoldS, static_cast<uint32_t>(strtoul(value, nullptr, 10))));
+
         return self->_http.Respond(req, 200, self->_snapshot.State());
     }
 

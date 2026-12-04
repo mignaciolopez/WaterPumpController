@@ -241,7 +241,9 @@ TEST(OpenApiDocumentTest, StaysSmallEnoughToServeFromTheDevice)
 {
     const std::string json = OpenApi::BuildDocument();
 
-    EXPECT_LT(json.size(), 40u * 1024u) << json.size() << " bytes";
+    // The device does not build this document any more (it serves the compressed file embedded in the firmware, about a fifth of this size);
+    // the limit keeps the generator, which the tests still run, from growing without notice.
+    EXPECT_LT(json.size(), 48u * 1024u) << json.size() << " bytes";
     // Built in one allocation of its own size: a string grown character by character doubles (32 KB, then 64 KB), which
     // failed at start-up on the device once this document passed 32 KB.
     EXPECT_LE(json.capacity(), json.size() + 64u) << "capacity " << json.capacity() << " for " << json.size() << " bytes";

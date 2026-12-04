@@ -31,7 +31,10 @@ namespace CE::Core
         int32_t filteredDistanceOffsetCm = 0;    // distance sensor offset
 
         // Sampling
-        int32_t radarDelayS              = 1;    // delay between distance measurements
+        int32_t radarDelayIdleS          = 10;   // delay between distance measurements while the pump is off
+        int32_t radarDelayActiveS        = 1;    // ... and while it is on (or the pump board that asked this node says so)
+        int32_t xkcReadIdleS             = 2;    // delay between the readings of the XKC sensors while the pump is off
+        int32_t xkcReadActiveS           = 1;    // ... and while it is on
         int32_t medianWindow             = 5;    // samples used for the median (1..15)
         int32_t weatherDelayS            = 30;   // seconds between temperature/humidity readings
 
@@ -62,8 +65,10 @@ namespace CE::Core
         int32_t xkcConfirmS              = 5;
 
         // Sensors on another device (the sensor node): how long without fresh data before they count as lost
-        int32_t remoteTimeoutS           = 10;
-        int32_t remotePollS              = 5;
+        int32_t remoteTimeoutIdleS       = 40;   // lost after this long without an answer while the pump is off (above remotePollIdleS)
+        int32_t remoteTimeoutActiveS     = 10;   // ... and while it is on (above remotePollActiveS): a running pump stops sooner
+        int32_t remotePollIdleS          = 30;   // seconds between the requests to the sensor node while the pump is off
+        int32_t remotePollActiveS        = 5;    // ... and while it is on
 
         // The battery (only on a device whose profile has one)
         int32_t batteryCalibrationMv     = 0;    // added to the measured voltage, to match a multimeter
@@ -119,8 +124,9 @@ namespace CE::Core
     uint32_t SettingsRevision(const Settings& settings);
 
     /// Cross-field consistency (field ranges are checked on write).
-    /// Rules: critical < min < height, remotePollS < remoteTimeoutS, batteryCriticalPercent < batteryLowPercent, cpuMhz is 0, 80, 160 or 240,
-    /// and in the XKC and Level mode both XKC heights are set with xkcLowCm < xkcHighCm.
+    /// Rules: critical < min < height, remotePollIdleS < remoteTimeoutIdleS, remotePollActiveS < remoteTimeoutActiveS, every active delay at or
+    /// below its idle one (radar, XKC, poll), batteryCriticalPercent < batteryLowPercent, cpuMhz is 0, 80, 160 or 240, and in the XKC and
+    /// Level mode both XKC heights are set with xkcLowCm < xkcHighCm.
     bool IsConsistent(const Settings& settings);
 
     /// Applies all updates to a copy, validates the result, and commits only if everything is valid.

@@ -18,20 +18,24 @@ namespace
         s.levelStopPercent = 92;
         s.distanceMarginCm = 1;
         s.filteredDistanceOffsetCm = 3;
-        s.radarDelayS = 2;
+        s.radarDelayIdleS = 4;
+        s.radarDelayActiveS = 2;
         s.medianWindow = 7;
         s.weatherDelayS = 45;
         s.xkcConfirmS = 8;
+        s.xkcReadIdleS = 3;
+        s.xkcReadActiveS = 1;
         return s;
     }
 
     TEST(SensorSettingTest, TheSensorsSettingsAreTheOnesTheNodeOwns)
     {
         for (const char* name : {"heightCm", "minLevelCm", "criticalLevelCm", "levelStopPercent", "distanceMarginCm",
-                                 "filteredDistanceOffsetCm", "radarDelayS", "medianWindow", "weatherDelayS", "xkcConfirmS"})
+                                 "filteredDistanceOffsetCm", "radarDelayIdleS", "radarDelayActiveS", "medianWindow", "weatherDelayS", "xkcConfirmS",
+                                 "xkcReadIdleS", "xkcReadActiveS"})
             EXPECT_TRUE(IsSensorSetting(name)) << name;
 
-        for (const char* name : {"pumpMode", "pumpMaxTimeOnM", "remoteTimeoutS", "batteryLowPercent", "utcOffsetHours", "levelConfirmS", "nope"})
+        for (const char* name : {"pumpMode", "pumpMaxTimeOnM", "remoteTimeoutIdleS", "remotePollActiveS", "batteryLowPercent", "utcOffsetHours", "levelConfirmS", "nope"})
             EXPECT_FALSE(IsSensorSetting(name)) << name;
     }
 

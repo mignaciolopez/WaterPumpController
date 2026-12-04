@@ -66,6 +66,12 @@ namespace CE::Adapters::OpenApi
                 get["tags"].add("state");
                 get["summary"] = "Pump state, water level, sensor range and weather";
                 get["description"] = "Answered from a copy refreshed whenever something changes (at most 250 ms old).";
+                const JsonObject parameter = get["parameters"].add<JsonObject>();
+                parameter["name"] = "active";
+                parameter["in"] = "query";
+                parameter["required"] = false;
+                parameter["description"] = "A pump board asking a sensor node: seconds to read the sensors at the pump-on pace (max 300). 0 = the pump is off.";
+                parameter["schema"]["type"] = "integer";
                 JsonResponse(get["responses"].to<JsonObject>(), "200", "The current state", "State");
             }
             {
@@ -625,7 +631,7 @@ namespace CE::Adapters::OpenApi
             Property(p, "linked", "boolean", "An answer arrived within timeoutS.");
             Property(p, "everLinked", "boolean", "An answer has arrived at least once since the address was set.");
             NullableNumber(p, "lastContactS", "Seconds since the last answer. null when there never was one.");
-            Property(p, "timeoutS", "integer", "The setting remoteTimeoutS: how long without an answer before the node counts as lost.");
+            Property(p, "timeoutS", "integer", "The timeout in use now (remoteTimeoutIdleS or remoteTimeoutActiveS): how long without an answer before the node counts as lost.");
             const JsonObject error = p["error"].to<JsonObject>();
             error["type"] = "string";
             error["nullable"] = true;

@@ -19,6 +19,17 @@
         ],
         "summary": "Pump state, water level, sensor range and weather",
         "description": "Answered from a copy refreshed whenever something changes (at most 250 ms old).",
+        "parameters": [
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "description": "A pump board asking a sensor node: seconds to read the sensors at the pump-on pace (max 300). 0 = the pump is off.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The current state",
@@ -1237,7 +1248,10 @@
           "criticalLevelCm",
           "distanceMarginCm",
           "filteredDistanceOffsetCm",
-          "radarDelayS",
+          "radarDelayIdleS",
+          "radarDelayActiveS",
+          "xkcReadIdleS",
+          "xkcReadActiveS",
           "medianWindow",
           "weatherDelayS",
           "pumpHoldS",
@@ -1254,8 +1268,10 @@
           "nightEndHour",
           "utcOffsetHours",
           "xkcConfirmS",
-          "remoteTimeoutS",
-          "remotePollS",
+          "remoteTimeoutIdleS",
+          "remoteTimeoutActiveS",
+          "remotePollIdleS",
+          "remotePollActiveS",
           "watchdogDelayS",
           "maxReconnects",
           "batteryCalibrationMv",
@@ -1302,12 +1318,33 @@
             "default": 0,
             "description": "Added to the measured distance before the level is computed, in cm."
           },
-          "radarDelayS": {
+          "radarDelayIdleS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600,
+            "default": 10,
+            "description": "Seconds between distance readings while the pump is off. At least radarDelayActiveS."
+          },
+          "radarDelayActiveS": {
             "type": "integer",
             "minimum": 1,
             "maximum": 3600,
             "default": 1,
-            "description": "Seconds between distance readings."
+            "description": "Seconds between distance readings while the pump is on. At most radarDelayIdleS."
+          },
+          "xkcReadIdleS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "default": 2,
+            "description": "Seconds between XKC sensor readings while the pump is off. At least xkcReadActiveS."
+          },
+          "xkcReadActiveS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "default": 1,
+            "description": "Seconds between XKC sensor readings while the pump is on. At most xkcReadIdleS."
           },
           "medianWindow": {
             "type": "integer",
@@ -1421,19 +1458,33 @@
             "default": 5,
             "description": "Seconds an XKC sensor must read the same before the pump reacts. 0 = at once."
           },
-          "remoteTimeoutS": {
+          "remoteTimeoutIdleS": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 120,
+            "default": 40,
+            "description": "Pump off: seconds without fresh data from the sensor node before it counts as lost. Above remotePollIdleS."
+          },
+          "remoteTimeoutActiveS": {
             "type": "integer",
             "minimum": 2,
             "maximum": 120,
             "default": 10,
-            "description": "Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off."
+            "description": "Pump on: seconds without fresh data before the node counts as lost, and the pump is stopped. Above remotePollActiveS."
           },
-          "remotePollS": {
+          "remotePollIdleS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120,
+            "default": 30,
+            "description": "Pump off: seconds between the requests to the sensor node. At least remotePollActiveS, below remoteTimeoutIdleS."
+          },
+          "remotePollActiveS": {
             "type": "integer",
             "minimum": 1,
             "maximum": 120,
             "default": 5,
-            "description": "Seconds between the requests to the sensor node. Must stay below remoteTimeoutS."
+            "description": "Pump on: seconds between the requests to the sensor node. At most remotePollIdleS, below remoteTimeoutActiveS."
           },
           "watchdogDelayS": {
             "type": "integer",
@@ -1536,10 +1587,28 @@
             "maximum": 100,
             "default": 0
           },
-          "radarDelayS": {
+          "radarDelayIdleS": {
             "type": "integer",
             "minimum": 1,
             "maximum": 3600,
+            "default": 10
+          },
+          "radarDelayActiveS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600,
+            "default": 1
+          },
+          "xkcReadIdleS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "default": 2
+          },
+          "xkcReadActiveS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
             "default": 1
           },
           "medianWindow": {
@@ -1638,13 +1707,25 @@
             "maximum": 60,
             "default": 5
           },
-          "remoteTimeoutS": {
+          "remoteTimeoutIdleS": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 120,
+            "default": 40
+          },
+          "remoteTimeoutActiveS": {
             "type": "integer",
             "minimum": 2,
             "maximum": 120,
             "default": 10
           },
-          "remotePollS": {
+          "remotePollIdleS": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120,
+            "default": 30
+          },
+          "remotePollActiveS": {
             "type": "integer",
             "minimum": 1,
             "maximum": 120,
@@ -2084,7 +2165,7 @@
           },
           "timeoutS": {
             "type": "integer",
-            "description": "The setting remoteTimeoutS: how long without an answer before the node counts as lost."
+            "description": "The timeout in use now (remoteTimeoutIdleS or remoteTimeoutActiveS): how long without an answer before the node counts as lost."
           },
           "error": {
             "type": "string",

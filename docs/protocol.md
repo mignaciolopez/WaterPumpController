@@ -116,10 +116,11 @@ Only on a board that takes sensor data from a sensor node. Pushed when the board
 start, when the Settings page opened, or because the node's `settingsRev` changed). The same object as `GET /api/v1/remote/settings`:
 `known` (a copy exists), `fresh` (read from the node since the address was set or the device started; false: it may be old), `ageS`
 (when fresh) and `settings` (the node's `heightCm`, `minLevelCm`, `criticalLevelCm`, `levelStopPercent`, `distanceMarginCm`,
-`filteredDistanceOffsetCm`, `radarDelayS`, `medianWindow`, `weatherDelayS` and `xkcConfirmS`, when known).
+`filteredDistanceOffsetCm`, `radarDelayIdleS`, `radarDelayActiveS`, `medianWindow`, `weatherDelayS`, `xkcConfirmS`, `xkcReadIdleS` and
+`xkcReadActiveS`, when known).
 
 ```json
-{"event":"remote.settings","data":{"known":true,"fresh":true,"ageS":2,"settings":{"heightCm":20,"minLevelCm":5,"criticalLevelCm":2,"levelStopPercent":92,"distanceMarginCm":1,"filteredDistanceOffsetCm":0,"radarDelayS":1,"medianWindow":5,"weatherDelayS":30,"xkcConfirmS":5}}}
+{"event":"remote.settings","data":{"known":true,"fresh":true,"ageS":2,"settings":{"heightCm":20,"minLevelCm":5,"criticalLevelCm":2,"levelStopPercent":92,"distanceMarginCm":1,"filteredDistanceOffsetCm":0,"radarDelayIdleS":10,"radarDelayActiveS":1,"medianWindow":5,"weatherDelayS":30,"xkcConfirmS":5,"xkcReadIdleS":2,"xkcReadActiveS":1}}}
 ```
 
 ### `tank.battery`
@@ -144,7 +145,10 @@ Same data object as the `settings.get` response.
 | `criticalLevelCm` | 20 | 0..450 | Level at or below which the pump starts at night (level modes, needs pumpAtNight = 1). Must stay below minLevelCm. |
 | `distanceMarginCm` | 2 | 0..50 | Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin. |
 | `filteredDistanceOffsetCm` | 0 | 0..100 | Added to the measured distance before the level is computed, in cm. |
-| `radarDelayS` | 1 | 1..3600 | Seconds between distance readings. |
+| `radarDelayIdleS` | 10 | 1..3600 | Seconds between distance readings while the pump is off. At least radarDelayActiveS. |
+| `radarDelayActiveS` | 1 | 1..3600 | Seconds between distance readings while the pump is on. At most radarDelayIdleS. |
+| `xkcReadIdleS` | 2 | 1..60 | Seconds between XKC sensor readings while the pump is off. At least xkcReadActiveS. |
+| `xkcReadActiveS` | 1 | 1..60 | Seconds between XKC sensor readings while the pump is on. At most xkcReadIdleS. |
 | `medianWindow` | 5 | 1..15 | Number of distance readings the median is taken over. |
 | `weatherDelayS` | 30 | 2..3600 | Seconds between temperature and humidity readings (a DHT sensor needs at least 2). |
 | `pumpHoldS` | 10 | 0..600 | Minimum seconds the pump stays in its state (on or off) before a request to change it is accepted. Safety stops are never delayed. |
@@ -161,8 +165,10 @@ Same data object as the `settings.get` response.
 | `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving. |
 | `xkcConfirmS` | 5 | 0..60 | Seconds an XKC sensor must read the same before the pump reacts. 0 = at once. |
-| `remoteTimeoutS` | 10 | 2..120 | Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off. |
-| `remotePollS` | 5 | 1..120 | Seconds between the requests to the sensor node. Must stay below remoteTimeoutS. |
+| `remoteTimeoutIdleS` | 40 | 2..120 | Pump off: seconds without fresh data from the sensor node before it counts as lost. Above remotePollIdleS. |
+| `remoteTimeoutActiveS` | 10 | 2..120 | Pump on: seconds without fresh data before the node counts as lost, and the pump is stopped. Above remotePollActiveS. |
+| `remotePollIdleS` | 30 | 1..120 | Pump off: seconds between the requests to the sensor node. At least remotePollActiveS, below remoteTimeoutIdleS. |
+| `remotePollActiveS` | 5 | 1..120 | Pump on: seconds between the requests to the sensor node. At most remotePollIdleS, below remoteTimeoutActiveS. |
 | `watchdogDelayS` | 60 | 10..3600 | Seconds between network checks (a ping to the router). |
 | `maxReconnects` | 10 | 1..100 | Failed reconnect rounds in a row before the board restarts. |
 | `batteryCalibrationMv` | 0 | -500..500 | Millivolts added to the measured battery voltage, to make it match a multimeter. |
@@ -173,7 +179,7 @@ Same data object as the `settings.get` response.
 | `logRoutineRequests` | 0 | 0..1 | 1 = log the web page's routine reads (GET info, state, settings, wifi, log). Off by default. |
 | `logLibraryLines` | 1 | 0..1 | 1 = the serial monitor and web log also carry library and ESP-IDF lines; 0 = left out. The firmware's own lines always appear. |
 
-Rules between settings: `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` and
+Rules between settings: `criticalLevelCm < minLevelCm < heightCm`, each poll below its own timeout (`remotePollIdleS < remoteTimeoutIdleS`, `remotePollActiveS < remoteTimeoutActiveS`) and every active delay at or below its idle one,
 `batteryCriticalPercent < batteryLowPercent` and `cpuMhz` one of 0, 80, 160, 240. The table in `src/core/Settings.cpp` is the source of truth; this table is generated from it
 (through `docs/openapi.json`) and must match it. `settings.set` needs a live session: connect to `/ws/v1?token=<token>` (the token
 `POST /api/v1/login` gives); without one it answers `UNAUTHORIZED`.

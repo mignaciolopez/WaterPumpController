@@ -22,7 +22,8 @@ namespace CE::Adapters
         std::string Address() const { return std::string(); }
         std::string LastError() const { return std::string(); }
         void SetBusyCheck(std::function<bool()>) {}
-        void SetPollEveryMs(uint32_t) {}
+        void SetPace(uint32_t, uint32_t) {}
+        void SetPumpOn(bool) {}
         [[nodiscard]] bool Begin() { return true; }
     };
 #else
@@ -45,8 +46,17 @@ namespace CE::Adapters
         /// While this says true (a firmware is being installed) nothing is fetched, and the time does not count against the node.
         void SetBusyCheck(std::function<bool()> busy) { _busy = std::move(busy); }
 
-        /// Milliseconds between the requests (the setting remotePollS). Safe to call from any task.
-        void SetPollEveryMs(const uint32_t ms) { _pollEveryMs = ms; }
+        /// Milliseconds between the requests while the pump is off and while it is on (the settings remotePollIdleS and remotePollActiveS).
+        /// Safe to call from any task.
+        void SetPace(const uint32_t idleMs, const uint32_t activeMs)
+        {
+            _pollIdleMs = idleMs;
+            _pollActiveMs = activeMs;
+        }
+
+        /// Whether this device's pump is on: it picks the pace, every request tells the node (so it reads its sensors at the matching pace), and
+        /// a change is told at once, without waiting for the end of the wait. Safe to call from any task.
+        void SetPumpOn(const bool on) { _pumpOn = on; }
 
         /// Starts the task.
         [[nodiscard]] bool Begin();
@@ -56,7 +66,7 @@ namespace CE::Adapters
 
         static void Task(void* self);
         void Loop();
-        bool Poll(const std::string& address, std::string& error);
+        bool Poll(const std::string& address, bool pumpOn, std::string& error);
         bool ReadSettings(const std::string& address, uint32_t revision, std::string& error);
 
         Core::RemoteSensors& _sensors;
@@ -67,7 +77,9 @@ namespace CE::Adapters
         std::string _address;
         std::string _error;
         std::function<bool()> _busy;
-        std::atomic<uint32_t> _pollEveryMs{5000};
+        std::atomic<uint32_t> _pollIdleMs{30000};
+        std::atomic<uint32_t> _pollActiveMs{5000};
+        std::atomic<bool> _pumpOn{false};
         bool _settingsFailureLogged = false;     // only the client task touches it
     };
 #endif

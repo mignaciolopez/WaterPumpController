@@ -12,6 +12,7 @@ page, a **REST API** and a **WebSocket** over WiFi, and update themselves over W
 
 - [What it does](#what-it-does)
 - [The devices](#the-devices)
+- [Idle and active pace](#idle-and-active-pace)
 - [How the pump is controlled](#how-the-pump-is-controlled)
 - [The sensor node](#the-sensor-node)
 - [The battery](#the-battery)
@@ -65,6 +66,20 @@ Every part is optional in a profile: a pin of `kNoPin` (or a sensor type of `Non
 that depends on it is left out (see [Profiles](#profiles-choosing-what-a-board-has)). `GET /api/v1/info` carries a `features`
 object, so the web page shows only what exists.
 
+## Idle and active pace
+
+Reading sensors and asking the sensor node cost power and WiFi traffic, so they go slower while the pump is off and faster while it is on.
+Each has an idle and an active setting (`radarDelayIdleS` / `radarDelayActiveS` for the distance sensor, `xkcReadIdleS` / `xkcReadActiveS`
+for the XKC sensors, `remotePollIdleS` / `remotePollActiveS` for the questions to the node):
+
+- A device follows its own pump: active while it is on, idle while it is off.
+- A pump board tells the sensor node in every request (`GET /api/v1/state?active=<seconds>`); the node then reads its sensors at the active
+  pace for that long, and goes back to idle by itself when the requests stop. When the pump goes on or off the board asks the node at once,
+  and sends `active=0` when the pump goes off, so the node returns to idle right away. The node is active if any pump board asks.
+- The sensor node counts as lost after `remoteTimeoutIdleS` (pump off) or `remoteTimeoutActiveS` (pump on). The short one applies only
+  once an answer has arrived since the pump went on, so a start never counts the idle gap against the node.
+- A slower pace delays a reaction by up to that long: an XKC change is seen within `xkcReadIdleS`, and the level within `radarDelayIdleS`.
+
 ## How the pump is controlled
 
 The setting **`pumpMode`** (also a selector in Settings > Pump) says who starts and stops the pump:
@@ -96,7 +111,7 @@ The setting **`pumpMode`** (also a selector in Settings > Pump) says who starts 
 | The high sensor sees water | Start refused (`HIGH_LEVEL`) and a running pump stops |
 | High sensor wet while the low one is dry | **Fault `sensorInconsistent`**: pump off. Usually the two sensors are swapped or one is broken. Clears by itself when the readings make sense |
 | Clock not synced yet (first ~30 s after boot) | **Fault `noTime`**: pump off. Clears by itself when the time arrives |
-| The sensor node does not answer for `remoteTimeoutS` | Pump **stopped and kept off**, even in manual mode, until it answers again |
+| The sensor node does not answer for `remoteTimeoutActiveS` (pump on) or `remoteTimeoutIdleS` (pump off) seconds | Pump **stopped and kept off**, even in manual mode, until it answers again |
 | A firmware update is being installed | Pump switched off and locked out for 5 minutes (counts as a cooldown) |
 | Restart | The relay is off first thing at boot; the pump counts as stopped, so the restart delay and any cooldown still apply |
 
@@ -133,23 +148,25 @@ A board whose profile has `remoteSensors` (the pump boards do) can take the **wa
 another device, the *sensor node*. In **Settings > Sensors > Sensor node** enter the node's IPv4 address or its name
 (`Tanque.local`) and press Save. The address is kept in flash.
 
-- The board asks the node's `GET /api/v1/state` every `remotePollS` seconds (default 5). The level, weather and XKC cards appear on
+- The board asks the node's `GET /api/v1/state` every `remotePollIdleS` seconds while the pump is off (default 30) and every `remotePollActiveS` while it is on (default 5). The level, weather and XKC cards appear on
   its Status page as soon as the node has answered and behave like local ones: when a value is unknown they keep the last one, dimmed,
   with a spinner.
 - The XKC states are the node's *confirmed* ones (the node applies `xkcConfirmS` itself), and the pump follows them in automatic mode.
-- **If the node stops answering** for longer than `remoteTimeoutS` (10 s by default; it must stay above `remotePollS`) the pump is
+- **If the node stops answering** for longer than `remoteTimeoutActiveS` while the pump is on (10 s by default; above `remotePollActiveS`), or `remoteTimeoutIdleS` while it is off (40 s;
+  above `remotePollIdleS`), the pump is
   **stopped and kept off**, even in manual mode, and runs again by itself once the node answers. With an address set the pump needs the
   node's sensors: it cannot be started by hand while they are unknown. Clear the address to use the pump by hand alone.
 - Polling pauses while the board installs a firmware.
 - Each device keeps **its own settings**. The sensors' settings (`heightCm`, `minLevelCm`, `criticalLevelCm`, `levelStopPercent`,
-  `distanceMarginCm`, `filteredDistanceOffsetCm`, `radarDelayS`, `medianWindow`, `weatherDelayS`, `xkcConfirmS`) belong to the node and
+  `distanceMarginCm`, `filteredDistanceOffsetCm`, `radarDelayIdleS`, `radarDelayActiveS`, `medianWindow`, `weatherDelayS`, `xkcConfirmS`, `xkcReadIdleS`,
+  `xkcReadActiveS`) belong to the node and
   are changed there. On the board they are greyed out, **show the node's real values** (the page links to the node) and are read-only.
   A setting that nothing owns (the pump settings on the node, the battery settings on a board without a battery) is greyed out and
   empty. Settings that do not apply to a device are greyed out, never hidden.
 - **How the board gets the node's settings:** it reads them from the node's `GET /api/v1/settings` (a) when it starts and until a read
   succeeds, (b) when the Settings page opens (`GET /api/v1/remote/settings?refresh=1`), and (c) when the node says they changed: the
   node's state carries `settingsRev`, a number that changes whenever the node's settings change, and the board reads them again when it
-  sees a new one (within one `remotePollS`). The board keeps the last copy **in flash**, so after a restart it uses it (as old) until
+  sees a new one (within one poll). The board keeps the last copy **in flash**, so after a restart it uses it (as old) until
   the node answers; the level modes use that copy. Each new copy is announced to the pages connected to the board as the event
   `remote.settings`.
 - A sensor a board has itself is never replaced by the node's.
@@ -405,7 +422,7 @@ The device also **pushes events**: `pump.state`, `tank.level`, `tank.xkc`, `tank
 ### Settings
 
 Change any of these with `PUT /api/v1/settings` (or `settings.set` over the WebSocket), or in the Settings tab. They are saved in flash.
-Rules: `criticalLevelCm < minLevelCm < heightCm`, `remotePollS < remoteTimeoutS` and `batteryCriticalPercent < batteryLowPercent`, `cpuMhz` one of 0, 80, 160, 240, and `pumpMode` 3 needs `0 < xkcLowCm < xkcHighCm`.
+Rules: `criticalLevelCm < minLevelCm < heightCm`, each poll below its own timeout (`remotePollIdleS < remoteTimeoutIdleS`, `remotePollActiveS < remoteTimeoutActiveS`) and every active delay at or below its idle one, `batteryCriticalPercent < batteryLowPercent`, `cpuMhz` one of 0, 80, 160, 240, and `pumpMode` 3 needs `0 < xkcLowCm < xkcHighCm`.
 This table is generated from the firmware's own list.
 
 **Pump** (Settings > Pump)
@@ -434,12 +451,17 @@ This table is generated from the firmware's own list.
 | `heightCm` | 140 | 20..450 | Distance from the distance sensor down to the bottom of the empty tank, in cm. The reported level is heightCm minus the measured distance. |
 | `distanceMarginCm` | 2 | 0..50 | Distance kept from the sensor's closest limit (3 cm for the A02YYUW). The tank is 100 % full at heightCm minus that minus this margin. |
 | `filteredDistanceOffsetCm` | 0 | 0..100 | Added to the measured distance before the level is computed, in cm. |
-| `radarDelayS` | 1 | 1..3600 | Seconds between distance readings. |
+| `radarDelayIdleS` | 10 | 1..3600 | Seconds between distance readings while the pump is off. At least radarDelayActiveS. |
+| `radarDelayActiveS` | 1 | 1..3600 | Seconds between distance readings while the pump is on. At most radarDelayIdleS. |
+| `xkcReadIdleS` | 2 | 1..60 | Seconds between XKC sensor readings while the pump is off. At least xkcReadActiveS. |
+| `xkcReadActiveS` | 1 | 1..60 | Seconds between XKC sensor readings while the pump is on. At most xkcReadIdleS. |
 | `medianWindow` | 5 | 1..15 | Number of distance readings the median is taken over. |
 | `weatherDelayS` | 30 | 2..3600 | Seconds between temperature and humidity readings (a DHT sensor needs at least 2). |
 | `xkcConfirmS` | 5 | 0..60 | Seconds an XKC sensor must read the same before the pump reacts. 0 = at once. |
-| `remoteTimeoutS` | 10 | 2..120 | Seconds without fresh data from the sensor node before its sensors count as lost: the pump is stopped and kept off. |
-| `remotePollS` | 5 | 1..120 | Seconds between the requests to the sensor node. Must stay below remoteTimeoutS. |
+| `remoteTimeoutIdleS` | 40 | 2..120 | Pump off: seconds without fresh data from the sensor node before it counts as lost. Above remotePollIdleS. |
+| `remoteTimeoutActiveS` | 10 | 2..120 | Pump on: seconds without fresh data before the node counts as lost, and the pump is stopped. Above remotePollActiveS. |
+| `remotePollIdleS` | 30 | 1..120 | Pump off: seconds between the requests to the sensor node. At least remotePollActiveS, below remoteTimeoutIdleS. |
+| `remotePollActiveS` | 5 | 1..120 | Pump on: seconds between the requests to the sensor node. At most remotePollIdleS, below remoteTimeoutActiveS. |
 
 **Battery** (Settings > Battery)
 

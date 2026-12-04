@@ -40,6 +40,7 @@
 #include "adapters/sensors/DHTDevice.h"
 #include "adapters/sensors/XKC_Y23.h"
 #include "adapters/storage/NvsStore.h"
+#include "core/Pace.h"
 #include "app/Controller.h"
 #include "app/Profile.h"
 #include "core/NetworkWatchdog.h"
@@ -85,6 +86,7 @@ namespace CE::App
         Core::ErrorCode ApplyRemote(const std::string& address);
         void ApplyCpuSpeed();
         Core::RemoteStatus ReadRemoteStatus();
+        void UpdatePace();
         void StepRemote();
 
         // WiFi changed from the web page: the HTTP task hands it over, the control task tries it.
@@ -150,6 +152,12 @@ namespace CE::App
 
         // Copies of settings other tasks need; written by the control task only.
         std::atomic<uint32_t> _sensorDelayMs{1000};
+        std::atomic<uint32_t> _xkcReadMs{2000};
+        std::atomic<bool> _active{false};              // the pump is on, or a pump board that has it asked this device to read at that pace
+        std::atomic<bool> _pumpOn{false};              // this device's own pump is on
+        std::atomic<uint32_t> _answersAtActive{0};     // how many answers the sensor node had given when the pump went on
+        std::atomic<uint32_t> _remoteTimeoutS{40};     // the timeout in use now (idle or pump-on)
+        Core::ActivityHold _activity;                  // the asks of a pump board (sensor node only)
         std::atomic<uint32_t> _weatherDelayMs{30000};
         std::atomic<uint32_t> _networkDelayMs{60000};
         std::atomic<uint16_t> _maxReconnects{10};

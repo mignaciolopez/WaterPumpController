@@ -304,42 +304,67 @@ TEST(SettingsTest, TheCpuSpeedIsTheDevicesDefaultUntilSetToOneTheChipHas)
     EXPECT_EQ(s.cpuMhz, 0);
 }
 
-TEST(SettingsTest, TheSensorNodeIsAskedEveryFiveSecondsByDefault)
+TEST(SettingsTest, TheSensorNodeIsAskedSlowerWhileThePumpIsOff)
 {
     const Settings s;
-    EXPECT_EQ(s.remotePollS, 5);
-    EXPECT_LT(s.remotePollS, s.remoteTimeoutS);
+    EXPECT_EQ(s.remotePollIdleS, 30);
+    EXPECT_EQ(s.remotePollActiveS, 5);
+    EXPECT_LT(s.remotePollIdleS, s.remoteTimeoutIdleS);
+    EXPECT_LT(s.remotePollActiveS, s.remoteTimeoutActiveS);
 }
 
-TEST(SettingsTest, ThePollDelayHasItsRangeAndStaysBelowTheTimeout)
+TEST(SettingsTest, EveryPaceHasAnIdleAndAnActiveValueAndTheActiveOneIsTheFasterOrEqual)
 {
     Settings s;
-    EXPECT_EQ(SetSetting(s, "remotePollS", 0), SettingResult::OutOfRange);
-    EXPECT_EQ(SetSetting(s, "remotePollS", 121), SettingResult::OutOfRange);
-    EXPECT_EQ(SetSetting(s, "remotePollS", 9), SettingResult::Ok);                 // below the timeout of 10
-    EXPECT_EQ(SetSetting(s, "remotePollS", 10), SettingResult::Inconsistent);      // not below it
-    EXPECT_EQ(s.remotePollS, 9);
+    EXPECT_EQ(s.radarDelayIdleS, 10);
+    EXPECT_EQ(s.radarDelayActiveS, 1);
+    EXPECT_EQ(s.xkcReadIdleS, 2);
+    EXPECT_EQ(s.xkcReadActiveS, 1);
 
-    // Raising the timeout and the delay together is one change.
-    const SettingUpdate both[] = {{"remoteTimeoutS", 60}, {"remotePollS", 30}};
-    EXPECT_EQ(SetSettings(s, both, 2), SettingResult::Ok);
-    // ... and lowering the timeout under the delay is refused.
-    EXPECT_EQ(SetSetting(s, "remoteTimeoutS", 40), SettingResult::Ok);
-    EXPECT_EQ(SetSetting(s, "remoteTimeoutS", 30), SettingResult::Inconsistent);
+    EXPECT_EQ(SetSetting(s, "radarDelayActiveS", 11), SettingResult::Inconsistent);    // slower than the idle one
+    EXPECT_EQ(SetSetting(s, "radarDelayIdleS", 0), SettingResult::OutOfRange);
+    EXPECT_EQ(SetSetting(s, "radarDelayIdleS", 1), SettingResult::Ok);
+    EXPECT_EQ(SetSetting(s, "radarDelayIdleS", 3601), SettingResult::OutOfRange);
+
+    EXPECT_EQ(SetSetting(s, "xkcReadActiveS", 3), SettingResult::Inconsistent);
+    EXPECT_EQ(SetSetting(s, "xkcReadIdleS", 61), SettingResult::OutOfRange);
+    EXPECT_EQ(SetSetting(s, "xkcReadIdleS", 5), SettingResult::Ok);
+    EXPECT_EQ(SetSetting(s, "xkcReadActiveS", 5), SettingResult::Ok);
+
+    EXPECT_EQ(SetSetting(s, "remotePollActiveS", 31), SettingResult::Inconsistent);
 }
 
-TEST(SettingsTest, ASavedShortTimeoutFromBeforeThePollSettingExistedStillLoads)
+TEST(SettingsTest, EachPollStaysBelowItsOwnTimeout)
 {
+    Settings s;
+    EXPECT_EQ(SetSetting(s, "remotePollIdleS", 40), SettingResult::Inconsistent);      // the idle timeout is 40: not below it
+    EXPECT_EQ(SetSetting(s, "remotePollIdleS", 39), SettingResult::Ok);
+    EXPECT_EQ(SetSetting(s, "remotePollIdleS", 121), SettingResult::OutOfRange);
+    EXPECT_EQ(SetSetting(s, "remotePollActiveS", 10), SettingResult::Inconsistent);    // the active timeout is 10
+    EXPECT_EQ(SetSetting(s, "remotePollActiveS", 9), SettingResult::Ok);
+
+    const SettingUpdate both[] = {{"remoteTimeoutIdleS", 100}, {"remotePollIdleS", 90}};   // raising both is one change
+    EXPECT_EQ(SetSettings(s, both, 2), SettingResult::Ok);
+    EXPECT_EQ(SetSetting(s, "remoteTimeoutIdleS", 90), SettingResult::Inconsistent);
+    EXPECT_EQ(SetSetting(s, "remoteTimeoutActiveS", 9), SettingResult::Inconsistent);
+}
+
+TEST(SettingsTest, TheOldPaceSettingsAreGoneAndASavedOneIsIgnored)
+{
+    Settings s;
+    EXPECT_EQ(SetSetting(s, "remotePollS", 5), SettingResult::UnknownField);
+    EXPECT_EQ(SetSetting(s, "remoteTimeoutS", 10), SettingResult::UnknownField);
+    EXPECT_EQ(SetSetting(s, "radarDelayS", 1), SettingResult::UnknownField);
+
     Fakes::FakeStore store;
-    store.SetI64("set.remoteTimeoutS", 3);          // there was no remotePollS yet: its default of 5 would not fit
+    store.SetI64("set.remoteTimeoutS", 3);
+    store.SetI64("set.remotePollS", 2);
     store.SetI64("set.heightCm", 99);
     store.Commit();
-
-    Settings s;
-    LoadSettings(store, s);
-    EXPECT_EQ(s.heightCm, 99);                      // the other saved settings were not thrown away
-    EXPECT_EQ(s.remoteTimeoutS, 3);
-    EXPECT_EQ(s.remotePollS, 2);                    // brought under the timeout
+    Settings loaded;
+    LoadSettings(store, loaded);
+    EXPECT_EQ(loaded.heightCm, 99);                         // the rest of what was saved is kept
+    EXPECT_EQ(loaded.remoteTimeoutIdleS, 40);               // the new ones start with their defaults
 }
 
 #include "../support/Main.h"

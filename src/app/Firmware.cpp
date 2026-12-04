@@ -241,6 +241,7 @@ namespace CE::App
                       [this](const Core::WifiCredentials& credentials) { return ApplyWifi(credentials); });
         _ota.SetPrepare([this] { return PrepareForUpdate(); });
         _rest.SetRestart([this] { return RequestRestart(); });
+        _rest.SetActivityAsk([this](const uint32_t holdS) { _activity.Ask(millis(), holdS * 1000); });   // a pump board says its pump is on (or off)
         _ota.SetOnInstalled([this] { _restartAtMs = std::max<uint32_t>(1, millis() + kRestartAfterUpdateMs); });
         if (_remoteSensors)
         {
@@ -288,12 +289,24 @@ namespace CE::App
         _clock.SetUtcOffsetHours(settings.utcOffsetHours);
         _http.SetLogRoutineRequests(settings.logRoutineRequests != 0);
         Adapters::LogCapture::SetShowLibraryLines(settings.logLibraryLines != 0);
-        _sensorDelayMs = static_cast<uint32_t>(settings.radarDelayS) * 1000;
+        const bool active = _active.load();           // the pump is on (or a pump board says it is): the faster pace of each reading
+        _sensorDelayMs = Core::PaceMs(active, settings.radarDelayIdleS, settings.radarDelayActiveS);
+        _xkcReadMs = Core::PaceMs(active, settings.xkcReadIdleS, settings.xkcReadActiveS);
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
         _batteryDelayMs = static_cast<uint32_t>(settings.batteryReadS) * 1000;
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;
-        if (_remoteSensors) _remoteSensors->SetTimeoutMs(static_cast<uint32_t>(settings.remoteTimeoutS) * 1000);
-        if (_remoteClient) _remoteClient->SetPollEveryMs(static_cast<uint32_t>(settings.remotePollS) * 1000);
+        if (_remoteSensors)
+        {
+            const bool answered = _remoteSensors->AnswerCount() != _answersAtActive.load();
+            const uint32_t timeoutMs = Core::RemoteTimeoutMs(active, answered, settings.remoteTimeoutIdleS, settings.remoteTimeoutActiveS);
+            _remoteSensors->SetTimeoutMs(timeoutMs);
+            _remoteTimeoutS = timeoutMs / 1000;
+        }
+        if (_remoteClient)
+        {
+            _remoteClient->SetPace(Core::PaceMs(false, settings.remotePollIdleS, 0), Core::PaceMs(true, 0, settings.remotePollActiveS));
+            _remoteClient->SetPumpOn(_pumpOn.load());
+        }
         if (_lowConfirmed) _lowConfirmed->SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
         if (_highConfirmed) _highConfirmed->SetConfirmMs(static_cast<uint32_t>(settings.xkcConfirmS) * 1000);
         _maxReconnects = static_cast<uint16_t>(settings.maxReconnects);
@@ -423,9 +436,20 @@ namespace CE::App
         status.linked = _remoteSensors->Fresh();
         status.everLinked = _remoteSensors->EverReceived();
         status.lastContactS = _remoteSensors->AgeMs() / 1000;
-        status.timeoutS = static_cast<uint32_t>(_controller->GetSettings().remoteTimeoutS);
+        status.timeoutS = _remoteTimeoutS.load();
         status.error = _remoteClient->LastError();
         return status;
+    }
+
+    // Control task: the pace of the readings. The pump on (or a pump board saying so) is the active pace; it starts counting the sensor node's
+    // answers from here, so the short timeout applies only to answers that came in after.
+    void Firmware::UpdatePace()
+    {
+        const bool pumpOn = _controller->HasPump() && _controller->GetPumpState().isOn;
+        const bool active = pumpOn || _activity.Active(millis());
+        if (active && !_active.load() && _remoteSensors) _answersAtActive = _remoteSensors->AnswerCount();
+        _active = active;
+        _pumpOn = pumpOn;
     }
 
     // Control task: switches to the address that was set (or clears it). Everything of the old node is forgotten.
@@ -607,6 +631,8 @@ namespace CE::App
         bool heapDamaged = false;
         uint32_t lastBatteryAt = 0;
         bool batteryRead = false;
+        uint32_t lastXkcAt = 0;       // the XKC sensors are read every xkcReadIdleS or xkcReadActiveS seconds, not on every pass
+        bool xkcRead = false;
 
         for (;;)
         {
@@ -687,10 +713,16 @@ namespace CE::App
             const uint32_t restartAt = _restartAtMs.load();
             if (restartAt != 0 && static_cast<int32_t>(millis() - restartAt) >= 0) _restarter.Restart();
 
+            UpdatePace();
             ShareSettings();
             if (_remoteSensors) StepRemote();
-            if (_lowConfirmed) _lowConfirmed->Update(millis());     // reads each XKC sensor and decides whether its state counts yet
-            if (_highConfirmed) _highConfirmed->Update(millis());
+            if ((_lowConfirmed || _highConfirmed) && (!xkcRead || Core::PeriodElapsed(millis(), lastXkcAt, _xkcReadMs.load())))
+            {
+                if (_lowConfirmed) _lowConfirmed->Update(millis());     // reads each XKC sensor and decides whether its state counts yet
+                if (_highConfirmed) _highConfirmed->Update(millis());
+                xkcRead = true;
+                lastXkcAt = millis();
+            }
             _controller->Update();
             UpdateSnapshot();
 

@@ -7,9 +7,14 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 ## [Unreleased]
 
 ### Added
+- Settings `xkcReadIdleS` and `xkcReadActiveS`, and the node-owned list grows from 10 to 13 sensor settings.
 - Settings `xkcLowCm` and `xkcHighCm` (Settings, Pump): the height in cm of the XKC low and high sensors from the bottom. They replace `minLevelCm` and `levelStopPercent` in mode 3, and both must be set to choose it.
 
 ### Changed
+- Sensors and the sensor node are read at an idle pace while the pump is off and an active pace while it is on. The settings `radarDelayS`, `remotePollS` and `remoteTimeoutS` are replaced by `radarDelayIdleS` / `radarDelayActiveS` (10 / 1 s), `remotePollIdleS` / `remotePollActiveS` (30 / 5 s) and `remoteTimeoutIdleS` / `remoteTimeoutActiveS` (40 / 10 s); the three old names are removed from the API, and a device that saved them starts with the new defaults.
+- A pump board tells the sensor node in every poll (`GET /api/v1/state?active=<seconds>`) whether the pump is on, and polls it at once when the pump goes on or off. The node reads its sensors at the active pace while asked, and returns to idle by itself.
+- The XKC sensors are read every `xkcReadIdleS` (2 s) or `xkcReadActiveS` (1 s) seconds instead of every 250 ms.
+- A sensor node counts as lost after the short timeout only once an answer has arrived since the pump went on.
 - The settings `pumpMinRunS` and `pumpMinRestartS` are one setting, `pumpHoldS` (default 10 s): the time the pump stays on before a stop is accepted, and off before a start. The two old names are removed from the API and a request that sends them is refused as an unknown field. A device that saved them starts with the default 10 s.
 - Settings, the pump's state, the login, the WiFi and the sensor node's copy are stored in NVS instead of a SPIFFS file: a write is one small flash entry, not a rewrite of the whole file. The first start after the update moves what the old file held (nothing is lost, and the file is left in place); no USB flash is needed. A power loss in the middle of saving several settings can now leave some saved and some not.
 - The XKC and level pump mode (`pumpMode` 3): the XKC sensors and the level now work together. Either one stops the pump, either one starts it by day, and at night it starts only with the level at or below `criticalLevelCm` and the XKC low sensor dry. The level works alone while the XKC sensors are unavailable.
