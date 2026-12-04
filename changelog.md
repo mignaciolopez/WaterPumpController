@@ -6,16 +6,14 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ## [Unreleased]
 
-### Changed
-- The pump now rests after every stop for a time that grows smoothly with how long it ran (0 for no run, `pumpCooldownTimeM` for a run of `pumpMaxTimeOnM`, a smoothstep curve in between), so running almost the maximum no longer allows another full run at once. `GET /state` and the Status page show the last run, the last rest and the length of the current rest (`lastRunS`, `lastRestS`, `restS`).
-
-### Changed
-- The Status page: the water tank is wider, with its title on top and the percentage on its right; the two XKC sensors are marks on the tank (at xkcHighCm and xkcLowCm) labelled with their state (Water Present, No Water, Water Approaching, Water Leaving). The separate Level sensors card is gone. The tank is drawn like a real cistern (neck, sloped shoulders, straight body); 100% is the line where the shoulder starts. On a phone the percentage is on the left of the tank (fixed 2:3 proportions) and the other texts are below it.
+## [2.0.0] - 2026-12-04
 
 ### Added
 - The name the device answers to can be changed: Settings > Network, *Name on the network* (or `PUT /api/v1/hostname`, with a login). It is kept in flash and used after a restart; `GET /api/v1/info` shows `device.hostnameDefault` and, while a new name waits for the restart, `device.hostnameNext`.
 
 ### Changed
+- The pump now rests after every stop for a time that grows smoothly with how long it ran (0 for no run, `pumpCooldownTimeM` for a run of `pumpMaxTimeOnM`, a smoothstep curve in between), so running almost the maximum no longer allows another full run at once. `GET /state` and the Status page show the last run, the last rest and the length of the current rest (`lastRunS`, `lastRestS`, `restS`).
+- The Status page: the water tank is wider, with its title on top and the percentage on its right; the two XKC sensors are marks on the tank (at xkcHighCm and xkcLowCm) labelled with their state (Water Present, No Water, Water Approaching, Water Leaving). The separate Level sensors card is gone. The tank is drawn like a real cistern (neck, sloped shoulders, straight body); 100% is the line where the shoulder starts. On a phone the percentage is on the left of the tank (fixed 2:3 proportions) and the other texts are below it.
 - The default names are now `Pump.local` (pump board, was `Bomba.local`) and `WaterTank.local` (sensor node, was `Tanque.local`). A device that has a name saved is not affected; a pump board that has the sensor node as `Tanque.local` must be told the new name (Settings > Sensors).
 
 ### Removed
