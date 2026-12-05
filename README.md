@@ -54,6 +54,15 @@ page, a **REST API** and a **WebSocket** over WiFi, and update themselves over W
   depend on the network, except that the time limits need the clock.
 - **Answers to a name** (`Pump.local`, `WaterTank.local`, ...) with mDNS, so the address does not have to be remembered. The name can be changed in Settings > Network.
 
+### Overview
+
+The Status page of each board, as served by the device itself. Left: the pump board, with the tank (its marks and the two XKC sensors), the
+pump and its last run and rest. Right: the sensor node, with the weather and the battery.
+
+| Pump board | Sensor node |
+| --- | --- |
+| <img src="docs/screenshot-pump-board.png" alt="Status page of the pump board" width="480"> | <img src="docs/screenshot-sensor-node.png" alt="Status page of the sensor node" width="480"> |
+
 ## The devices
 
 Each PlatformIO environment builds one **profile** (`src/app/profiles/`): which parts a board has, on which pins, and its name.
@@ -502,7 +511,6 @@ API at run time or generate a typed client; `tools/csharp-client` is a small exa
 
 ### WebSocket
 
-Connect to `ws://192.168.100.247/ws/v1` (add `?token=<session token>` to allow `settings.set`). The version is part of the address, so
 messages carry no version field.
 
 ```json
