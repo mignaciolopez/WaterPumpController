@@ -142,6 +142,20 @@ namespace CE::Adapters::OpenApi
                 JsonResponse(responses, "500", "The pump could not be switched off, or the flash write failed (INTERNAL)", "Error");
             }
             {
+                const JsonObject post = paths["/pump/clear"]["post"].to<JsonObject>();
+                post["operationId"] = "clearPumpFault";
+                post["tags"].add("pump");
+                post["summary"] = "Clear the PUMP_DRY fault";
+                post["description"] = "A person has looked at the pump: ends the fault pumpDry (the water did not rise three times in a row after a start), which stays until this is called "
+                                      "(it survives a restart). Answers ok also when there is nothing to clear. The body must be {}.";
+                RequestBody(post, "Empty", "An empty JSON object");
+                const JsonObject responses = post["responses"].to<JsonObject>();
+                JsonResponse(responses, "200", "Done", "Ok");
+                JsonResponse(responses, "400", "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)", "Error");
+                JsonResponse(responses, "404", "The device has no pump (NOT_AVAILABLE)", "Error");
+                JsonResponse(responses, "415", "Content-Type must be application/json (BAD_REQUEST)", "Error");
+            }
+            {
                 const JsonObject post = paths["/restart"]["post"].to<JsonObject>();
                 post["operationId"] = "restart";
                 post["tags"].add("meta");
@@ -320,6 +334,7 @@ namespace CE::Adapters::OpenApi
             RequireLogin(paths, "/settings", "put");
             RequireLogin(paths, "/log", "get");
             RequireLogin(paths, "/restart", "post");
+            RequireLogin(paths, "/pump/clear", "post");
             RequireLogin(paths, "/remote", "put");
             RequireLogin(paths, "/hostname", "put");
             RequireLogin(paths, "/wifi", "put");
@@ -392,9 +407,9 @@ namespace CE::Adapters::OpenApi
             const JsonObject fault = properties["fault"].to<JsonObject>();
             fault["type"] = "string";
             fault["description"] = "noTime: the clock is not synchronized yet. sensorInconsistent: the high level sensor "
-                                   "sees water while the low one does not. noLevel: the water level mode has had no level for levelLostStopS seconds. Faults switch the pump off and clear by themselves.";
+                                   "sees water while the low one does not. noLevel: the water level mode has had no level for levelLostStopS seconds. Faults switch the pump off and clear by themselves, except pumpDry: the water did not rise in the readings after a start three times in a row; the pump stays off until POST /pump/clear (it survives a restart).";
             const JsonArray faults = fault["enum"].to<JsonArray>();
-            for (const PumpFault f : {PumpFault::None, PumpFault::NoTime, PumpFault::SensorInconsistent, PumpFault::NoLevel})
+            for (const PumpFault f : {PumpFault::None, PumpFault::NoTime, PumpFault::SensorInconsistent, PumpFault::NoLevel, PumpFault::PumpDry})
                 faults.add(Codec::FaultName(f));
 
             for (const char* name : {"restS", "lastRunS", "lastRestS"})
@@ -558,7 +573,7 @@ namespace CE::Adapters::OpenApi
             features["type"] = "object";
             features["description"] = "What this device has. A client should show only what exists: the state leaves out the blocks "
                                       "of what is missing.";
-            Required(features, {"pump", "pumpSensors", "pumpAutomatic", "level", "weather", "xkc", "xkcLocal", "levelLocal", "weatherLocal", "remote", "battery"});
+            Required(features, {"pump", "pumpSensors", "pumpAutomatic", "level", "weather", "xkc", "xkcLocal", "levelLocal", "weatherLocal", "remote", "battery", "led"});
             const JsonObject ft = features["properties"].to<JsonObject>();
             Property(ft, "pump", "boolean", "A relay is wired: the pump can be started and stopped.");
             Property(ft, "pumpSensors", "boolean", "Both XKC level sensors are wired: the pump can run by itself.");
@@ -571,6 +586,7 @@ namespace CE::Adapters::OpenApi
             Property(ft, "weatherLocal", "boolean", "The device has its own weather sensor (its settings can be changed here).");
             Property(ft, "remote", "boolean", "The device can take sensor data from a sensor node: an address can be set with PUT /remote.");
             Property(ft, "battery", "boolean", "The device measures its battery (state.battery).");
+            Property(ft, "led", "boolean", "The device has an RGB LED: its brightness is the settings ledDayPercent and ledNightPercent.");
 
             const JsonObject update = properties["update"].to<JsonObject>();
             update["type"] = "object";

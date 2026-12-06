@@ -112,6 +112,8 @@ namespace CE::Adapters
                 const uint8_t green = 255 - other;
                 mix = color == Core::LedColor::GreenBlue ? Mix{0, green, other} : Mix{other, green, 0};
             }
+            const uint32_t percent = color == Core::LedColor::Red ? _alertPercent.load() : _percent.load();   // a fault keeps its own brightness
+            mix = {static_cast<uint8_t>(mix.red * percent / 100), static_cast<uint8_t>(mix.green * percent / 100), static_cast<uint8_t>(mix.blue * percent / 100)};
             if (first || mix.red != shown.red) Write(_red, kRedChannel, mix.red);          // only touch the pins that changed
             if (first || mix.green != shown.green) Write(_green, kGreenChannel, mix.green);
             if (first || mix.blue != shown.blue) Write(_blue, kBlueChannel, mix.blue);

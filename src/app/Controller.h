@@ -7,6 +7,7 @@
 #include "core/CommandHandler.h"
 #include "core/Messages.h"
 #include "core/PumpController.h"
+#include "core/PumpProof.h"
 #include "core/RemoteSensors.h"
 #include "core/Settings.h"
 #include "core/Tank.h"
@@ -194,6 +195,8 @@ namespace CE::App
         void ApplyRemote();
         void UseXkc();
         void LogXkcChanges();
+        void FeedProof(float levelCm);     // a new level reading: the baseline, or a reading of the test that the water rises
+        void WatchPump();                  // the pump has started or stopped: the test begins or ends
         void LogCooldown();
         void RecordMedian(float distanceCm);
         void LogMedian(int64_t now);
@@ -232,6 +235,9 @@ namespace CE::App
         Core::PumpController _pump;
         Core::Tank _tank;
         Core::CommandHandler _handler;
+        Core::PumpProof _proof;            // is the water rising after a start (setting pumpProveReadings)
+        bool _proofPumpWasOn = false;
+        uint32_t _proofAnswers = 0;        // the node's answers already looked at (a reading of the level from the node is one answer)
 
         Core::SensorRange _sensorRange;
 

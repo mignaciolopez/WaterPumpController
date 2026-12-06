@@ -117,6 +117,14 @@ namespace CE::App
 
         if (_remoteHasLevel) _remoteLevel = LevelState{fresh && snapshot.levelValid, snapshot.levelCm, snapshot.distanceCm};
 
+        // A reading of the node's level is one of its answers: each counts once for the test that the water rises.
+        if (!_hasLevelSensor && _remoteHasLevel && _remote->AnswerCount() != _proofAnswers)
+        {
+            _proofAnswers = _remote->AnswerCount();
+            if (_remoteLevel.valid) FeedProof(_remoteLevel.cm);
+            else _proof.LevelUnknown();
+        }
+
         // What the node's distance sensor can measure: without a sensor of its own this device shows the node's range.
         if (!_hasLevelSensor && snapshot.hasSensorRange && !(snapshot.sensor == _sensorRange)) SetSensorRange(snapshot.sensor);
 
@@ -238,6 +246,7 @@ namespace CE::App
         if (!sample.valid)
         {
             _tank.OnDistanceFailure();
+            if (!_tank.HasLevel()) _proof.LevelUnknown();
             return;
         }
 
@@ -247,6 +256,7 @@ namespace CE::App
         {
             // The window is full: this sample produced a new median.
             RecordMedian(_tank.MedianDistanceCm());
+            FeedProof(_tank.LevelCm());
 
             const int64_t now = _clock.NowS();
             if (!_medianLogged || now - _lastMedianLogAt >= kMedianLogIntervalS) LogMedian(now);
@@ -334,6 +344,7 @@ namespace CE::App
     void Controller::OnCommand(const uint32_t clientId, const Command& command)
     {
         const CommandOutcome outcome = _handler.Handle(command);
+        WatchPump();
         LogFailure(outcome);
 
         if (outcome.error != ErrorCode::None)
@@ -360,6 +371,7 @@ namespace CE::App
                 break;
             case CommandType::PumpSet:
             case CommandType::SettingsSet:
+            case CommandType::PumpClearFault:
                 _sink.Send(clientId, Codec::EncodeOk(command.id));
                 break;
         }
@@ -370,6 +382,7 @@ namespace CE::App
     CommandOutcome Controller::Execute(const Command& command)
     {
         const CommandOutcome outcome = _handler.Handle(command);
+        WatchPump();                        // a start by hand begins the test at once
         LogFailure(outcome);
         Announce(outcome);
         return outcome;
@@ -391,11 +404,44 @@ namespace CE::App
         PublishChanges();
     }
 
+    // The test that the pump moves water: see PumpProof. The verdict is the PumpController's business (the retries and the latched fault).
+    void Controller::FeedProof(const float levelCm)
+    {
+        if (!_hasPump) return;
+
+        switch (_proof.OnLevel(levelCm))
+        {
+            case PumpProof::Verdict::Passed:
+                _log.Log(LogLevel::Info, "Controller", "The water is rising: the pump is moving water");
+                _pump.ProofPassed();
+                break;
+            case PumpProof::Verdict::Failed:
+                _log.Log(LogLevel::Warn, "Controller", "The water is not rising after the start");
+                _pump.ProofFailed();
+                WatchPump();                    // it is off now: the next start is a new test
+                break;
+            case PumpProof::Verdict::Waiting:
+                break;
+        }
+    }
+
+    void Controller::WatchPump()
+    {
+        if (!_hasPump) return;
+
+        _proof.SetReadings(static_cast<uint32_t>(_settings.pumpProveReadings));
+        const bool on = _pump.State().isOn;
+        if (on && !_proofPumpWasOn) _proof.PumpStarted();
+        if (!on && _proofPumpWasOn) _proof.PumpStopped();
+        _proofPumpWasOn = on;
+    }
+
     void Controller::Update()
     {
         ApplyRemote();
         LogXkcChanges();
         _tank.Update();
+        WatchPump();
         LogCooldown();
         PublishChanges();
     }

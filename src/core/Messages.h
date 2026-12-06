@@ -81,7 +81,8 @@ namespace CE::Core
         PumpSet,      // turn the pump on or off
         StateGet,     // snapshot of pump and level
         SettingsGet,
-        SettingsSet   // atomic update of one or more settings
+        SettingsSet,  // atomic update of one or more settings
+        PumpClearFault // a person has looked at the pump: ends the latched fault PUMP_DRY (REST only, needs the login)
     };
 
     struct SettingValue
@@ -97,7 +98,7 @@ namespace CE::Core
     {
         // Room for every setting plus some to grow (a client may send all of them back at once).
         // test_settings fails when the settings outgrow it.
-        static constexpr size_t kMaxSettingValues = 40;
+        static constexpr size_t kMaxSettingValues = 48;
         static constexpr int32_t kNoId = -1;
 
         CommandType  type = CommandType::StateGet;

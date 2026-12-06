@@ -80,6 +80,13 @@ namespace
         EXPECT_EQ(DecideLed(in), (LedPattern{LedColor::Red, LedEffect::Steady}));
     }
 
+    TEST(StatusLightTest, APumpThatDidNotMoveWaterIsRedSteady)
+    {
+        StatusInputs in = AllFine();
+        in.pumpFault = PumpFault::PumpDry;
+        EXPECT_EQ(DecideLed(in), (LedPattern{LedColor::Red, LedEffect::Steady}));
+    }
+
     TEST(StatusLightTest, ALevelMissingForTooLongIsGreenAndRedBreathingFast)
     {
         StatusInputs in = AllFine();

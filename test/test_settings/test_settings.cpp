@@ -141,6 +141,40 @@ TEST(SettingsTest, ADeviceThatSavedTheXkcAndLevelModeWithoutTheHeightsGoesBackTo
     EXPECT_EQ(withHeights.pumpMode, PumpDrive::XkcAndLevel);
 }
 
+TEST(SettingsTest, TheTestThatTheWaterRisesLooksAtThreeReadingsAndCanBeTurnedOff)
+{
+    Settings s;
+    EXPECT_EQ(s.pumpProveReadings, 3);
+
+    const SettingUpdate off[] = {{"pumpProveReadings", 0}};
+    EXPECT_EQ(SetSettings(s, off, 1), SettingResult::Ok);
+    EXPECT_EQ(s.pumpProveReadings, 0);
+
+    const SettingUpdate many[] = {{"pumpProveReadings", 20}};
+    EXPECT_EQ(SetSettings(s, many, 1), SettingResult::Ok);
+
+    const SettingUpdate tooMany[] = {{"pumpProveReadings", 21}};
+    EXPECT_NE(SetSettings(s, tooMany, 1), SettingResult::Ok);
+    const SettingUpdate negative[] = {{"pumpProveReadings", -1}};
+    EXPECT_NE(SetSettings(s, negative, 1), SettingResult::Ok);
+    EXPECT_EQ(s.pumpProveReadings, 20);
+}
+
+TEST(SettingsTest, TheLedBrightnessIsAPercentByDayAndByNight)
+{
+    Settings s;
+    const SettingUpdate dim[] = {{"ledDayPercent", 60}, {"ledNightPercent", 0}};
+    EXPECT_EQ(SetSettings(s, dim, 2), SettingResult::Ok);
+    EXPECT_EQ(s.ledDayPercent, 60);
+    EXPECT_EQ(s.ledNightPercent, 0);
+
+    const SettingUpdate over[] = {{"ledNightPercent", 101}};
+    EXPECT_NE(SetSettings(s, over, 1), SettingResult::Ok);
+    const SettingUpdate under[] = {{"ledDayPercent", -1}};
+    EXPECT_NE(SetSettings(s, under, 1), SettingResult::Ok);
+    EXPECT_EQ(s.ledDayPercent, 60);
+}
+
 TEST(SettingsTest, UnknownFieldIsRejected)
 {
     Settings s;

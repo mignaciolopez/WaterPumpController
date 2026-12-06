@@ -584,6 +584,165 @@ namespace
         clock.now += 11;
         EXPECT_EQ(onlyHigh.Request(true), PumpResult::HighLevel);
     }
+
+    // ---- The test that the water rises (PumpProof) and what its failures do. The Controller says the verdict; here it is said directly.
+    class PumpDryTest : public PumpControllerTest
+    {
+    protected:
+        void StartPump()
+        {
+            NeedWater();
+            clock.now += 1000;
+            pump.Update();
+            ASSERT_TRUE(relay.on);
+        }
+
+        void StartAfterTheRest(const uint32_t restS)
+        {
+            clock.now += restS;
+            pump.Update();
+            ASSERT_TRUE(relay.on) << "the pump should start again after a rest of " << restS << " s";
+        }
+    };
+
+    TEST_F(PumpDryTest, TheFirstFailureStopsThePumpAndRestsAMinute)
+    {
+        StartPump();
+        pump.ProofFailed();
+
+        EXPECT_FALSE(relay.on);
+        EXPECT_TRUE(pump.State().isOnCooldown);
+        EXPECT_EQ(pump.State().cooldownS, PumpController::kDryRetryWaitS);
+        EXPECT_EQ(pump.State().fault, PumpFault::None);
+        EXPECT_EQ(pump.Request(true), PumpResult::Cooldown);
+
+        clock.now += 59;
+        pump.Update();
+        EXPECT_FALSE(relay.on);
+        StartAfterTheRest(1);                                          // 60 s after the stop: it tries again by itself
+    }
+
+    TEST_F(PumpDryTest, TheSecondFailureInARowRestsTheWholeCooldown)
+    {
+        StartPump();
+        pump.ProofFailed();
+        StartAfterTheRest(60);
+        pump.ProofFailed();
+
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(pump.State().cooldownS, 60u * 60u);                  // pumpCooldownTimeM, not what the short run earned
+        EXPECT_EQ(pump.State().fault, PumpFault::None);
+
+        clock.now += 60 * 60 - 1;
+        pump.Update();
+        EXPECT_FALSE(relay.on);
+        StartAfterTheRest(1);
+    }
+
+    TEST_F(PumpDryTest, TheThirdFailureInARowLatchesPumpDry)
+    {
+        StartPump();
+        pump.ProofFailed();
+        StartAfterTheRest(60);
+        pump.ProofFailed();
+        StartAfterTheRest(60 * 60);
+        pump.ProofFailed();
+
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(pump.State().fault, PumpFault::PumpDry);
+        EXPECT_EQ(pump.Mode(), PumpMode::Fault);
+        EXPECT_EQ(pump.Request(true), PumpResult::Fault);
+
+        clock.now += 24 * 60 * 60;                                     // a day later: it does not clear by itself, whatever the sensors say
+        pump.Update();
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(pump.State().fault, PumpFault::PumpDry);
+    }
+
+    TEST_F(PumpDryTest, APassedTestStartsTheCountAgain)
+    {
+        StartPump();
+        pump.ProofFailed();
+        StartAfterTheRest(60);
+        pump.ProofFailed();
+        StartAfterTheRest(60 * 60);
+        pump.ProofPassed();                                            // the water rose this time
+        pump.ProofFailed();                                            // so this is the first failure of a new count
+
+        EXPECT_EQ(pump.State().fault, PumpFault::None);
+        EXPECT_EQ(pump.State().cooldownS, PumpController::kDryRetryWaitS);
+    }
+
+    TEST_F(PumpDryTest, APersonClearsTheFaultAndTheCountStartsAgain)
+    {
+        StartPump();
+        pump.ProofFailed();
+        StartAfterTheRest(60);
+        pump.ProofFailed();
+        StartAfterTheRest(60 * 60);
+        pump.ProofFailed();
+        ASSERT_EQ(pump.State().fault, PumpFault::PumpDry);
+
+        EXPECT_TRUE(pump.ClearDryFault());
+        EXPECT_EQ(pump.State().fault, PumpFault::None);
+        EXPECT_FALSE(pump.ClearDryFault());                            // nothing left to clear
+
+        clock.now += 60 * 60;                                          // the rest of the last failure is over
+        pump.Update();
+        ASSERT_TRUE(relay.on);
+        pump.ProofFailed();
+        EXPECT_EQ(pump.State().cooldownS, PumpController::kDryRetryWaitS);   // the first failure again
+    }
+
+    TEST_F(PumpDryTest, TheLatchedFaultSurvivesARestartAndTheCountToo)
+    {
+        StartPump();
+        pump.ProofFailed();
+        StartAfterTheRest(60);
+        pump.ProofFailed();                                            // two failures in a row, kept in flash
+
+        PumpController again{relay, &low, &high, clock, store, log, config};
+        again.Begin();
+        clock.now += 60 * 60;
+        again.Update();
+        ASSERT_TRUE(relay.on);
+        again.ProofFailed();                                           // the third one, after the restart
+        EXPECT_EQ(again.State().fault, PumpFault::PumpDry);
+
+        PumpController third{relay, &low, &high, clock, store, log, config};
+        third.Begin();
+        EXPECT_EQ(third.State().fault, PumpFault::PumpDry);            // still latched after another restart
+        EXPECT_FALSE(relay.on);
+        third.Update();
+        EXPECT_EQ(third.State().fault, PumpFault::PumpDry);
+        EXPECT_EQ(third.Request(true), PumpResult::Fault);
+        EXPECT_TRUE(third.ClearDryFault());
+
+        PumpController fourth{relay, &low, &high, clock, store, log, config};
+        fourth.Begin();
+        EXPECT_EQ(fourth.State().fault, PumpFault::None);              // and the clearing is kept too
+    }
+
+    TEST_F(PumpDryTest, AFailureWhileThePumpIsOffChangesNothing)
+    {
+        pump.ProofFailed();
+        EXPECT_FALSE(pump.State().isOnCooldown);
+        EXPECT_EQ(pump.State().fault, PumpFault::None);
+    }
+
+    TEST_F(PumpDryTest, ALatchedFaultIsNotReplacedByAnotherOne)
+    {
+        StartPump();
+        pump.ProofFailed();
+        StartAfterTheRest(60);
+        pump.ProofFailed();
+        StartAfterTheRest(60 * 60);
+        pump.ProofFailed();
+
+        clock.synced = false;                                          // the clock is lost: the fault stays what it is
+        pump.Update();
+        EXPECT_EQ(pump.State().fault, PumpFault::PumpDry);
+    }
 }
 
 #include "../support/Main.h"

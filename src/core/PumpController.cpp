@@ -12,6 +12,8 @@ namespace CE::Core
         constexpr const char* kKeyCdLen    = "pump.cdS";
         constexpr const char* kKeyLastRun  = "pump.run";
         constexpr const char* kKeyLastRest = "pump.rest";
+        constexpr const char* kKeyDryFails = "pump.dry";
+        constexpr const char* kKeyDryLatch = "pump.dryL";
     }
 
     PumpController::PumpController(ISwitch& relay, IFloatSwitch* lowSensor, IFloatSwitch* highSensor,
@@ -26,6 +28,14 @@ namespace CE::Core
         // Fail safe: whatever the relay was doing before boot, it is off now.
         _relay.Set(false);
 
+        int64_t dryFails = 0, dryLatched = 0;       // the failed tests and the latched fault outlive everything, even a state that cannot be read
+        if (_store.GetI64(kKeyDryFails, dryFails) && dryFails > 0) _dryFails = static_cast<uint32_t>(dryFails);
+        if (_store.GetI64(kKeyDryLatch, dryLatched) && dryLatched != 0)
+        {
+            _dryLatched = true;
+            _state.fault = PumpFault::PumpDry;
+        }
+
         int64_t isOn = 0, cooldown = 0, tOn = 0, tOff = 0, tCd = 0;
         const bool restored = _store.GetI64(kKeyIsOn, isOn) && _store.GetI64(kKeyCooldown, cooldown) &&
                               _store.GetI64(kKeyOn, tOn) && _store.GetI64(kKeyOff, tOff) &&
@@ -35,6 +45,7 @@ namespace CE::Core
         {
             _log.Log(LogLevel::Warn, kTag, "No stored state, using defaults");
             _state = {};
+            if (_dryLatched) _state.fault = PumpFault::PumpDry;
             Persist();
             return;
         }
@@ -71,6 +82,12 @@ namespace CE::Core
     {
         IFloatSwitch* const low = Low();
         IFloatSwitch* const high = High();
+
+        if (_dryLatched)
+        {
+            Fail(PumpFault::PumpDry);       // not cleared by itself: a person has to look at the pump
+            return;
+        }
 
         if (!_clock.IsSynced())
         {
@@ -172,6 +189,51 @@ namespace CE::Core
         return PumpResult::Ok;
     }
 
+    void PumpController::ProofFailed()
+    {
+        if (!_state.isOn) return;
+
+        const int64_t now = _clock.IsSynced() ? _clock.NowS() : 0;
+        ++_dryFails;
+        Stop(now);                          // a safety stop: not held back by the minimum run time
+
+        if (_dryFails >= kDryAttemptsBeforeLatch)
+        {
+            _dryLatched = true;
+            _state.fault = PumpFault::PumpDry;
+            _log.Log(LogLevel::Error, kTag, "Fault: the water did not rise three times in a row (PUMP_DRY): the pump stays off until a person clears it");
+        }
+        else
+        {
+            // This rest is the one for a pump that did not move water, not the one the run earned: a minute, then the whole cooldown.
+            _state.isOnCooldown = true;
+            _state.timeStampCooldown = now;
+            _state.cooldownS = _dryFails == 1 ? kDryRetryWaitS : _config.cooldownS;
+            _log.Log(LogLevel::Warn, kTag, _dryFails == 1 ? "The water did not rise: stopped, trying again in a minute"
+                                                          : "The water did not rise again: stopped, resting for the whole cooldown");
+        }
+        Persist();
+    }
+
+    void PumpController::ProofPassed()
+    {
+        if (_dryFails == 0) return;
+        _dryFails = 0;
+        Persist();
+    }
+
+    bool PumpController::ClearDryFault()
+    {
+        if (!_dryLatched) return false;
+
+        _dryLatched = false;
+        _dryFails = 0;
+        _state.fault = PumpFault::None;
+        _log.Log(LogLevel::Info, kTag, "Fault PUMP_DRY cleared by a person");
+        Persist();
+        return true;
+    }
+
     void PumpController::Lockout(const uint32_t seconds)
     {
         const int64_t now = _clock.IsSynced() ? _clock.NowS() : 0;
@@ -229,6 +291,7 @@ namespace CE::Core
             _state.fault = reason;
             _log.Log(LogLevel::Error, kTag, reason == PumpFault::NoTime ? "Fault: clock not synced"
                                           : reason == PumpFault::NoLevel ? "Fault: no water level for too long"
+                                          : reason == PumpFault::PumpDry ? "Fault: PUMP_DRY, the water did not rise (latched)"
                                                                          : "Fault: inconsistent level sensors");
         }
 
@@ -245,6 +308,8 @@ namespace CE::Core
                         _store.SetI64(kKeyCdLen, _state.cooldownS) &&
                         _store.SetI64(kKeyLastRun, _state.lastRunS) &&
                         _store.SetI64(kKeyLastRest, _state.lastRestS) &&
+                        _store.SetI64(kKeyDryFails, _dryFails) &&
+                        _store.SetI64(kKeyDryLatch, _dryLatched ? 1 : 0) &&
                         _store.Commit();
 
         if (!ok) _log.Log(LogLevel::Error, kTag, "Failed to persist state");

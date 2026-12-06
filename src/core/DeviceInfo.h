@@ -58,6 +58,7 @@ namespace CE::Core
 
         bool remote = false;          // this device can take sensor data from a sensor node (an address can be set)
         bool battery = false;         // this device measures its battery
+        bool led = false;             // this device has an RGB LED (its brightness is a setting)
     };
 
     /// What the web page and the API show about the device itself.

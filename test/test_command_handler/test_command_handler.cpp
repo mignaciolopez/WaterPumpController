@@ -57,6 +57,41 @@ namespace
         EXPECT_TRUE(relay.on);
     }
 
+    TEST_F(CommandHandlerTest, ClearingTheLatchedPumpFaultNeedsNoFaultToBeThere)
+    {
+        Command c;
+        c.type = CommandType::PumpClearFault;
+        EXPECT_EQ(handler.Handle(c).error, ErrorCode::None);            // nothing latched: ok, nothing to do
+    }
+
+    TEST_F(CommandHandlerTest, ClearingTheLatchedPumpFaultEndsIt)
+    {
+        low.wet = false;
+        for (int attempt = 0; attempt < 3; ++attempt)
+        {
+            clock.now += 3600;
+            pump.Update();
+            ASSERT_TRUE(relay.on);
+            pump.ProofFailed();
+        }
+        ASSERT_EQ(pump.State().fault, PumpFault::PumpDry);
+
+        Command c;
+        c.type = CommandType::PumpClearFault;
+        EXPECT_EQ(handler.Handle(c).error, ErrorCode::None);
+        EXPECT_EQ(pump.State().fault, PumpFault::None);
+    }
+
+    TEST(CommandHandlerNoPumpTest, ClearingTheFaultOnADeviceWithoutAPumpIsNotAvailable)
+    {
+        Fakes::FakeStore store;
+        Settings settings;
+        CommandHandler handler(nullptr, settings, store);
+        Command c;
+        c.type = CommandType::PumpClearFault;
+        EXPECT_EQ(handler.Handle(c).error, ErrorCode::NotAvailable);
+    }
+
     TEST_F(CommandHandlerTest, PumpSetOnIsRefusedWhenTankIsFull)
     {
         high.wet = true;

@@ -121,6 +121,7 @@ The setting **`pumpMode`** (also a selector in Settings > Pump) says who starts 
 | Start requested within `pumpHoldS` (10 s) of stopping | Refused (`PUMP_TOO_SOON`) |
 | The high sensor sees water | Start refused (`HIGH_LEVEL`) and a running pump stops |
 | High sensor wet while the low one is dry | **Fault `sensorInconsistent`**: pump off. Usually the two sensors are swapped or one is broken. Clears by itself when the readings make sense |
+| The pump starts and, in the next `pumpProveReadings` level readings (3), none is higher than the level before the start (needs a level: the radar, or the sensor node's) | The pump is **stopped**: the 1st failure in a row rests 60 s and the pump tries again, the 2nd rests the whole `pumpCooldownTimeM` and tries again, the 3rd is the **fault `pumpDry`** (red steady, a start is refused). It stays, even after a restart, until a logged-in person presses *Clear the fault* (`POST /api/v1/pump/clear`). A reading that is higher resets the count. 0 turns the test off |
 | Water level mode (2) and no level for `levelLostStopS` seconds (60 by default) | **Fault `noLevel`**: pump off, a start is refused. Clears by itself when the level is back. In XKC and level mode there is no fault (the XKC sensors still work), only the green and red light |
 | Clock not synced yet (first ~30 s after boot) | **Fault `noTime`**: pump off. Clears by itself when the time arrives |
 | The sensor node does not answer for `remoteTimeoutActiveS` (pump on) or `remoteTimeoutIdleS` (pump off) seconds | Pump **stopped and kept off**, even in manual mode, until it answers again |
@@ -364,7 +365,7 @@ ordered or tested with real modules: read the checklist in [pcb/README.md](pcb/R
 
 | Pattern | Meaning |
 |---|---|
-| **Red, steady** | A fault: the level sensors disagree (`sensorInconsistent`), the Water level mode has no level (`noLevel`), storage / memory failed, or the **sensor node is lost** (no answer for longer than the node timeout (`remoteTimeoutIdleS` or `remoteTimeoutActiveS`)) |
+| **Red, steady** | A fault: the level sensors disagree (`sensorInconsistent`), the Water level mode has no level (`noLevel`), the water did not rise three times in a row after a start (`pumpDry`), storage / memory failed, or the **sensor node is lost** (no answer for longer than the node timeout (`remoteTimeoutIdleS` or `remoteTimeoutActiveS`)) |
 | **Yellow, blinking fast** (4 per second) | A firmware file is being uploaded |
 | **Yellow, blinking** (1 per second) | The firmware is installed and the device is restarting into it |
 | **Yellow, breathing** (slow fade in and out) | The new firmware is being tested |
@@ -379,6 +380,8 @@ colours are dimmed with PWM so they can be mixed and faded: yellow is full red p
 255; lower it if the yellow looks green) and the pump's breathing is a cross-fade from green to blue. The resistors differ per colour
 because the LED chips differ (red drops about 2 V, green and blue about 3 V): keep every channel under about 10 mA. For a common-anode
 LED set `ledCommonAnode` to `true`; to leave the LED out set the three pins to `kNoPin`. The Guide tab of the web page shows this table.
+
+**Brightness:** the settings `ledDayPercent` (100 by default) and `ledNightPercent` (20) set how bright everything is, by day and during the pump's night hours (`nightStartHour` to `nightEndHour`, local time; while the clock is not set it counts as day). They are two sliders in Settings > **RGB**, a tab that appears only on a device with the LED. The red of a **fault** is never dimmed by the night: it is shown at the day brightness, and at full brightness when the day brightness is 0 (so a problem is never hidden). The brightness is a straight scale of the PWM level: 50 % is half of the duty.
 
 ### Power use
 
@@ -449,7 +452,7 @@ Open `http://<device-ip>/` (or `http://Pump.local/`) in any browser.
 - **Login** (top right): the first user is `admin` with the password `admin`. After login **Settings**, **Log** and **Firmware**
   appear. Reading the state and switching the pump need no login.
 - **Settings**, in sub tabs: **Pump** (the pump control, mode, night box and pump settings), **Sensors** (the sensor node and the sensors'
-  settings), **Battery** (only on a device that has one), **Network** (WiFi and the watchdog) and **General** (time zone, log, language
+  settings), **Battery** and **RGB** (only on a device that has them), **Network** (WiFi and the watchdog) and **General** (time zone, log, language
   and the account). The form is built from `/api/v1/openapi.json`; one button saves all of it.
 - **Firmware**: choose a firmware file and install it, and restart the device.
 - **Log**: the device's latest messages, updated every 2 seconds, each with the date and time of day in the device's local time (`2026-12-03 14:32:07`; `+00:00:05`, the time since start, for lines written before the clock was set). `GET /api/v1/log` carries `ms` (uptime) and, once the clock is set, `time` (Unix seconds, UTC). It carries the same lines as the serial monitor: the firmware's own and
@@ -477,6 +480,7 @@ Replace `192.168.100.247` with your board's address. Both interfaces use port **
 | `GET` | `/api/v1/state` | no | Pump state, water level, weather, XKC sensors, battery |
 | `GET` | `/api/v1/settings` | no | All settings |
 | `POST` | `/api/v1/pump` | no | Body `{"on":true}` switches the pump (safety rules still apply) |
+| `POST` | `/api/v1/pump/clear` | **yes** | Body `{}`: ends the latched fault `pumpDry` (a person has looked at the pump) |
 | `PUT` | `/api/v1/settings` | **yes** | Changes settings (all or nothing) |
 | `GET` | `/api/v1/info` | no | Firmware, features, update state, uptime, memory |
 | `GET` / `PUT` | `/api/v1/wifi` | read: no, write: **yes** | The WiFi connection; join another network |
@@ -545,6 +549,7 @@ This table is generated from the firmware's own list.
 | `nightStartHour` | 22 | 0..23 | Local hour the night starts (see pumpAtNight). |
 | `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |
 | `pumpHoldS` | 10 | 0..600 | Minimum seconds the pump stays in its state (on or off) before a request to change it is accepted. Safety stops are never delayed. |
+| `pumpProveReadings` | 3 | 0..20 | After the pump starts, how many level readings are looked at: at least one must be higher than the level before the start, or the water is not rising (PUMP_DRY, see the Guide). 0 = no test. |
 | `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run in minutes; then the pump is stopped and rests for `pumpCooldownTimeM`. |
 | `pumpCooldownTimeM` | 60 | 1..1440 | Minutes of rest after a run of `pumpMaxTimeOnM`; a shorter run rests less, on a smooth curve. |
 
@@ -566,6 +571,13 @@ This table is generated from the firmware's own list.
 | `remoteTimeoutActiveS` | 10 | 2..120 | Pump on: seconds without fresh data before the node counts as lost, and the pump is stopped. Above remotePollActiveS. |
 | `remotePollIdleS` | 30 | 1..120 | Pump off: seconds between the requests to the sensor node. At least remotePollActiveS, below remoteTimeoutIdleS. |
 | `remotePollActiveS` | 5 | 1..120 | Pump on: seconds between the requests to the sensor node. At most remotePollIdleS, below remoteTimeoutActiveS. |
+
+**RGB LED** (Settings > RGB, only on a device with the LED)
+
+| Name | Default | Range | Meaning |
+|---|---|---|---|
+| `ledDayPercent` | 100 | 0..100 | Brightness of the RGB LED by day, in percent. 0 = off (a fault, in red, is still shown, at full brightness). |
+| `ledNightPercent` | 20 | 0..100 | Brightness of the RGB LED during the night hours (nightStartHour to nightEndHour), in percent. 0 = off (a fault is still shown, at the day brightness). |
 
 **Battery** (Settings > Battery)
 
@@ -637,6 +649,7 @@ that is not a firmware fault.
 | Symptom | Likely cause and what to do |
 |---|---|
 | Pump never starts, `fault: "noTime"` | The clock has not synced. Wait about 30 s; check the board has internet access to `pool.ntp.org` |
+| `fault: "pumpDry"` | The pump started three times in a row and the water did not rise (a closed valve, an empty source, a pump that does not prime, a dead radar reading): look at the pump, then clear the fault on the Pump card (login needed) |
 | `fault: "noLevel"` | The Water level mode has had no level for `levelLostStopS` seconds: check the distance sensor, or the sensor node's link and its sensor |
 | `fault: "sensorInconsistent"` | High sensor is wet while the low one is dry: the two are swapped or one is faulty. Check wiring and sensor heights |
 | The pump does not start by itself | Check the mode (`pumpMode`), whether it is night with `pumpAtNight = 0`, a cooldown, a fault, and (on a pump board) that the sensor node answers |
@@ -749,7 +762,7 @@ environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`
 - Local time uses a fixed offset (`utcOffsetHours`): **no daylight saving**.
 - The connection is plain HTTP (no HTTPS) and there is one user.
 - At most 6 simultaneous connections (REST and WebSocket together); the one idle the longest is dropped when more arrive. REST bodies are
-  limited to 768 bytes, WebSocket messages to 1024 bytes.
+  limited to 1024 bytes, WebSocket messages to 1024 bytes.
 - A WebSocket client receives nothing when it connects; it has to ask with `state.get`.
 - The battery is a 1S Li-ion cell; charging is not detected.
 - Flash is nearly full (about 95 % of the update slot): a new feature may need something removed.

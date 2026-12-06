@@ -1147,6 +1147,112 @@ namespace
 
         EXPECT_FALSE(relay.on);
     }
+
+    // ---- The test that the water rises after every start (pumpProveReadings readings, one of them higher than the level before the start).
+    class ControllerProofTest : public ControllerTest
+    {
+    protected:
+        void SetUp() override
+        {
+            ControllerTest::SetUp();
+            controller.Execute(SetSetting("medianWindow", 1, 1));       // every sample is a reading
+            controller.OnDistance({true, 90.0f});                      // the level before the start: 50 cm
+        }
+
+        void StartByTheSensors()
+        {
+            low.wet = false;
+            high.wet = false;
+            controller.Update();
+            ASSERT_TRUE(relay.on);
+        }
+
+        void NoRise(const int readings)
+        {
+            for (int i = 0; i < readings; ++i) controller.OnDistance({true, 90.0f});
+        }
+    };
+
+    TEST_F(ControllerProofTest, AStartWhoseReadingsNeverRiseIsStoppedAndRestsAMinute)
+    {
+        StartByTheSensors();
+        NoRise(2);
+        EXPECT_TRUE(relay.on);                                         // two of the three readings: not decided yet
+        NoRise(1);
+
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(controller.GetPumpState().cooldownS, 60u);
+        EXPECT_EQ(controller.GetPumpState().fault, PumpFault::None);
+    }
+
+    TEST_F(ControllerProofTest, OneHigherReadingIsEnoughAndTheCountOfFailuresStartsAgain)
+    {
+        StartByTheSensors();
+        controller.OnDistance({true, 90.0f});
+        controller.OnDistance({true, 89.0f});                          // 1 cm higher than before the start
+        NoRise(10);
+        EXPECT_TRUE(relay.on);                                         // the test is over: later readings do not matter
+    }
+
+    TEST_F(ControllerProofTest, ThreeFailedStartsInARowLatchPumpDryUntilAPersonClearsIt)
+    {
+        StartByTheSensors();
+        NoRise(3);
+        ASSERT_FALSE(relay.on);
+
+        clock.Advance(61);
+        controller.Update();
+        ASSERT_TRUE(relay.on);                                         // the retry after a minute
+        NoRise(3);
+        EXPECT_EQ(controller.GetPumpState().cooldownS, 3600u);         // the whole cooldown
+
+        clock.Advance(3601);
+        controller.Update();
+        ASSERT_TRUE(relay.on);
+        NoRise(3);
+        EXPECT_FALSE(relay.on);
+        EXPECT_EQ(controller.GetPumpState().fault, PumpFault::PumpDry);
+
+        clock.Advance(24 * 3600);
+        controller.Update();
+        EXPECT_FALSE(relay.on);                                        // it stays off however long it waits
+
+        const CommandOutcome cleared = controller.Execute(Cmd(CommandType::PumpClearFault, 9));
+        EXPECT_EQ(cleared.error, ErrorCode::None);
+        EXPECT_EQ(controller.GetPumpState().fault, PumpFault::None);
+    }
+
+    TEST_F(ControllerProofTest, AStartByHandIsCheckedToo)
+    {
+        low.wet = true;                                                // the sensors would not start it: a person does
+        high.wet = false;
+        ASSERT_EQ(controller.Execute(PumpSet(true, 1)).error, ErrorCode::None);
+        ASSERT_TRUE(relay.on);
+        NoRise(3);
+        EXPECT_FALSE(relay.on);
+    }
+
+    TEST_F(ControllerProofTest, ZeroReadingsTurnsTheTestOff)
+    {
+        controller.Execute(SetSetting("pumpProveReadings", 0, 2));
+        StartByTheSensors();
+        NoRise(10);
+        EXPECT_TRUE(relay.on);
+    }
+
+    TEST_F(ControllerProofTest, WithoutALevelBeforeTheStartNothingIsTested)
+    {
+        App::Controller other{&relay, &low, &high, clock, store, log, sink};
+        other.Begin();
+        other.SetLevelSensorPresent(true);
+        other.Execute(SetSetting("medianWindow", 1, 1));
+        low.wet = false;
+        high.wet = false;
+        other.Update();
+        ASSERT_TRUE(relay.on);
+        for (int i = 0; i < 10; ++i) other.OnDistance({true, 90.0f});   // the first reading comes after the start: it is the baseline of nothing
+        EXPECT_TRUE(relay.on);
+    }
 }
 
 #include "../support/Main.h"

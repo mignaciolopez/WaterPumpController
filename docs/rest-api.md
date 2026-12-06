@@ -11,6 +11,7 @@ request/response calls. Nothing is pushed to the client; for live updates use th
 | `GET` | `/api/v1/state` | - | Pump state and water level |
 | `GET` | `/api/v1/settings` | - | All settings |
 | `POST` | `/api/v1/pump` | `{"on":true}` | Switch the pump on or off |
+| `POST` | `/api/v1/pump/clear` | `{}` | Needs a login. Ends the latched fault `pumpDry` (the water did not rise after a start three times in a row); `200` also when there is nothing to clear |
 | `PUT` | `/api/v1/settings` | `{"minLevelCm":90,...}` | Change one or more settings (atomic) |
 | `POST` | `/api/v1/restart` | `{}` | Restarts the device about 1.5 s after the answer (the pump is switched off by the restart) |
 | `GET` | `/api/v1/remote` | - | The sensor node this device takes sensor data from: address, whether it answers, last answer, last error |
@@ -28,7 +29,7 @@ request/response calls. Nothing is pushed to the client; for live updates use th
 | `GET` | `/api/v1/session` | - | `{"authenticated":true,"user":"admin","isDefault":true}`: is the token sent a live session? |
 | `POST` | `/api/v1/password` | `{"current":"..","password":"..","user":".."}` | Changes the password (and, optionally, the user). Needs a login and the current password |
 
-Write requests (`POST`, `PUT`) must send `Content-Type: application/json` and a body of at most 768 bytes.
+Write requests (`POST`, `PUT`) must send `Content-Type: application/json` and a body of at most 1024 bytes.
 
 ### GET /api/v1/state
 ```

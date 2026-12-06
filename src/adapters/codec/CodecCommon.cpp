@@ -27,6 +27,7 @@ namespace CE::Adapters::Codec
             case PumpFault::NoTime:             return "noTime";
             case PumpFault::SensorInconsistent: return "sensorInconsistent";
             case PumpFault::NoLevel:            return "noLevel";
+            case PumpFault::PumpDry:            return "pumpDry";
         }
         return "none";
     }

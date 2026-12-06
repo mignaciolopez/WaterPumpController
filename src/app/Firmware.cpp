@@ -8,6 +8,7 @@
 #include "adapters/codec/RestCodec.h"
 #include "adapters/platform/EspFirmware.h"
 #include "app/ProfileCheck.h"
+#include "core/LedBrightness.h"
 
 namespace CE::App
 {
@@ -601,6 +602,7 @@ namespace CE::App
         info.features.levelLocal = _controller->HasLocalLevelSensor();
         info.features.weatherLocal = _controller->HasLocalWeatherSensor();
         info.features.battery = _controller->HasBattery();
+        info.features.led = _led.has_value();
         info.features.remote = _remoteSensors.has_value();
         info.timeSynced = _clock.IsSynced();
         info.timeUnix = _clock.NowS();
@@ -711,7 +713,12 @@ namespace CE::App
                 light.nodeDataMissing = !light.linkLost && _controller->RemoteDataMissing();           // polled, but no data
             }
             light.startupGrace = millis() < StartupGraceMs();
-            if (_led) _led->Show(Core::DecideLed(light));
+            if (_led)
+            {
+                const Core::LedLevels levels = Core::LedLevelsFor(_controller->GetSettings(), _clock.IsSynced(), _clock.LocalHour());
+                _led->SetBrightness(levels.percent, levels.alertPercent);
+                _led->Show(Core::DecideLed(light));
+            }
 
             if (_lockoutRequested.exchange(false))
             {

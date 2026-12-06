@@ -219,6 +219,11 @@
         </div>
         <div id="pumpToggleMsg" class="msg hidden"></div>
         <p id="pumpText" class="muted">&nbsp;</p>
+        <div id="pumpClearRow" class="hidden">
+          <div class="actions"><button type="button" id="pumpClearBtn">Clear the fault</button></div>
+          <div class="muted" id="pumpClearLogin">Log in to clear this fault.</div>
+          <div id="pumpClearMsg" class="msg hidden"></div>
+        </div>
         <div class="row"><span>Switched on</span><span id="pumpOnAt">–</span></div>
         <div class="row"><span>Switched off</span><span id="pumpOffAt">–</span></div>
         <div class="row hidden" id="pumpRunRow"><span>Last run</span><span id="pumpLastRun">–</span></div>
@@ -272,6 +277,7 @@
       <button type="button" data-group="pump" class="active">Pump</button>
       <button type="button" data-group="sensors">Sensors</button>
       <button type="button" data-group="battery" id="tabBattery" class="hidden">Battery</button>
+      <button type="button" data-group="rgb" id="tabRgb" class="hidden">RGB</button>
       <button type="button" data-group="network">Network</button>
       <button type="button" data-group="general">General</button>
     </div>
@@ -330,6 +336,14 @@
     <div class="card">
       <h2>Battery settings</h2>
       <div id="settingsForm-battery"><span class="muted">Loading…</span></div>
+    </div>
+    </div>
+
+    <div class="group hidden" id="group-rgb">
+    <div class="card">
+      <h2>RGB LED brightness</h2>
+      <p class="muted">How bright the status LED is by day and during the night hours (the same night hours as the pump: nightStartHour and nightEndHour). A fault, in red, is always shown at the day brightness, and at full brightness when the day brightness is 0. While the clock is not set it counts as day.</p>
+      <div id="settingsForm-rgb"><span class="muted">Loading…</span></div>
     </div>
     </div>
 
@@ -412,7 +426,7 @@
     <h2>Status LED</h2>
     <p>The LED on the device shows its state at a glance. When two rows apply, the one higher in the list wins.</p>
 <table class="led-table">
-<tr><td class="led-cell"><span class="dot red"></span></td><th>Red, steady</th><td>A fault: the two level sensors disagree, the Water level mode has had no level for too long, storage or memory failed, or the sensor node has not answered for longer than the timeout. The pump stays off.</td></tr>
+<tr><td class="led-cell"><span class="dot red"></span></td><th>Red, steady</th><td>A fault: the two level sensors disagree, the Water level mode has had no level for too long, the water did not rise three times in a row (PUMP_DRY), storage or memory failed, or the sensor node has not answered for longer than the timeout. The pump stays off.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow fast"></span></td><th>Yellow, blinking fast</th><td>A firmware file is being uploaded. Do not switch the device off.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Yellow, blinking</th><td>The firmware is installed and the device is restarting into it.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Yellow, breathing</th><td>The new firmware is being tested (about 2 minutes). If the test fails, the device goes back to the previous version.</td></tr>
@@ -421,6 +435,7 @@
 <tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Green and blue, breathing</th><td>All fine, and the pump is running: the light fades slowly from green to blue and back.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Green, steady</th><td>All fine. The pump is stopped.</td></tr>
 </table>
+<p class="muted">How bright the LED is, by day and during the night hours, is set with two sliders in Settings &gt; RGB (a tab that appears only on a device with the LED). A fault, in red, is always shown at the day brightness.</p>
   </div>
 
   <div class="card">
@@ -452,6 +467,7 @@
       <li>It will not start again right after stopping, and a stop request is not accepted right after starting.</li>
       <li>After a long continuous run (20 minutes by default) it stops and rests (60 minutes by default).</li>
       <li>It stays off until the clock is set (about 30 seconds after power-up), if the two level sensors disagree, if the sensor node does not answer, and for 5 minutes while a firmware update is installed.</li>
+      <li><b>The water must rise:</b> every time the pump starts, the device looks at the next <i>pumpProveReadings</i> level readings (3 by default; 0 turns this off): at least one must be higher than the level before the start. If none is, the pump is stopped and tries again in a minute; the second time in a row it rests for the whole cooldown; the third time it is a <i>PUMP_DRY</i> fault, red steady, that stays (even after a restart) until someone logged in presses <i>Clear the fault</i> on the Pump card. Without a level reading before the start nothing is tested.</li>
       <li>After a restart the pump counts as stopped, so the waiting times still apply.</li>
     </ul>
   </div>
@@ -503,7 +519,7 @@
   <div class="card">
     <h2>If something looks wrong</h2>
     <ul>
-      <li><b>Red, steady:</b> the level sensors disagree (the low one must be at or below the high one), the Water level mode has had no level for the time set in levelLostStopS, or the sensor node is lost. See the Log page.</li>
+      <li><b>Red, steady:</b> the level sensors disagree (the low one must be at or below the high one), the Water level mode has had no level for the time set in levelLostStopS, the water did not rise three times in a row after a start (PUMP_DRY), or the sensor node is lost. See the Log page.</li>
       <li><b>Green and red, breathing fast:</b> the Log says which sensor has no data.</li>
       <li><b>Yellow, steady for a long time:</b> no WiFi. Check the network and the signal.</li>
       <li><b>The pump will not start:</b> check the Pump card for a fault or a rest, the pump mode, and whether it is night with <i>Pump during night hours</i> off.</li>
@@ -524,7 +540,7 @@
     <h2>LED de estado</h2>
     <p>El LED del dispositivo muestra su estado de un vistazo. Cuando se cumplen dos filas, gana la que está más arriba en la lista.</p>
 <table class="led-table">
-<tr><td class="led-cell"><span class="dot red"></span></td><th>Rojo, fijo</th><td>Una falla: los dos sensores de nivel no coinciden, el modo Nivel de agua estuvo sin nivel demasiado tiempo, fallaron el almacenamiento o la memoria, o el nodo de sensores no respondió durante más del tiempo límite. La bomba permanece apagada.</td></tr>
+<tr><td class="led-cell"><span class="dot red"></span></td><th>Rojo, fijo</th><td>Una falla: los dos sensores de nivel no coinciden, el modo Nivel de agua estuvo sin nivel demasiado tiempo, el agua no subió tres veces seguidas (PUMP_DRY), fallaron el almacenamiento o la memoria, o el nodo de sensores no respondió durante más del tiempo límite. La bomba permanece apagada.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow fast"></span></td><th>Amarillo, parpadeo rápido</th><td>Se está subiendo un archivo de firmware. No apague el dispositivo.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow blink"></span></td><th>Amarillo, parpadeando</th><td>El firmware está instalado y el dispositivo se está reiniciando con él.</td></tr>
 <tr><td class="led-cell"><span class="dot yellow breathe"></span></td><th>Amarillo, respirando</th><td>Se está probando el nuevo firmware (unos 2 minutos). Si la prueba falla, el dispositivo vuelve a la versión anterior.</td></tr>
@@ -533,6 +549,7 @@
 <tr><td class="led-cell"><span class="dot greenblue breathe"></span></td><th>Verde y azul, respirando</th><td>Todo bien, y la bomba está funcionando: la luz pasa lentamente de verde a azul y vuelve.</td></tr>
 <tr><td class="led-cell"><span class="dot green"></span></td><th>Verde, fijo</th><td>Todo bien. La bomba está detenida.</td></tr>
 </table>
+<p class="muted">Qué tan brillante es el LED, de día y durante las horas de la noche, se ajusta con dos deslizadores en Ajustes &gt; RGB (una pestaña que aparece solo en un dispositivo con el LED). Una falla, en rojo, se muestra siempre con el brillo del día.</p>
   </div>
 
   <div class="card">
@@ -564,6 +581,7 @@
       <li>No vuelve a arrancar justo después de detenerse, y no acepta una parada justo después de arrancar.</li>
       <li>Después de funcionar mucho tiempo seguido (20 minutos por defecto) se detiene y descansa (60 minutos por defecto).</li>
       <li>Permanece apagada hasta que el reloj esté en hora (unos 30 segundos después de encender), si los dos sensores de nivel no coinciden, si el nodo de sensores no responde, y durante 5 minutos mientras se instala una actualización de firmware.</li>
+      <li><b>El agua debe subir:</b> cada vez que la bomba arranca, el dispositivo mira las siguientes <i>pumpProveReadings</i> lecturas del nivel (3 por defecto; 0 desactiva la prueba): al menos una debe ser más alta que el nivel antes del arranque. Si ninguna lo es, la bomba se detiene y vuelve a intentar en un minuto; la segunda vez seguida descansa todo el tiempo de enfriamiento; la tercera es una falla <i>PUMP_DRY</i>, en rojo fijo, que permanece (incluso después de reiniciar) hasta que alguien con la sesión iniciada pulse <i>Borrar la falla</i> en la tarjeta de la bomba. Sin una lectura del nivel antes del arranque no se prueba nada.</li>
       <li>Después de un reinicio la bomba cuenta como detenida, así que los tiempos de espera siguen valiendo.</li>
     </ul>
   </div>
@@ -615,7 +633,7 @@
   <div class="card">
     <h2>Si algo parece estar mal</h2>
     <ul>
-      <li><b>Rojo, fijo:</b> los sensores de nivel no coinciden (el bajo debe estar a la misma altura o más abajo que el alto), el modo Nivel de agua estuvo sin nivel durante el tiempo de levelLostStopS, o se perdió el nodo de sensores. Vea la página Registro.</li>
+      <li><b>Rojo, fijo:</b> los sensores de nivel no coinciden (el bajo debe estar a la misma altura o más abajo que el alto), el modo Nivel de agua estuvo sin nivel durante el tiempo de levelLostStopS, el agua no subió tres veces seguidas después de un arranque (PUMP_DRY), o se perdió el nodo de sensores. Vea la página Registro.</li>
       <li><b>Verde y rojo, respirando rápido:</b> el Registro indica qué sensor no tiene datos.</li>
       <li><b>Amarillo, fijo durante mucho tiempo:</b> no hay WiFi. Revise la red y la señal.</li>
       <li><b>La bomba no arranca:</b> revise en la tarjeta Bomba si hay una falla o un descanso, el modo de la bomba, y si es de noche con <i>Bomba durante las horas nocturnas</i> desactivada.</li>
@@ -756,7 +774,9 @@ const ES = {
   'Saved. This device uses only its own sensors.': 'Guardado. Este dispositivo usa solo sus propios sensores.',
   'The sensor node does not answer: the pump is stopped and stays off until it does.': 'El nodo de sensores no responde: la bomba está detenida y permanece apagada hasta que responda.',
   'This device does not have this sensor: change it on the sensor node.': 'Este dispositivo no tiene este sensor: cámbielo en el nodo de sensores.',
-  'This device has no pump.': 'Este dispositivo no tiene bomba.',
+  'This device has no pump.': 'Este dispositivo no tiene bomba.', 'This device has no RGB LED.': 'Este dispositivo no tiene LED RGB.', 'RGB LED brightness': 'Brillo del LED RGB',
+  'How bright the status LED is by day and during the night hours (the same night hours as the pump: nightStartHour and nightEndHour). A fault, in red, is always shown at the day brightness, and at full brightness when the day brightness is 0. While the clock is not set it counts as day.':
+    'Qué tan brillante es el LED de estado de día y durante las horas de la noche (las mismas horas de noche que la bomba: nightStartHour y nightEndHour). Una falla, en rojo, se muestra siempre con el brillo del día, y a pleno brillo cuando el brillo del día es 0. Mientras el reloj no está en hora cuenta como día.',
   'The level sensors are not on this device.': 'Los sensores de nivel no están en este dispositivo.',
   'The distance sensor is not on this device.': 'El sensor de distancia no está en este dispositivo.',
   'The weather sensor is not on this device.': 'El sensor de clima no está en este dispositivo.',
@@ -826,6 +846,9 @@ const ES = {
     'Esperando que el reloj se sincronice con internet. La bomba permanece apagada hasta entonces.',
   'The two level sensors disagree (the high one sees water, the low one does not). Check the XKC sensors.':
     'Los dos sensores de nivel no coinciden (el alto detecta agua y el bajo no). Revise los sensores XKC.',
+  'The pump ran three times in a row and the water did not rise (PUMP_DRY). It stays off until a person has looked at it: check the pump, the valve and the source, then clear the fault.':
+    'La bomba funcionó tres veces seguidas y el agua no subió (PUMP_DRY). Permanece apagada hasta que una persona la revise: compruebe la bomba, la válvula y la fuente, y después borre la falla.',
+  'Clear the fault': 'Borrar la falla', 'Log in to clear this fault.': 'Inicie sesión para borrar esta falla.', 'The fault was cleared.': 'Se borró la falla.',
   'Resting after running': 'Descansando después de funcionar', 'Last run': 'Último funcionamiento', 'Last rest': 'Último descanso', ': back in {0}.': ': vuelve en {0}.',
   '{0} % full': '{0} % lleno', 'Water is {0} cm below the sensor': 'El agua está {0} cm por debajo del sensor',
   'Level unknown (no valid reading)': 'Nivel desconocido (sin lectura válida)',
@@ -877,6 +900,9 @@ const ES_SETTINGS = {
   xkcReadActiveS: 'Segundos entre lecturas de los sensores XKC con la bomba encendida. Como máximo xkcReadIdleS.',
   medianWindow: 'Cantidad de lecturas de distancia sobre las que se calcula la mediana.',
   weatherDelayS: 'Segundos entre lecturas de temperatura y humedad (un sensor DHT necesita al menos 2).',
+  ledDayPercent: 'Brillo del LED RGB de día, en porcentaje. 0 = apagado (una falla, en rojo, se sigue mostrando, a pleno brillo).',
+  ledNightPercent: 'Brillo del LED RGB durante las horas de la noche (de nightStartHour a nightEndHour), en porcentaje. 0 = apagado (una falla se sigue mostrando, con el brillo del día).',
+  pumpProveReadings: 'Después de que arranca la bomba, cuántas lecturas del nivel se miran: al menos una debe ser más alta que el nivel antes del arranque, o el agua no está subiendo (PUMP_DRY, vea la Guía). 0 = sin prueba.',
   pumpHoldS: 'Segundos mínimos que la bomba permanece en su estado (encendida o apagada) antes de aceptar una orden para cambiarlo. Las paradas de seguridad nunca se retrasan.',
   pumpMaxTimeOnM: 'Funcionamiento continuo máximo en minutos; luego la bomba se detiene y entra en descanso.',
   pumpCooldownTimeM: 'Minutos de descanso después de un funcionamiento de pumpMaxTimeOnM; si funcionó menos, descansa menos, según una curva suave.',
@@ -1090,7 +1116,8 @@ function connectSocket() {
 const FAULTS = {
   noTime: 'Waiting for the clock to synchronize with the internet. The pump stays off until it does.',
   sensorInconsistent: 'The two level sensors disagree (the high one sees water, the low one does not). Check the XKC sensors.',
-  noLevel: 'The Water level mode has had no water level for too long. Check the distance sensor (or the sensor node). The pump stays off until the level is back.'
+  noLevel: 'The Water level mode has had no water level for too long. Check the distance sensor (or the sensor node). The pump stays off until the level is back.',
+  pumpDry: 'The pump ran three times in a row and the water did not rise (PUMP_DRY). It stays off until a person has looked at it: check the pump, the valve and the source, then clear the fault.'
 };
 
 // The tank's scale (its height, the margin and the start and stop levels) is in the settings of the device that has the distance sensor: this
@@ -1180,12 +1207,22 @@ function renderStatus() {
       text = (p.mode === 'fault' ? text + ' ' : '') + tr('Resting after running') + (rest && left > 0 ? tr(': back in {0}.', duration(left)) : '.');
     }
     $('pumpText').textContent = text;
+    const dry = p.fault === 'pumpDry';                          // latched: a person has to clear it (needs the login)
+    $('pumpClearRow').classList.toggle('hidden', !dry);
+    $('pumpClearBtn').classList.toggle('hidden', !AUTH.token);
+    $('pumpClearLogin').classList.toggle('hidden', !!AUTH.token);
     $('pumpOnAt').textContent = ago(p.onAt);
     $('pumpOffAt').textContent = ago(p.offAt);
-    $('pumpRunRow').classList.toggle('hidden', p.lastRunS === undefined || !p.onAt);
-    $('pumpRestRow').classList.toggle('hidden', !p.lastRestS);
-    $('pumpLastRun').textContent = p.lastRunS ? duration(p.lastRunS) : '–';
-    $('pumpLastRest').textContent = p.lastRestS ? duration(p.lastRestS) : '–';
+    // Last run counts from the moment the pump starts and stops counting the moment it stops; last rest counts from the moment it stops (the rest
+    // begins there) and stops counting when it starts again. The values the device reports (lastRunS, lastRestS) are the final ones.
+    const counting = Math.max(0, Math.floor(deviceNow()));
+    const running = p.on === true && p.onAt > 0, resting = p.on !== true && p.offAt > 0;
+    const runS = running ? Math.max(0, counting - p.onAt) : p.lastRunS;
+    const restS = resting ? Math.max(0, counting - p.offAt) : p.lastRestS;
+    $('pumpRunRow').classList.toggle('hidden', !running && (p.lastRunS === undefined || !p.onAt));
+    $('pumpRestRow').classList.toggle('hidden', !resting && !p.lastRestS);
+    $('pumpLastRun').textContent = runS ? duration(runS) : '–';
+    $('pumpLastRest').textContent = restS ? duration(restS) : '–';
   }
 
   const w = S.weather;
@@ -1248,7 +1285,7 @@ function features() {
 // Which capability each setting needs. A setting the device cannot use is greyed out and disabled (never hidden), with the
 // reason; the sensors' settings are changed on the device that has them.
 const SETTING_NEEDS = {
-  pumpHoldS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
+  pumpHoldS: 'pump', pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump', pumpProveReadings: 'pump',
   nightStartHour: 'pump', nightEndHour: 'pump', levelStopPercent: 'levelLocal', levelLostStopS: 'level', levelConfirmS: 'level',
   xkcConfirmS: 'xkcLocal', xkcReadIdleS: 'xkcLocal', xkcReadActiveS: 'xkcLocal', xkcLowCm: 'pump', xkcHighCm: 'pump',
   heightCm: 'levelLocal', criticalLevelCm: 'levelLocal', minLevelCm: 'levelLocal', distanceMarginCm: 'levelLocal',
@@ -1256,16 +1293,18 @@ const SETTING_NEEDS = {
   weatherDelayS: 'weatherLocal',
   remoteTimeoutIdleS: 'remote', remoteTimeoutActiveS: 'remote', remotePollIdleS: 'remote', remotePollActiveS: 'remote',
   batteryCalibrationMv: 'battery', batteryReadS: 'battery', batteryLowPercent: 'battery', batteryCriticalPercent: 'battery',
+  ledDayPercent: 'led', ledNightPercent: 'led',
   pumpMode: 'never', pumpAtNight: 'never'                 // have their own controls in the pump card
 };
 // Which sub tab of Settings each setting is shown in (a setting not listed goes to General).
 const SETTING_GROUP = {
   pumpMode: 'pump', pumpAtNight: 'pump', xkcLowCm: 'pump', xkcHighCm: 'pump', minLevelCm: 'pump', criticalLevelCm: 'pump', levelStopPercent: 'pump', levelLostStopS: 'pump',
-  levelConfirmS: 'pump', nightStartHour: 'pump', nightEndHour: 'pump', pumpHoldS: 'pump',
+  levelConfirmS: 'pump', nightStartHour: 'pump', nightEndHour: 'pump', pumpHoldS: 'pump', pumpProveReadings: 'pump',
   pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
   heightCm: 'sensors', distanceMarginCm: 'sensors', filteredDistanceOffsetCm: 'sensors', radarDelayIdleS: 'sensors', radarDelayActiveS: 'sensors', medianWindow: 'sensors',
   weatherDelayS: 'sensors', xkcConfirmS: 'sensors', xkcReadIdleS: 'sensors', xkcReadActiveS: 'sensors', remoteTimeoutIdleS: 'sensors', remoteTimeoutActiveS: 'sensors', remotePollIdleS: 'remote', remotePollActiveS: 'remote',
   batteryCalibrationMv: 'battery', batteryReadS: 'battery', batteryLowPercent: 'battery', batteryCriticalPercent: 'battery',
+  ledDayPercent: 'rgb', ledNightPercent: 'rgb',
   watchdogDelayS: 'network', maxReconnects: 'network'
 };
 const SENSOR_SETTINGS = ['xkcLocal', 'levelLocal', 'weatherLocal'];    // these live on the sensor node when there is one
@@ -1273,7 +1312,7 @@ const SENSOR_SETTINGS = ['xkcLocal', 'levelLocal', 'weatherLocal'];    // these 
 function whyDisabled(need) {
   const nodeAddress = S.remote && S.remote.address;
   if (SENSOR_SETTINGS.includes(need) && nodeAddress) return { text: tr('This device does not have this sensor: change it on the sensor node.'), link: 'http://' + nodeAddress };
-  return { text: tr({ pump: 'This device has no pump.', xkcLocal: 'The level sensors are not on this device.', levelLocal: 'The distance sensor is not on this device.',
+  return { text: tr({ led: 'This device has no RGB LED.', pump: 'This device has no pump.', xkcLocal: 'The level sensors are not on this device.', levelLocal: 'The distance sensor is not on this device.',
                       weatherLocal: 'The weather sensor is not on this device.', level: 'This device has no water level (no distance sensor and no sensor node).', remote: 'This device does not use a sensor node.', battery: 'This device has no battery.' }[need] || '') };
 }
 
@@ -1318,6 +1357,8 @@ function applyFeatures() {
   show('weatherCard', f && f.weather);
   show('batteryCard', f && f.battery);
   show('tabBattery', f && f.battery);                           // the Battery settings only on a device that has one
+  show('tabRgb', f && f.led);                                    // and the RGB ones only on a device with the LED
+  if (f && !f.led && !$('group-rgb').classList.contains('hidden')) showSettingsGroup('sensors');
   if (f && !f.battery && !$('group-battery').classList.contains('hidden')) showSettingsGroup('sensors');
   show('pumpControlCard', f && f.pump);
   show('pumpModeRow', f && f.pump);
@@ -1436,6 +1477,16 @@ $('pumpToggle').onchange = async () => {
   render();
 };
 
+$('pumpClearBtn').onclick = async () => {
+  const box = $('pumpClearMsg');
+  show(box, tr('Sending…'));
+  try {
+    const r = await api('POST', '/pump/clear', {});
+    if (r.status === 200) { show(box, tr('The fault was cleared.'), 'ok'); if (S.pump) S.pump.fault = 'none'; render(); loadAll(); }
+    else show(box, errText(r), 'bad');
+  } catch (e) { show(box, tr('Cannot reach the device.'), 'bad'); }
+};
+
 // ---------------------------------------------------------------- admin: pump
 async function setPump(on) {
   const box = $('pumpMsg');
@@ -1494,7 +1545,8 @@ $('pumpOn').onclick = () => setPump(true);
 $('pumpOff').onclick = () => setPump(false);
 
 // ---------------------------------------------------------------- settings sub tabs: Pump | Sensors | Network | General
-const SETTING_GROUPS = ['pump', 'sensors', 'battery', 'network', 'general'];
+const SLIDERS = ['ledDayPercent', 'ledNightPercent'];                 // shown as a slider
+const SETTING_GROUPS = ['pump', 'sensors', 'battery', 'rgb', 'network', 'general'];
 function showSettingsGroup(group) {
   for (const g of SETTING_GROUPS) $('group-' + g).classList.toggle('hidden', g !== group);
   for (const b of document.querySelectorAll('#settingsTabs button')) b.classList.toggle('active', b.dataset.group === group);
@@ -1555,10 +1607,11 @@ function buildSettingsForm() {
     const help = document.createElement('div'); help.className = 'help'; help.textContent = LANG === 'es' && ES_SETTINGS[name] ? ES_SETTINGS[name] : p.description;
     const field = document.createElement('div'); field.className = 'field';
     const input = document.createElement('input');
-    input.type = 'number'; input.step = '1'; input.min = p.minimum; input.max = p.maximum;
+    input.type = SLIDERS.includes(name) ? 'range' : 'number'; input.step = '1'; input.min = p.minimum; input.max = p.maximum;
     const range = document.createElement('span'); range.className = 'range';
     range.textContent = tr('{0} to {1}, default {2}', p.minimum, p.maximum, p.default);
-    input.oninput = updateSettingsButtons;
+    input.oninput = () => { if (input.type === 'range') range.textContent = input.value + ' %'; updateSettingsButtons(); };
+    if (input.type === 'range') input.style.width = '14em';
     field.append(input, range);
     const why = document.createElement('div'); why.className = 'why hidden';
     row.append(label, help, field, why);
@@ -1576,6 +1629,7 @@ function fillSettingsForm(force) {
     const f = fields[name];
     const dirty = f.input.value !== '' && String(f.original) !== f.input.value;
     if (force || !dirty) f.input.value = S.settings[name];
+    if (f.input.type === 'range') f.range.textContent = f.input.value + ' %';          // the slider says its value
     f.original = S.settings[name];
   }
   fillDisabledValues();

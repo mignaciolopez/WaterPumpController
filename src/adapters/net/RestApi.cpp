@@ -34,6 +34,7 @@ namespace CE::Adapters
             {"/api/v1/state",    HTTP_GET,  &RestApi::OnState,       this},
             {"/api/v1/settings", HTTP_GET,  &RestApi::OnSettingsGet, this},
             {"/api/v1/pump",     HTTP_POST, &RestApi::OnPump,        this},
+            {"/api/v1/pump/clear", HTTP_POST, &RestApi::OnPumpClear, this},
             {"/api/v1/settings", HTTP_PUT,  &RestApi::OnSettingsPut, this},
             {OpenApi::kPath,     HTTP_GET,  &RestApi::OnOpenApi,     this},
             {"/api/v1/info",     HTTP_GET,  &RestApi::OnInfo,        this},
@@ -126,6 +127,11 @@ namespace CE::Adapters
     esp_err_t RestApi::OnPump(httpd_req_t* req)
     {
         return Self(req)->HandleWrite(req, RestCodec::DecodePumpBody, false);   // the pump may be switched without a login
+    }
+
+    esp_err_t RestApi::OnPumpClear(httpd_req_t* req)
+    {
+        return Self(req)->HandleWrite(req, RestCodec::DecodePumpClearBody, true);   // a person has looked at the pump: needs the login
     }
 
     esp_err_t RestApi::OnSettingsPut(httpd_req_t* req)

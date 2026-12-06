@@ -344,6 +344,84 @@
         ]
       }
     },
+    "/pump/clear": {
+      "post": {
+        "operationId": "clearPumpFault",
+        "tags": [
+          "pump"
+        ],
+        "summary": "Clear the PUMP_DRY fault",
+        "description": "A person has looked at the pump: ends the fault pumpDry (the water did not rise three times in a row after a start), which stays until this is called (it survives a restart). Answers ok also when there is nothing to clear. The body must be {}.",
+        "requestBody": {
+          "required": true,
+          "description": "An empty JSON object",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request (BAD_REQUEST, UNKNOWN_FIELD)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The device has no pump (NOT_AVAILABLE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json (BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in, or the session ended (UNAUTHORIZED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/restart": {
       "post": {
         "operationId": "restart",
@@ -1090,12 +1168,13 @@
           },
           "fault": {
             "type": "string",
-            "description": "noTime: the clock is not synchronized yet. sensorInconsistent: the high level sensor sees water while the low one does not. noLevel: the water level mode has had no level for levelLostStopS seconds. Faults switch the pump off and clear by themselves.",
+            "description": "noTime: the clock is not synchronized yet. sensorInconsistent: the high level sensor sees water while the low one does not. noLevel: the water level mode has had no level for levelLostStopS seconds. Faults switch the pump off and clear by themselves, except pumpDry: the water did not rise in the readings after a start three times in a row; the pump stays off until POST /pump/clear (it survives a restart).",
             "enum": [
               "none",
               "noTime",
               "sensorInconsistent",
-              "noLevel"
+              "noLevel",
+              "pumpDry"
             ]
           },
           "restS": {
@@ -1368,6 +1447,7 @@
           "pumpHoldS",
           "pumpMaxTimeOnM",
           "pumpCooldownTimeM",
+          "pumpProveReadings",
           "pumpMode",
           "xkcLowCm",
           "xkcHighCm",
@@ -1375,6 +1455,8 @@
           "levelStopPercent",
           "levelLostStopS",
           "levelConfirmS",
+          "ledDayPercent",
+          "ledNightPercent",
           "nightStartHour",
           "nightEndHour",
           "utcOffsetHours",
@@ -1492,6 +1574,13 @@
             "default": 60,
             "description": "Minutes of rest after a run of pumpMaxTimeOnM; a shorter run rests less, on a smooth curve."
           },
+          "pumpProveReadings": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20,
+            "default": 3,
+            "description": "After the pump starts, how many level readings are looked at: at least one must be higher than the level before the start, or the water is not rising (PUMP_DRY, see the Guide). 0 = no test."
+          },
           "pumpMode": {
             "type": "integer",
             "minimum": 0,
@@ -1540,6 +1629,20 @@
             "maximum": 600,
             "default": 10,
             "description": "Level modes: seconds the start or stop level must hold before the pump acts. 0 = at once."
+          },
+          "ledDayPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 100,
+            "description": "Brightness of the RGB LED by day, in percent. 0 = off (a fault, in red, is still shown, at full brightness)."
+          },
+          "ledNightPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 20,
+            "description": "Brightness of the RGB LED during the night hours (nightStartHour to nightEndHour), in percent. 0 = off (a fault is still shown, at the day brightness)."
           },
           "nightStartHour": {
             "type": "integer",
@@ -1752,6 +1855,12 @@
             "maximum": 1440,
             "default": 60
           },
+          "pumpProveReadings": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20,
+            "default": 3
+          },
           "pumpMode": {
             "type": "integer",
             "minimum": 0,
@@ -1793,6 +1902,18 @@
             "minimum": 0,
             "maximum": 600,
             "default": 10
+          },
+          "ledDayPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 100
+          },
+          "ledNightPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 20
           },
           "nightStartHour": {
             "type": "integer",
@@ -1978,7 +2099,8 @@
               "levelLocal",
               "weatherLocal",
               "remote",
-              "battery"
+              "battery",
+              "led"
             ],
             "properties": {
               "pump": {
@@ -2024,6 +2146,10 @@
               "battery": {
                 "type": "boolean",
                 "description": "The device measures its battery (state.battery)."
+              },
+              "led": {
+                "type": "boolean",
+                "description": "The device has an RGB LED: its brightness is the settings ledDayPercent and ledNightPercent."
               }
             }
           },

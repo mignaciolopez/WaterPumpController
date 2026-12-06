@@ -58,7 +58,8 @@ namespace CE::Core
     /// Waiting for the clock is "not ready" (yellow), not a fault.
     inline LedPattern DecideLed(const StatusInputs& in)
     {
-        if (in.systemFault || in.linkLost || in.pumpFault == PumpFault::SensorInconsistent || in.pumpFault == PumpFault::NoLevel)
+        if (in.systemFault || in.linkLost || in.pumpFault == PumpFault::SensorInconsistent || in.pumpFault == PumpFault::NoLevel ||
+            in.pumpFault == PumpFault::PumpDry)
             return {LedColor::Red, LedEffect::Steady};
         if (in.uploading) return {LedColor::Yellow, LedEffect::FastBlink};
         if (in.restarting) return {LedColor::Yellow, LedEffect::Blink};

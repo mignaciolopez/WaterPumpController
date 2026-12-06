@@ -42,6 +42,7 @@ namespace CE::Core
         int32_t pumpHoldS                = 10;   // minimum time ON before a stop is accepted, and OFF before the next start
         int32_t pumpMaxTimeOnM           = 20;   // max continuous run, then forced stop + cooldown
         int32_t pumpCooldownTimeM        = 60;   // lockout after a max on-time stop
+        int32_t pumpProveReadings        = 3;    // level readings after a start in which the water must rise (0 = the test is off)
         int32_t pumpMode                 = 1;    // how the pump is driven: see PumpDrive (0 by hand, 1 XKC, 2 level, 3 XKC with the level as backup)
         int32_t pumpAtNight              = 1;    // 1 = the pump may start by itself during the night hours; 0 = it does not (by hand it still can)
         int32_t levelStopPercent         = 95;   // level modes: stop at or above this percent of the full tank
@@ -56,6 +57,10 @@ namespace CE::Core
 
         // Time zone: local time = UTC + offset in whole hours (no daylight saving). Default -3 = UTC-3 (Argentina)
         int32_t utcOffsetHours           = -3;
+
+        // The RGB LED (only on a device that has one): how bright it is by day and during the night hours (nightStartHour..nightEndHour)
+        int32_t ledDayPercent            = 100;  // 0..100; 0 = off by day (a fault is still shown)
+        int32_t ledNightPercent          = 20;   // 0..100; 0 = off at night (a fault is still shown)
 
         // Network watchdog
         int32_t watchdogDelayS           = 60;   // seconds between network checks

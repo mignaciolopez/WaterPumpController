@@ -83,6 +83,7 @@ namespace CE::Adapters
         static esp_err_t OnState(httpd_req_t* req);
         static esp_err_t OnSettingsGet(httpd_req_t* req);
         static esp_err_t OnPump(httpd_req_t* req);
+        static esp_err_t OnPumpClear(httpd_req_t* req);
         static esp_err_t OnSettingsPut(httpd_req_t* req);
         static esp_err_t OnOpenApi(httpd_req_t* req);
         static esp_err_t OnInfo(httpd_req_t* req);

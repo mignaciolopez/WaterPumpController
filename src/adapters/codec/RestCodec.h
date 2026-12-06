@@ -19,13 +19,16 @@
 namespace CE::Adapters::RestCodec
 {
     /// Larger request bodies are rejected.
-    constexpr size_t kMaxBodyBytes = 768;
+    constexpr size_t kMaxBodyBytes = 1024;
 
     /// Body of POST /api/v1/pump: {"on":true}
     /// {"ssid":"...","password":"..."}; password may be left out for an open network.
     Core::ErrorCode DecodeWifiBody(const char* body, size_t length, Core::WifiCredentials& credentials);
 
     Core::ErrorCode DecodePumpBody(const char* body, size_t length, Core::Command& command);
+
+    /// The body of POST /api/v1/pump/clear must be an empty object: it makes a PumpClearFault command.
+    Core::ErrorCode DecodePumpClearBody(const char* body, size_t length, Core::Command& command);
 
     /// Body of PUT /api/v1/settings: {"minLevelCm":90,...}
     Core::ErrorCode DecodeSettingsBody(const char* body, size_t length, Core::Command& command);

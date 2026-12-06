@@ -34,6 +34,16 @@ namespace CE::Adapters::RestCodec
         return Codec::ReadPumpSet(doc, command);
     }
 
+    ErrorCode DecodePumpClearBody(const char* body, const size_t length, Command& command)
+    {
+        JsonDocument doc;
+        if (!ParseObject(body, length, doc)) return ErrorCode::BadRequest;
+        if (!doc.as<JsonObject>().isNull() && doc.as<JsonObject>().size() != 0) return ErrorCode::UnknownField;
+
+        command.type = CommandType::PumpClearFault;
+        return ErrorCode::None;
+    }
+
     ErrorCode DecodeSettingsBody(const char* body, const size_t length, Command& command)
     {
         JsonDocument doc;
@@ -89,6 +99,7 @@ namespace CE::Adapters::RestCodec
         features["weatherLocal"] = info.features.weatherLocal;
         features["remote"] = info.features.remote;
         features["battery"] = info.features.battery;
+        features["led"] = info.features.led;
 
         const JsonObject update = doc["update"].to<JsonObject>();
         update["last"] = Codec::UpdateResultName(info.update.last);

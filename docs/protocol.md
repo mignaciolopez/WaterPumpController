@@ -75,7 +75,7 @@ Sent whenever the pump state changes.
 {"event":"pump.state","data":{"mode":"running","on":true,"cooldown":false,"fault":"none","onAt":1767000000,"offAt":1766990000,"cooldownAt":0}}
 ```
 - `mode`: `idle`, `running`, `cooldown`, `fault`
-- `fault`: `none`, `noTime` (clock not synced), `sensorInconsistent` (high sensor wet while low sensor dry), `noLevel` (the Water level mode has had no level for `levelLostStopS` seconds)
+- `fault`: `none`, `noTime` (clock not synced), `sensorInconsistent` (high sensor wet while low sensor dry), `noLevel` (the Water level mode has had no level for `levelLostStopS` seconds), `pumpDry` (the water did not rise after a start three times in a row; latched until `POST /api/v1/pump/clear`)
 - `onAt`, `offAt`, `cooldownAt`: Unix seconds of the last start, last stop and cooldown start (0 = never)
 
 ### `tank.level`
@@ -153,6 +153,7 @@ Same data object as the `settings.get` response.
 | `weatherDelayS` | 30 | 2..3600 | Seconds between temperature and humidity readings (a DHT sensor needs at least 2). |
 | `pumpHoldS` | 10 | 0..600 | Minimum seconds the pump stays in its state (on or off) before a request to change it is accepted. Safety stops are never delayed. |
 | `pumpMaxTimeOnM` | 20 | 1..240 | Longest continuous run in minutes; then the pump is stopped and put on cooldown. |
+| `pumpProveReadings` | 3 | 0..20 | After the pump starts, how many level readings are looked at: at least one must be higher than the level before the start, or the water is not rising (PUMP_DRY, see the Guide). 0 = no test. |
 | `pumpCooldownTimeM` | 60 | 1..1440 | Minutes the pump is locked out after a maximum-run stop. |
 | `pumpMode` | 1 | 0..3 | 0 = by hand only, 1 = XKC sensors, 2 = water level (XKC ignored), 3 = XKC sensors and level together (needs xkcLowCm and xkcHighCm). |
 | `pumpAtNight` | 1 | 0..1 | 1 = the pump may start by itself at night; 0 = it never does (by hand it still can). |
@@ -163,6 +164,8 @@ Same data object as the `settings.get` response.
 | `levelConfirmS` | 10 | 0..600 | Level modes: seconds the start or stop level must hold before the pump acts. 0 = at once. |
 | `nightStartHour` | 22 | 0..23 | Local hour the night starts (see pumpAtNight). |
 | `nightEndHour` | 8 | 0..23 | Local hour the night ends (see pumpAtNight). |
+| `ledDayPercent` | 100 | 0..100 | Brightness of the RGB LED by day, in percent. 0 = off (a fault, in red, is still shown, at full brightness). |
+| `ledNightPercent` | 20 | 0..100 | Brightness of the RGB LED during the night hours (nightStartHour to nightEndHour), in percent. 0 = off (a fault is still shown, at the day brightness). |
 | `utcOffsetHours` | -3 | -12..14 | Local time = UTC + this offset, in whole hours (-3 = Argentina). No daylight saving. |
 | `xkcConfirmS` | 5 | 0..60 | Seconds an XKC sensor must read the same before the pump reacts. 0 = at once. |
 | `remoteTimeoutIdleS` | 40 | 2..120 | Pump off: seconds without fresh data from the sensor node before it counts as lost. Above remotePollIdleS. |

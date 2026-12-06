@@ -201,7 +201,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 ### BR-005: Faults and fail-safe
 **Given** the clock is not synchronized, or the high sensor is wet while the low one is dry, or storage or memory failed
 **When** the condition holds
-**Then** the pump is off and a start is refused with `PUMP_FAULT` (`noTime`, `sensorInconsistent`, `noLevel`)
+**Then** the pump is off and a start is refused with `PUMP_FAULT` (`noTime`, `sensorInconsistent`, `noLevel`, `pumpDry`)
 **And** the fault clears by itself when the condition ends
 **And** the relay is off at boot and the pump counts as stopped, so the waiting times and any cooldown still apply
 
@@ -265,6 +265,24 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **Then** it rests `pumpCooldownTimeM × s(R / pumpMaxTimeOnM)` where `s(x) = x²(3 − 2x)` and x is at most 1, and a start is refused (`PUMP_COOLDOWN`) until the rest is over
 **And** a new run after a short one is not made to wait for the full cooldown, but running almost the maximum time and starting again at once is no longer possible
 **So that** the pump cannot run the maximum, stop just short of the limit and run the maximum again
+
+### BR-023: The pump must move water
+**Given** a pump that has just started (by itself or by hand) on a device that knows the water level (its own radar, or the sensor node's) from before the start
+**When** none of the next `pumpProveReadings` level readings (3 by default; one reading = one median of the radar, or one answer of the node) is higher than the level before the start (higher = by at least 0.1 cm)
+**Then** the pump is stopped at once, whatever the minimum run time
+**And** the first failure in a row rests 60 s, after which the pump may start again by itself; the second rests the whole `pumpCooldownTimeM`; the third is the fault `pumpDry` (red steady light, a start is refused)
+**And** one reading that is higher ends the test and starts the count of failures again; a stop before the readings come decides nothing
+**And** `pumpDry` and the count are kept in flash, survive a restart and are cleared only by `POST /api/v1/pump/clear` (a login is needed)
+**And** with `pumpProveReadings` 0, or with no level before the start (an XKC-only board, a lost level), nothing is tested
+**So that** a pump that runs dry, against a closed valve or on an empty source, is stopped and a person looks at it
+
+### BR-024: Brightness of the RGB LED
+**Given** a device with an RGB status LED
+**When** the owner sets `ledDayPercent` and `ledNightPercent` (0..100, Settings > RGB: two sliders)
+**Then** every colour and effect of the LED is scaled to the day percentage by day and to the night percentage during the night hours (`nightStartHour` to `nightEndHour`, the same ones as the pump, local time); while the clock is not set it is day
+**And** the red of a fault is not scaled by the night: it is shown at the day percentage, and at 100 % when the day percentage is 0
+**And** the RGB tab is shown only when `GET /api/v1/info` says `features.led`
+**So that** the LED does not light the room at night and a problem is still seen
 
 ### BR-007: Sensor node lost
 **Given** a pump board with a sensor node address
@@ -337,7 +355,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 - `mode`: enum (idle | running | cooldown | fault)
 - `on`: boolean
 - `cooldown`: boolean
-- `fault`: enum (none | noTime | sensorInconsistent | noLevel)
+- `fault`: enum (none | noTime | sensorInconsistent | noLevel | pumpDry)
 - `onAt`, `offAt`, `cooldownAt`: Unix time in seconds (0 = never)
 
 ### Level
@@ -380,7 +398,7 @@ full table is in the README.
 ## 5. API Contract
 
 Full detail: [docs/rest-api.md](docs/rest-api.md), [docs/protocol.md](docs/protocol.md) and the device's own `/api/v1/openapi.json`
-(copy: [docs/openapi.json](docs/openapi.json)). Writes need `Content-Type: application/json` and a body of at most 768 bytes. Errors are
+(copy: [docs/openapi.json](docs/openapi.json)). Writes need `Content-Type: application/json` and a body of at most 1024 bytes. Errors are
 `{"ok":false,"err":"<CODE>"}`.
 
 ### GET /api/v1/state
@@ -591,3 +609,13 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 **Date:** 12/04/2026
 **Decision:** The rest after a run is `cooldown × x²(3 − 2x)` (smoothstep), fixed, with no setting for its shape; every stop earns one, and the unpaid rest of an earlier run is not carried over to the next
 **Rationale:** A pump that ran 99 % of the maximum used to be free to run the maximum again; a smooth curve is gentle for short runs and steepest around half the maximum
+
+### DEC-025: The pump is tested by the water it moves
+**Date:** 12/06/2026
+**Decision:** After every start the next `pumpProveReadings` level readings are looked at; the number of readings is the only setting (no time limit: the radar's own pace is the clock), one higher reading passes, and failures in a row go 1 minute rest, the whole cooldown, then a latched fault `pumpDry` kept in flash and cleared only by a person with the login. A test that cannot be made (no level) is skipped; both automatic and manual starts are tested
+**Rationale:** A pump that runs dry, against a closed valve or from an empty source, can destroy itself; the radar already shows within seconds whether the tank rises. The owner chose the 60 s / whole cooldown / latch sequence and that a person has to look at the pump
+
+### DEC-026: LED brightness is a straight percentage and follows the pump's night hours
+**Date:** 12/06/2026
+**Decision:** Two settings (`ledDayPercent`, `ledNightPercent`), no separate night hours for the LED and no gamma curve: the PWM level is scaled linearly. A fault in red keeps the day brightness (full when that is 0)
+**Rationale:** The hardware already dims the three colours with 8-bit PWM, so brightness needs no new hardware. One set of night hours is easier to understand; a fault must not disappear because a night setting is low

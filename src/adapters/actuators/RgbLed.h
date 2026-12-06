@@ -27,6 +27,11 @@ namespace CE::Adapters
         void Begin();
 
         void Show(Core::LedPattern pattern) override;
+        void SetBrightness(const uint8_t percent, const uint8_t alertPercent) override
+        {
+            _percent = percent > 100 ? 100 : percent;
+            _alertPercent = alertPercent > 100 ? 100 : alertPercent;
+        }
 
     private:
         struct Mix { uint8_t red, green, blue; };
@@ -60,6 +65,8 @@ namespace CE::Adapters
         uint8_t _yellowGreen;
 
         std::atomic<uint16_t> _pattern{0};   // colour in the low byte, effect in the high byte
+        std::atomic<uint8_t> _percent{100};       // brightness of everything (the settings ledDayPercent / ledNightPercent)
+        std::atomic<uint8_t> _alertPercent{100};  // brightness of the red of a fault
         bool _running = false;
     };
 }

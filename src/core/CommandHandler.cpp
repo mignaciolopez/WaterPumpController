@@ -15,6 +15,11 @@ namespace CE::Core
                 if (_pump == nullptr) return {ErrorCode::NotAvailable, false};
                 return {ToErrorCode(_pump->Request(command.on)), false};
 
+            case CommandType::PumpClearFault:
+                if (_pump == nullptr) return {ErrorCode::NotAvailable, false};
+                (void)_pump->ClearDryFault();       // nothing latched: nothing to do, and no error
+                return {};
+
             case CommandType::StateGet:
             case CommandType::SettingsGet:
                 return {};

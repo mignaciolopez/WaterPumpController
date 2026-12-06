@@ -49,6 +49,18 @@ TEST(RestCodecDecodeTest, PumpBodyOnAndOff)
     EXPECT_FALSE(c.on);
 }
 
+TEST(RestCodecDecodeTest, TheClearBodyMustBeAnEmptyObject)
+{
+    Command command;
+    EXPECT_EQ(DecodePumpClearBody("{}", 2, command), ErrorCode::None);
+    EXPECT_EQ(command.type, CommandType::PumpClearFault);
+
+    EXPECT_EQ(DecodePumpClearBody("{\"on\":true}", 11, command), ErrorCode::UnknownField);
+    EXPECT_EQ(DecodePumpClearBody("[]", 2, command), ErrorCode::BadRequest);
+    EXPECT_EQ(DecodePumpClearBody("nope", 4, command), ErrorCode::BadRequest);
+    EXPECT_EQ(DecodePumpClearBody("", 0, command), ErrorCode::BadRequest);
+}
+
 TEST(RestCodecDecodeTest, PumpBodyRejectsBadInput)
 {
     Command c;
@@ -508,6 +520,14 @@ TEST(RestCodecHostnameTest, TheInfoSaysTheDefaultAndTheNameAfterTheNextRestartOn
     info.hostnameNext = "garden-pump";
     doc = Parse(EncodeInfo(info));
     EXPECT_STREQ(doc["device"]["hostnameNext"], "garden-pump");
+}
+
+TEST(RestCodecInfoTest, TheInfoSaysWhetherTheDeviceHasAnRgbLed)
+{
+    DeviceInfo info;
+    EXPECT_FALSE(Parse(EncodeInfo(info))["features"]["led"].as<bool>());
+    info.features.led = true;
+    EXPECT_TRUE(Parse(EncodeInfo(info))["features"]["led"].as<bool>());
 }
 
 #include "../support/Main.h"

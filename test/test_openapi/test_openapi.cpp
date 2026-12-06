@@ -94,7 +94,7 @@ TEST(OpenApiDocumentTest, DescribesExactlyTheEndpointsTheDeviceServes)
         for (const JsonPairConst method : path.value().as<JsonObjectConst>())
             operations.insert(std::string(method.key().c_str()) + " " + path.key().c_str());
 
-    const std::set<std::string> expected = {"get /state", "get /settings", "put /settings", "post /pump", "post /login", "post /logout", "get /session", "post /password",
+    const std::set<std::string> expected = {"get /state", "get /settings", "put /settings", "post /pump", "post /pump/clear", "post /login", "post /logout", "get /session", "post /password",
                                             "get /openapi.json", "get /info", "get /log", "post /firmware", "get /wifi", "put /wifi", "get /remote", "put /remote", "put /hostname", "get /remote/settings", "post /restart"};
     EXPECT_EQ(operations, expected);
 }
@@ -193,7 +193,7 @@ TEST(OpenApiDocumentTest, ThePumpModesAndFaultsAreTheOnesTheDeviceSends)
     const JsonObjectConst pump = Schema(doc, "PumpState");
 
     EXPECT_EQ(Strings(pump["properties"]["mode"]["enum"]), (std::set<std::string>{"idle", "running", "cooldown", "fault"}));
-    EXPECT_EQ(Strings(pump["properties"]["fault"]["enum"]), (std::set<std::string>{"none", "noTime", "sensorInconsistent", "noLevel"}));
+    EXPECT_EQ(Strings(pump["properties"]["fault"]["enum"]), (std::set<std::string>{"none", "noTime", "sensorInconsistent", "noLevel", "pumpDry"}));
     EXPECT_EQ(Strings(pump["required"]),
               (std::set<std::string>{"mode", "on", "cooldown", "fault", "onAt", "offAt", "cooldownAt"}));
 }
