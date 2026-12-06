@@ -6,6 +6,8 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
 ### Added
 - The pump is tested after every start: the next `pumpProveReadings` level readings (3 by default, 0 = off; the radar's, or the sensor node's) must include one higher than the level before the start. If not, the pump is stopped; the first failure in a row rests a minute, the second the whole cooldown, and the third is the fault `pumpDry` (red steady), kept in flash until a logged-in person presses *Clear the fault* on the Pump card (`POST /api/v1/pump/clear`). New setting `pumpProveReadings`.
 - RGB LED brightness: two sliders in the new Settings > RGB tab (`ledDayPercent`, `ledNightPercent`, 0 to 100): by day and during the pump's night hours. A fault, in red, keeps the day brightness (full when that is 0). The tab only shows on a device with the LED (`features.led` in `GET /api/v1/info`).
