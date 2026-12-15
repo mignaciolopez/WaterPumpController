@@ -8,6 +8,7 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ### Changed
 - Web page: the names of the text fields in the sensor node, WiFi, name, account and language cards are real labels tied to their input (screen readers and clicking the name now work); the four duplicated Spanish translations were removed, and two unused lines of script were dropped. No visible change otherwise.
+- Firmware: two inspection findings fixed with no change in behaviour: `Controller::OnDistance` names its parameter the same in the header and the source, and the level filter copies with `std::copy_n`.
 - Firmware: the constructor lists its members in the order they are declared (no change in behaviour). Found with the IDE's code inspection.
 
 ## [1.2.0] - 2026-12-15

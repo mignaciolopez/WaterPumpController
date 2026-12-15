@@ -87,7 +87,7 @@ namespace CE::App
         /// Loads the settings, forces the pump off and restores its state.
         void Begin();
 
-        void OnDistance(const DistanceSample& sample);
+        void OnDistance(const DistanceSample& reading);
 
         /// A temperature/humidity reading from the weather sensor (valid or not).
         void OnWeather(const Core::WeatherSample& sample);

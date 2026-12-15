@@ -36,7 +36,7 @@ namespace CE::Core
         if (!Ready()) return 0.0f;
 
         float sorted[kMaxWindow];
-        std::copy(_samples, _samples + _window, sorted);
+        std::copy_n(_samples, _window, sorted);
         std::sort(sorted, sorted + _window);
 
         if (_window % 2 == 1) return sorted[_window / 2];
