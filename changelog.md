@@ -6,6 +6,8 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-15
+
 ### Added
 - **Battery type.** Settings > Battery has a drop down to choose the kind of cell. *LiPo / Li-ion* is the curve the firmware always used (4.20 V = 100 %, 3.30 V = 0 %). *LiFePO4* uses its own, much flatter curve (3.60 V = 100 %, 3.33 = 75, 3.30 = 50, 3.25 = 25, 3.10 = 5, 2.80 = 0; typical resting values, not measured on a particular cell). *Custom* is six settings, `batteryCustomMv100`, `75`, `50`, `25`, `5` and `0` (the voltage at those percents, straight lines between them), shown only when the type is Custom, and they must go down from 100 % to 0 % (the page and the firmware both refuse anything else). The setting is `batteryType` (0, 1 or 2); the "no battery" window (below 2.0 V, above 4.8 V) and the low and critical thresholds are not changed. A device that saved nothing keeps LiPo.
 - **`batterySamples`.** The number of ADC samples averaged in each battery measurement (1 to 64) is now a setting. It was fixed at 16, which is still the default; it takes effect from the next measurement.
