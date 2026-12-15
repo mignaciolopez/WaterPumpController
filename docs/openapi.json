@@ -1469,6 +1469,14 @@
           "maxReconnects",
           "batteryCalibrationMv",
           "batteryReadS",
+          "batterySamples",
+          "batteryType",
+          "batteryCustomMv100",
+          "batteryCustomMv75",
+          "batteryCustomMv50",
+          "batteryCustomMv25",
+          "batteryCustomMv5",
+          "batteryCustomMv0",
           "batteryLowPercent",
           "batteryCriticalPercent",
           "cpuMhz",
@@ -1728,6 +1736,62 @@
             "default": 10,
             "description": "Seconds between battery measurements (each is the average of several samples)."
           },
+          "batterySamples": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "default": 16,
+            "description": "ADC samples averaged in each battery measurement (more = steadier, a little slower)."
+          },
+          "batteryType": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2,
+            "default": 0,
+            "description": "The kind of cell: 0 = LiPo / Li-ion (4.20 V full, 3.30 V empty), 1 = LiFePO4 (3.60 V full, 2.80 V empty), 2 = Custom (the six batteryCustomMv settings)."
+          },
+          "batteryCustomMv100": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 4200,
+            "description": "Custom battery: the voltage in mV at 100 %. Each of the six voltages must be lower than the one before."
+          },
+          "batteryCustomMv75": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 3950,
+            "description": "Custom battery: the voltage in mV at 75 %. Lower than the one at 100 %."
+          },
+          "batteryCustomMv50": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 3800,
+            "description": "Custom battery: the voltage in mV at 50 %. Lower than the one at 75 %."
+          },
+          "batteryCustomMv25": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 3700,
+            "description": "Custom battery: the voltage in mV at 25 %. Lower than the one at 50 %."
+          },
+          "batteryCustomMv5": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 3500,
+            "description": "Custom battery: the voltage in mV at 5 %. Lower than the one at 25 %."
+          },
+          "batteryCustomMv0": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 3300,
+            "description": "Custom battery: the voltage in mV at 0 % (empty). Lower than the one at 5 %."
+          },
           "batteryLowPercent": {
             "type": "integer",
             "minimum": 2,
@@ -1986,6 +2050,54 @@
             "minimum": 1,
             "maximum": 3600,
             "default": 10
+          },
+          "batterySamples": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "default": 16
+          },
+          "batteryType": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2,
+            "default": 0
+          },
+          "batteryCustomMv100": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 4200
+          },
+          "batteryCustomMv75": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 3950
+          },
+          "batteryCustomMv50": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 3800
+          },
+          "batteryCustomMv25": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 3700
+          },
+          "batteryCustomMv5": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 3500
+          },
+          "batteryCustomMv0": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5000,
+            "default": 3300
           },
           "batteryLowPercent": {
             "type": "integer",

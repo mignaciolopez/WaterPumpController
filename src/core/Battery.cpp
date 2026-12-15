@@ -4,15 +4,9 @@ namespace CE::Core
 {
     namespace
     {
-        struct Point
-        {
-            int32_t mv;
-            int32_t percent;
-        };
-
-        // From the full cell down.
-        constexpr Point kCurve[] = {{4200, 100}, {3950, 75}, {3800, 50}, {3700, 25}, {3500, 5}, {3300, 0}};
-        constexpr size_t kPoints = sizeof(kCurve) / sizeof(kCurve[0]);
+        constexpr int32_t kPercents[6] = {100, 75, 50, 25, 5, 0};
+        constexpr BatteryCurve kLiPo = {{4200, 3950, 3800, 3700, 3500, 3300}};
+        constexpr BatteryCurve kLiFePO4 = {{3600, 3330, 3300, 3250, 3100, 2800}};
     }
 
     const char* BatteryStatusName(const BatteryStatus status)
@@ -28,24 +22,42 @@ namespace CE::Core
         return "unknown";
     }
 
-    int32_t LiIonPercent(const int32_t mv)
+    BatteryCurve CurveFor(const Settings& settings)
     {
-        if (mv >= kCurve[0].mv) return 100;
-        if (mv <= kCurve[kPoints - 1].mv) return 0;
+        switch (settings.batteryType)
+        {
+            case BatteryType::LiFePO4:
+                return kLiFePO4;
+            case BatteryType::Custom:
+                return {{settings.batteryCustomMv100, settings.batteryCustomMv75, settings.batteryCustomMv50, settings.batteryCustomMv25,
+                         settings.batteryCustomMv5, settings.batteryCustomMv0}};
+            default:
+                return kLiPo;
+        }
+    }
+
+    int32_t BatteryPercent(const int32_t mv, const BatteryCurve& curve)
+    {
+        constexpr size_t kPoints = 6;
+        if (mv >= curve.mv[0]) return 100;
+        if (mv <= curve.mv[kPoints - 1]) return 0;
 
         for (size_t i = 1; i < kPoints; ++i)
         {
-            if (mv >= kCurve[i].mv)
+            if (mv >= curve.mv[i])
             {
-                const Point& high = kCurve[i - 1];
-                const Point& low = kCurve[i];
                 // Linear between the two points, rounded to the nearest percent.
-                const int32_t span = high.mv - low.mv;
-                const int32_t rise = (mv - low.mv) * (high.percent - low.percent);
-                return low.percent + (rise + span / 2) / span;
+                const int32_t span = curve.mv[i - 1] - curve.mv[i];
+                const int32_t rise = (mv - curve.mv[i]) * (kPercents[i - 1] - kPercents[i]);
+                return kPercents[i] + (rise + span / 2) / span;
             }
         }
         return 0;
+    }
+
+    int32_t LiIonPercent(const int32_t mv)
+    {
+        return BatteryPercent(mv, kLiPo);
     }
 
     BatteryState EvaluateBattery(const int32_t rawMv, const Settings& settings)
@@ -61,7 +73,7 @@ namespace CE::Core
             return state;
         }
 
-        state.percent = LiIonPercent(state.mv);
+        state.percent = BatteryPercent(state.mv, CurveFor(settings));
         if (state.percent <= settings.batteryCriticalPercent) state.status = BatteryStatus::Critical;
         else if (state.percent <= settings.batteryLowPercent) state.status = BatteryStatus::Low;
         else state.status = BatteryStatus::Ok;

@@ -186,7 +186,7 @@ another device, the *sensor node*. In **Settings > Sensors > Sensor node** enter
 
 ## The battery
 
-A device whose profile has a battery pin (`batteryPin`, with `batteryDividerRatio`) measures a **1S Li-ion / LiPo cell** on an ADC1 pin
+A device whose profile has a battery pin (`batteryPin`, with `batteryDividerRatio`) measures a **1S cell** (LiPo / Li-ion, LiFePO4 or a custom curve: Settings > Battery > *Battery type*) on an ADC1 pin
 through a voltage divider. It shows a **Battery** card on its Status page (percent, voltage and a bar from red to yellow to green) and a
 **Battery** tab in Settings. The SuperMini sensor node (GPIO 1) has it; the other profiles do not.
 
@@ -195,10 +195,12 @@ through a voltage divider. It shows a **Battery** card on its Status page (perce
   second ADC does not work with WiFi on). Take the voltage at the battery's terminals, never at a charger's 5 V input. On the SuperMini
   the pin is GPIO 1: not a strapping pin, so a missing battery (the pin reads about 0 V) cannot affect booting. GPIO 2 would, which is why it
   is not used.
-- **Measurement:** every `batteryReadS` seconds the average of 16 samples times the divider ratio, plus `batteryCalibrationMv` (to make
+- **Measurement:** every `batteryReadS` seconds the average of `batterySamples` ADC samples (16 by default) times the divider ratio, plus `batteryCalibrationMv` (to make
   it match a multimeter; a fixed offset, not a ratio).
-- **Percent:** from the Li-ion curve: 4.20 V = 100 %, 3.95 = 75, 3.80 = 50, 3.70 = 25, 3.50 = 5, 3.30 = 0, straight lines between
-  the points. It is the charge of a resting cell: while charging the reading is higher than the real charge, and charging itself is not
+- **Percent:** from the curve of the *Battery type* (setting `batteryType`), straight lines between its points: **LiPo / Li-ion** 4.20 V = 100 %, 3.95 = 75, 3.80 = 50,
+  3.70 = 25, 3.50 = 5, 3.30 = 0; **LiFePO4** 3.60 V = 100 %, 3.33 = 75, 3.30 = 50, 3.25 = 25, 3.10 = 5, 2.80 = 0 (typical resting values: the curve is very flat, so the
+  percent is rough); **Custom**: the six voltages `batteryCustomMv100` ... `batteryCustomMv0` of the settings (they must go down), shown in the page only when the type is
+  Custom. It is the charge of a resting cell: while charging the reading is higher than the real charge, and charging itself is not
   detected.
 - **Status:** `ok`, `low` (at or below `batteryLowPercent`), `critical` (at or below `batteryCriticalPercent`), `none` (below 2 V or above 4.8 V: no
   battery connected; a pin left floating reads high) or `unknown` (no reading yet). The state carries it in a `battery` block and the `tank.battery` event.
@@ -585,6 +587,14 @@ This table is generated from the firmware's own list.
 |---|---|---|---|
 | `batteryCalibrationMv` | 0 | -500..500 | Millivolts added to the measured battery voltage, to make it match a multimeter. |
 | `batteryReadS` | 10 | 1..3600 | Seconds between battery measurements (each is the average of several samples). |
+| `batterySamples` | 16 | 1..64 | ADC samples averaged in each battery measurement (more = steadier, a little slower). |
+| `batteryType` | 0 | 0..2 | The kind of cell: 0 = LiPo / Li-ion (4.20 V full, 3.30 V empty), 1 = LiFePO4 (3.60 V full, 2.80 V empty), 2 = Custom (the six batteryCustomMv settings). |
+| `batteryCustomMv100` | 4200 | 1000..5000 | Custom battery: the voltage in mV at 100 %. Each of the six voltages must be lower than the one before. |
+| `batteryCustomMv75` | 3950 | 1000..5000 | Custom battery: the voltage in mV at 75 %. Lower than the one at 100 %. |
+| `batteryCustomMv50` | 3800 | 1000..5000 | Custom battery: the voltage in mV at 50 %. Lower than the one at 75 %. |
+| `batteryCustomMv25` | 3700 | 1000..5000 | Custom battery: the voltage in mV at 25 %. Lower than the one at 50 %. |
+| `batteryCustomMv5` | 3500 | 1000..5000 | Custom battery: the voltage in mV at 5 %. Lower than the one at 25 %. |
+| `batteryCustomMv0` | 3300 | 1000..5000 | Custom battery: the voltage in mV at 0 % (empty). Lower than the one at 5 %. |
 | `batteryLowPercent` | 20 | 2..99 | A battery at or below this percent is low. Must stay above batteryCriticalPercent. |
 | `batteryCriticalPercent` | 10 | 1..98 | A battery at or below this percent is critical. Must stay below batteryLowPercent. |
 
@@ -762,9 +772,9 @@ environment picks one profile with a `PROFILE_*` flag (`src/app/ActiveProfile.h`
 - Local time uses a fixed offset (`utcOffsetHours`): **no daylight saving**.
 - The connection is plain HTTP (no HTTPS) and there is one user.
 - At most 6 simultaneous connections (REST and WebSocket together); the one idle the longest is dropped when more arrive. REST bodies are
-  limited to 1024 bytes, WebSocket messages to 1024 bytes.
+  limited to 1536 bytes, WebSocket messages to 1536 bytes.
 - A WebSocket client receives nothing when it connects; it has to ask with `state.get`.
-- The battery is a 1S Li-ion cell; charging is not detected.
+- The battery is one cell (LiPo / Li-ion, LiFePO4 or a custom curve); charging is not detected.
 - Flash is nearly full (about 95 % of the update slot): a new feature may need something removed.
 - Settings saved by older firmware versions are not migrated, except `pumpAutomatic` (now `pumpMode`).
 - No license file has been added yet.

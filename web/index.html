@@ -848,6 +848,7 @@ const ES = {
     'Los dos sensores de nivel no coinciden (el alto detecta agua y el bajo no). Revise los sensores XKC.',
   'The pump ran three times in a row and the water did not rise (PUMP_DRY). It stays off until a person has looked at it: check the pump, the valve and the source, then clear the fault.':
     'La bomba funcionó tres veces seguidas y el agua no subió (PUMP_DRY). Permanece apagada hasta que una persona la revise: compruebe la bomba, la válvula y la fuente, y después borre la falla.',
+  'LiPo / Li-ion': 'LiPo / Li-ion', 'Custom': 'Personalizada', 'The six battery voltages must go down from 100 % to 0 %.': 'Los seis voltajes de la batería deben bajar del 100 % al 0 %.',
   'Clear the fault': 'Borrar la falla', 'Log in to clear this fault.': 'Inicie sesión para borrar esta falla.', 'The fault was cleared.': 'Se borró la falla.',
   'Resting after running': 'Descansando después de funcionar', 'Last run': 'Último funcionamiento', 'Last rest': 'Último descanso', ': back in {0}.': ': vuelve en {0}.',
   '{0} % full': '{0} % lleno', 'Water is {0} cm below the sensor': 'El agua está {0} cm por debajo del sensor',
@@ -900,6 +901,14 @@ const ES_SETTINGS = {
   xkcReadActiveS: 'Segundos entre lecturas de los sensores XKC con la bomba encendida. Como máximo xkcReadIdleS.',
   medianWindow: 'Cantidad de lecturas de distancia sobre las que se calcula la mediana.',
   weatherDelayS: 'Segundos entre lecturas de temperatura y humedad (un sensor DHT necesita al menos 2).',
+  batteryType: 'Tipo de celda: 0 = LiPo / Li-ion (4,20 V llena, 3,30 V vacía), 1 = LiFePO4 (3,60 V llena, 2,80 V vacía), 2 = Personalizada (los seis ajustes batteryCustomMv).',
+  batterySamples: 'Muestras del ADC que se promedian en cada medición de la batería (más = más estable, un poco más lento).',
+  batteryCustomMv100: 'Batería personalizada: el voltaje en mV al 100 %. Cada uno de los seis voltajes debe ser menor que el anterior.',
+  batteryCustomMv75: 'Batería personalizada: el voltaje en mV al 75 %. Menor que el del 100 %.',
+  batteryCustomMv50: 'Batería personalizada: el voltaje en mV al 50 %. Menor que el del 75 %.',
+  batteryCustomMv25: 'Batería personalizada: el voltaje en mV al 25 %. Menor que el del 50 %.',
+  batteryCustomMv5: 'Batería personalizada: el voltaje en mV al 5 %. Menor que el del 25 %.',
+  batteryCustomMv0: 'Batería personalizada: el voltaje en mV al 0 % (vacía). Menor que el del 5 %.',
   ledDayPercent: 'Brillo del LED RGB de día, en porcentaje. 0 = apagado (una falla, en rojo, se sigue mostrando, a pleno brillo).',
   ledNightPercent: 'Brillo del LED RGB durante las horas de la noche (de nightStartHour a nightEndHour), en porcentaje. 0 = apagado (una falla se sigue mostrando, con el brillo del día).',
   pumpProveReadings: 'Después de que arranca la bomba, cuántas lecturas del nivel se miran: al menos una debe ser más alta que el nivel antes del arranque, o el agua no está subiendo (PUMP_DRY, vea la Guía). 0 = sin prueba.',
@@ -1292,7 +1301,8 @@ const SETTING_NEEDS = {
   filteredDistanceOffsetCm: 'levelLocal', radarDelayIdleS: 'levelLocal', radarDelayActiveS: 'levelLocal', medianWindow: 'levelLocal',
   weatherDelayS: 'weatherLocal',
   remoteTimeoutIdleS: 'remote', remoteTimeoutActiveS: 'remote', remotePollIdleS: 'remote', remotePollActiveS: 'remote',
-  batteryCalibrationMv: 'battery', batteryReadS: 'battery', batteryLowPercent: 'battery', batteryCriticalPercent: 'battery',
+  batteryCalibrationMv: 'battery', batteryReadS: 'battery', batteryLowPercent: 'battery', batteryCriticalPercent: 'battery', batterySamples: 'battery', batteryType: 'battery',
+  batteryCustomMv100: 'battery', batteryCustomMv75: 'battery', batteryCustomMv50: 'battery', batteryCustomMv25: 'battery', batteryCustomMv5: 'battery', batteryCustomMv0: 'battery',
   ledDayPercent: 'led', ledNightPercent: 'led',
   pumpMode: 'never', pumpAtNight: 'never'                 // have their own controls in the pump card
 };
@@ -1303,7 +1313,8 @@ const SETTING_GROUP = {
   pumpMaxTimeOnM: 'pump', pumpCooldownTimeM: 'pump',
   heightCm: 'sensors', distanceMarginCm: 'sensors', filteredDistanceOffsetCm: 'sensors', radarDelayIdleS: 'sensors', radarDelayActiveS: 'sensors', medianWindow: 'sensors',
   weatherDelayS: 'sensors', xkcConfirmS: 'sensors', xkcReadIdleS: 'sensors', xkcReadActiveS: 'sensors', remoteTimeoutIdleS: 'sensors', remoteTimeoutActiveS: 'sensors', remotePollIdleS: 'remote', remotePollActiveS: 'remote',
-  batteryCalibrationMv: 'battery', batteryReadS: 'battery', batteryLowPercent: 'battery', batteryCriticalPercent: 'battery',
+  batteryCalibrationMv: 'battery', batteryReadS: 'battery', batteryLowPercent: 'battery', batteryCriticalPercent: 'battery', batterySamples: 'battery', batteryType: 'battery',
+  batteryCustomMv100: 'battery', batteryCustomMv75: 'battery', batteryCustomMv50: 'battery', batteryCustomMv25: 'battery', batteryCustomMv5: 'battery', batteryCustomMv0: 'battery',
   ledDayPercent: 'rgb', ledNightPercent: 'rgb',
   watchdogDelayS: 'network', maxReconnects: 'network'
 };
@@ -1385,6 +1396,7 @@ function applyFeatures() {
   }
   fillDisabledValues();
   renderPumpAuto();
+  applyBatteryType();                                          // after the rows above: the Custom voltages stay hidden unless the type is Custom
 }
 
 // The distance sensor's range comes with the state, not with the level events: a device that learns it later (a pump board whose sensor node
@@ -1546,6 +1558,7 @@ $('pumpOff').onclick = () => setPump(false);
 
 // ---------------------------------------------------------------- settings sub tabs: Pump | Sensors | Network | General
 const SLIDERS = ['ledDayPercent', 'ledNightPercent'];                 // shown as a slider
+const SELECTS = { batteryType: [['0', 'LiPo / Li-ion'], ['1', 'LiFePO4'], ['2', 'Custom']] };       // settings shown as a drop down: value and label
 const SETTING_GROUPS = ['pump', 'sensors', 'battery', 'rgb', 'network', 'general'];
 function showSettingsGroup(group) {
   for (const g of SETTING_GROUPS) $('group-' + g).classList.toggle('hidden', g !== group);
@@ -1606,11 +1619,14 @@ function buildSettingsForm() {
     const label = document.createElement('div'); label.className = 'name'; label.textContent = name;
     const help = document.createElement('div'); help.className = 'help'; help.textContent = LANG === 'es' && ES_SETTINGS[name] ? ES_SETTINGS[name] : p.description;
     const field = document.createElement('div'); field.className = 'field';
-    const input = document.createElement('input');
-    input.type = SLIDERS.includes(name) ? 'range' : 'number'; input.step = '1'; input.min = p.minimum; input.max = p.maximum;
+    const options = SELECTS[name];
+    const input = document.createElement(options ? 'select' : 'input');
+    if (options) for (const [value, text] of options) { const o = document.createElement('option'); o.value = value; o.textContent = tr(text); input.append(o); }
+    if (!options) { input.type = SLIDERS.includes(name) ? 'range' : 'number'; input.step = '1'; input.min = p.minimum; input.max = p.maximum; }
     const range = document.createElement('span'); range.className = 'range';
     range.textContent = tr('{0} to {1}, default {2}', p.minimum, p.maximum, p.default);
     input.oninput = () => { if (input.type === 'range') range.textContent = input.value + ' %'; updateSettingsButtons(); };
+    if (options) { input.onchange = () => { applyBatteryType(); updateSettingsButtons(); }; range.textContent = ''; }
     if (input.type === 'range') input.style.width = '14em';
     field.append(input, range);
     const why = document.createElement('div'); why.className = 'why hidden';
@@ -1633,9 +1649,17 @@ function fillSettingsForm(force) {
     f.original = S.settings[name];
   }
   fillDisabledValues();
+  applyBatteryType();
   syncLogRest();
   renderPumpAuto();
   updateSettingsButtons();
+}
+
+// The six voltages of the Custom battery are only shown when the type is Custom.
+function applyBatteryType() {
+  if (!fields.batteryType) return;
+  const custom = fields.batteryType.input.value === '2';
+  for (const name of Object.keys(fields)) if (name.startsWith('batteryCustomMv')) fields[name].row.classList.toggle('hidden', !custom);
 }
 
 function changedSettings() {
@@ -1655,8 +1679,14 @@ function updateSettingsButtons() {
   $('settingsRevert').disabled = !any;
 }
 
+const BATTERY_CURVE = ['batteryCustomMv100', 'batteryCustomMv75', 'batteryCustomMv50', 'batteryCustomMv25', 'batteryCustomMv5', 'batteryCustomMv0'];
+
 function checkLocally(changes) {
   const props = S.spec.components.schemas.Settings.properties;
+  if (BATTERY_CURVE.some(n => n in changes)) {                       // the six voltages must go down, whatever the type is
+    const volts = BATTERY_CURVE.map(n => (n in changes ? changes[n] : Number(fields[n].input.value)));
+    if (volts.some((v, i) => i > 0 && !(v < volts[i - 1]))) return tr('The six battery voltages must go down from 100 % to 0 %.');
+  }
   for (const name of Object.keys(changes)) {
     const p = props[name], v = changes[name];
     if (!Number.isInteger(v)) return tr('{0} must be a whole number.', name);

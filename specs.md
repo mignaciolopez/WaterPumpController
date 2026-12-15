@@ -284,6 +284,14 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **And** the RGB tab is shown only when `GET /api/v1/info` says `features.led`
 **So that** the LED does not light the room at night and a problem is still seen
 
+### BR-025: Battery type
+**Given** a device with a battery
+**When** the owner picks the type in Settings > Battery (drop down, setting `batteryType`)
+**Then** the percent comes from that type's curve: LiPo / Li-ion (the curve of BR-010), LiFePO4 (3.60 V = 100 %, 3.33 = 75, 3.30 = 50, 3.25 = 25, 3.10 = 5, 2.80 = 0) or Custom
+**And** Custom uses the six settings `batteryCustomMv100`, `75`, `50`, `25`, `5` and `0` (millivolts at those percents, straight lines between them), which must go down from 100 % to 0 %; the page shows them only for Custom, and a curve that does not go down is refused (`INVALID_VALUE`)
+**And** `batterySamples` (1..64, default 16) sets how many ADC samples each measurement averages
+**So that** a LiFePO4 cell, or any other single cell, shows a sensible percent; the "no battery" window (below 2.0 V, above 4.8 V) and the thresholds do not change
+
 ### BR-007: Sensor node lost
 **Given** a pump board with a sensor node address
 **When** no fresh data arrives for `remoteTimeoutActiveS` seconds (pump on, once an answer has come in since it went on) or `remoteTimeoutIdleS` seconds (pump off)
@@ -309,7 +317,7 @@ state of the equipment from a phone, and change the behaviour without climbing t
 **Given** a battery reading (the measured voltage times the divider ratio plus `batteryCalibrationMv`)
 **When** the voltage is below 2.0 V or above 4.8 V (a pin left floating reads high)
 **Then** the status is `none` (no battery connected) and there is no percent
-**And** otherwise the percent comes from the Li-ion curve (4.20 V = 100 %, 3.95 = 75, 3.80 = 50, 3.70 = 25, 3.50 = 5, 3.30 = 0)
+**And** otherwise the percent comes from the curve of `batteryType` (BR-025): LiPo (4.20 V = 100 %, 3.95 = 75, 3.80 = 50, 3.70 = 25, 3.50 = 5, 3.30 = 0), LiFePO4 or Custom
 **And** the status is `critical` at or below `batteryCriticalPercent`, `low` at or below `batteryLowPercent`, else `ok`; `unknown` before the first reading
 **And** `batteryCriticalPercent` must stay below `batteryLowPercent`
 
@@ -398,7 +406,7 @@ full table is in the README.
 ## 5. API Contract
 
 Full detail: [docs/rest-api.md](docs/rest-api.md), [docs/protocol.md](docs/protocol.md) and the device's own `/api/v1/openapi.json`
-(copy: [docs/openapi.json](docs/openapi.json)). Writes need `Content-Type: application/json` and a body of at most 1024 bytes. Errors are
+(copy: [docs/openapi.json](docs/openapi.json)). Writes need `Content-Type: application/json` and a body of at most 1536 bytes. Errors are
 `{"ok":false,"err":"<CODE>"}`.
 
 ### GET /api/v1/state
@@ -487,7 +495,7 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 - ❌ HTTPS and certificates (the connection is plain HTTP; the device stays on a trusted network)
 - ❌ Several users, roles or password recovery other than erasing the flash
 - ❌ MQTT, cloud services, a phone app or push notifications
-- ❌ Detecting that the battery is charging (a charger signal would be needed), or battery types other than a 1S Li-ion cell
+- ❌ Detecting that the battery is charging (a charger signal would be needed), or batteries of more than one cell (the type of the single cell is the setting `batteryType`, BR-025)
 - ❌ Daylight saving time (the time zone is a fixed offset in whole hours)
 - ❌ More than one tank or one pump per board
 - ❌ Measuring the pump's current or detecting a dry-running pump from it
@@ -562,7 +570,7 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 
 ### DEC-014: Battery
 **Date:** 12/03/2026
-**Decision:** A 1S Li-ion cell measured on an ADC1 pin through a 2:1 divider, percent from a curve, shown on the node's own page, no charging detection, GPIO 2 on the SuperMini (moved to GPIO 1: see DEC-020) and GPIO 34 on the DevKit V1
+**Decision:** A 1S Li-ion cell (other cell types were added later, DEC-027) measured on an ADC1 pin through a 2:1 divider, percent from a curve, shown on the node's own page, no charging detection, GPIO 2 on the SuperMini (moved to GPIO 1: see DEC-020) and GPIO 34 on the DevKit V1
 **Rationale:** The simplest measurement that needs no extra chip; charging detection needs a wire from the charger (commit e99e2d9)
 
 ### DEC-015: Bounded answers
@@ -619,3 +627,8 @@ Every command gets exactly one response with the same `id`: `{"id":3,"ok":true}`
 **Date:** 12/06/2026
 **Decision:** Two settings (`ledDayPercent`, `ledNightPercent`), no separate night hours for the LED and no gamma curve: the PWM level is scaled linearly. A fault in red keeps the day brightness (full when that is 0)
 **Rationale:** The hardware already dims the three colours with 8-bit PWM, so brightness needs no new hardware. One set of night hours is easier to understand; a fault must not disappear because a night setting is low
+
+### DEC-027: Battery curves are six voltages at fixed percents
+**Date:** 12/15/2026
+**Decision:** Every battery type is six voltages at 100, 75, 50, 25, 5 and 0 %, with straight lines between them; LiPo and LiFePO4 are built in and Custom is six settings. The LiFePO4 values are typical resting voltages, not measured on the owner's cell. The number of ADC samples became the setting `batterySamples`. The REST body and WebSocket message limits grew to 1536 bytes and a settings command to 64 values for the larger settings list
+**Rationale:** One shape for all types keeps the code and the page simple; a cell with a very flat curve (LiFePO4) only needs different numbers. A free list of points (voltage and percent) would need twice the settings

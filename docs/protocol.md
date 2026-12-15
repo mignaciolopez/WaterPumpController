@@ -21,7 +21,7 @@ The first key tells you what a message is.
 - A command with a missing or invalid `id` gets `{"id":null,"ok":false,"err":"BAD_REQUEST"}`.
 - Events are pushed to every connected client. They carry no timestamp; times inside `data` are Unix seconds (UTC).
 - Field names are camelCase. Unknown extra fields in a command are ignored.
-- Maximum message size: **1024 bytes**. Larger messages get `BAD_REQUEST`.
+- Maximum message size: **1536 bytes**. Larger messages get `BAD_REQUEST`.
 
 ## Commands
 
@@ -176,6 +176,14 @@ Same data object as the `settings.get` response.
 | `maxReconnects` | 10 | 1..100 | Failed reconnect rounds in a row before the board restarts. |
 | `batteryCalibrationMv` | 0 | -500..500 | Millivolts added to the measured battery voltage, to make it match a multimeter. |
 | `batteryReadS` | 10 | 1..3600 | Seconds between battery measurements (each is the average of several samples). |
+| `batterySamples` | 16 | 1..64 | ADC samples averaged in each battery measurement (more = steadier, a little slower). |
+| `batteryType` | 0 | 0..2 | The kind of cell: 0 = LiPo / Li-ion (4.20 V full, 3.30 V empty), 1 = LiFePO4 (3.60 V full, 2.80 V empty), 2 = Custom (the six batteryCustomMv settings). |
+| `batteryCustomMv100` | 4200 | 1000..5000 | Custom battery: the voltage in mV at 100 %. Each of the six voltages must be lower than the one before. |
+| `batteryCustomMv75` | 3950 | 1000..5000 | Custom battery: the voltage in mV at 75 %. Lower than the one at 100 %. |
+| `batteryCustomMv50` | 3800 | 1000..5000 | Custom battery: the voltage in mV at 50 %. Lower than the one at 75 %. |
+| `batteryCustomMv25` | 3700 | 1000..5000 | Custom battery: the voltage in mV at 25 %. Lower than the one at 50 %. |
+| `batteryCustomMv5` | 3500 | 1000..5000 | Custom battery: the voltage in mV at 5 %. Lower than the one at 25 %. |
+| `batteryCustomMv0` | 3300 | 1000..5000 | Custom battery: the voltage in mV at 0 % (empty). Lower than the one at 5 %. |
 | `batteryLowPercent` | 20 | 2..99 | A battery at or below this percent is low. Must stay above batteryCriticalPercent. |
 | `batteryCriticalPercent` | 10 | 1..98 | A battery at or below this percent is critical. Must stay below batteryLowPercent. |
 | `cpuMhz` | 0 | 0..240 | CPU speed in MHz, applied at the next restart: 0 = the device's default, 80, 160 or 240 (ESP32-C3: 80 or 160). Lower uses less power. |
@@ -207,7 +215,7 @@ Rules between settings: `criticalLevelCm < minLevelCm < heightCm`, each poll bel
 ## Clients and connections
 A client's id in the device log and in `WS #<n>` lines is its socket number; it has no meaning for clients. The
 device serves at most 6 connections at once (REST and WebSocket together); when more arrive, the one idle the
-longest is dropped. Messages are limited to 1024 bytes: a larger message closes the connection.
+longest is dropped. Messages are limited to 1536 bytes: a larger message closes the connection.
 
 ## Trying it from Windows
 `tools/ws-check.ps1` connects to `/ws/v1`, sends `state.get` and `settings.get`, and prints every message the

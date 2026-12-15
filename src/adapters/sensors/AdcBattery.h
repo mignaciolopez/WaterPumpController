@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 
 #include "core/ports/IBatteryMeter.h"
@@ -15,10 +16,14 @@ namespace CE::Adapters
         AdcBattery(uint8_t pin, float dividerRatio);
 
         void Begin();
+
+        /// How many ADC samples each reading averages (the setting batterySamples). Safe to call from any task.
+        void SetSamples(const int samples) { _samples = samples < 1 ? 1 : samples; }
         bool ReadMv(int32_t& mv) override;
 
     private:
         uint8_t _pin;
         float _ratio;
+        std::atomic<int> _samples{16};
     };
 }

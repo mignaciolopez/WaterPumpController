@@ -71,6 +71,84 @@ namespace
         EXPECT_EQ(EvaluateBattery(3800, settings).status, BatteryStatus::Low);        // 50 % is low now
     }
 
+    TEST(BatteryTypeTest, LiPoIsTheDefaultAndKeepsTheCurveItAlwaysHad)
+    {
+        const Settings settings;
+        EXPECT_EQ(settings.batteryType, BatteryType::LiPo);
+        EXPECT_EQ(EvaluateBattery(3800, settings).percent, 50);
+        EXPECT_EQ(EvaluateBattery(4200, settings).percent, 100);
+        EXPECT_EQ(EvaluateBattery(3300, settings).percent, 0);
+    }
+
+    TEST(BatteryTypeTest, LiFePO4UsesItsOwnFlatCurve)
+    {
+        Settings settings;
+        settings.batteryType = BatteryType::LiFePO4;
+        EXPECT_EQ(BatteryPercent(3600, CurveFor(settings)), 100);
+        EXPECT_EQ(BatteryPercent(3330, CurveFor(settings)), 75);
+        EXPECT_EQ(BatteryPercent(3300, CurveFor(settings)), 50);
+        EXPECT_EQ(BatteryPercent(3250, CurveFor(settings)), 25);
+        EXPECT_EQ(BatteryPercent(3100, CurveFor(settings)), 5);
+        EXPECT_EQ(BatteryPercent(2800, CurveFor(settings)), 0);
+        EXPECT_EQ(EvaluateBattery(3300, settings).percent, 50);     // a LiPo cell at 3.30 V is empty; a LiFePO4 one is half full
+        EXPECT_EQ(EvaluateBattery(3700, settings).percent, 100);
+        EXPECT_EQ(EvaluateBattery(2700, settings).percent, 0);
+    }
+
+    TEST(BatteryTypeTest, TheCustomCurveIsTheSixVoltagesOfTheSettings)
+    {
+        Settings settings;
+        settings.batteryType = BatteryType::Custom;
+        settings.batteryCustomMv100 = 12600;                       // not a cell voltage: any six falling numbers are a curve
+        settings.batteryCustomMv75 = 12000;
+        settings.batteryCustomMv50 = 11500;
+        settings.batteryCustomMv25 = 11000;
+        settings.batteryCustomMv5 = 10500;
+        settings.batteryCustomMv0 = 10000;
+        const BatteryCurve curve = CurveFor(settings);
+        EXPECT_EQ(BatteryPercent(12600, curve), 100);
+        EXPECT_EQ(BatteryPercent(11500, curve), 50);
+        EXPECT_EQ(BatteryPercent(10000, curve), 0);
+        EXPECT_EQ(BatteryPercent(11750, curve), 63);               // halfway between 75 and 50 (62.5)
+    }
+
+    TEST(BatteryTypeTest, TheDefaultCustomCurveIsTheLiPoOne)
+    {
+        Settings custom;
+        custom.batteryType = BatteryType::Custom;
+        const Settings lipo;
+        for (int32_t mv = 3200; mv <= 4300; mv += 25)
+            EXPECT_EQ(EvaluateBattery(mv, custom).percent, EvaluateBattery(mv, lipo).percent) << mv;
+    }
+
+    TEST(BatteryTypeTest, ACurveThatDoesNotGoDownIsRefusedAndNothingChanges)
+    {
+        Settings settings;
+        const SettingUpdate lower[] = {{"batteryCustomMv50", 3900}};     // still below the 75 % voltage (3950)
+        EXPECT_EQ(SetSettings(settings, lower, 1), SettingResult::Ok);
+
+        const SettingUpdate bad[] = {{"batteryCustomMv25", 3950}};       // not below the 50 % voltage (3900)
+        EXPECT_NE(SetSettings(settings, bad, 1), SettingResult::Ok);
+        EXPECT_EQ(settings.batteryCustomMv25, 3700);
+
+        const SettingUpdate together[] = {{"batteryCustomMv50", 3600}, {"batteryCustomMv25", 3550}};   // both at once: falling again
+        EXPECT_EQ(SetSettings(settings, together, 2), SettingResult::Ok);
+    }
+
+    TEST(BatteryTypeTest, TheTypeAndTheSamplesHaveTheirRanges)
+    {
+        Settings settings;
+        EXPECT_EQ(settings.batterySamples, 16);
+        const SettingUpdate okay[] = {{"batteryType", 2}, {"batterySamples", 64}};
+        EXPECT_EQ(SetSettings(settings, okay, 2), SettingResult::Ok);
+        const SettingUpdate type[] = {{"batteryType", 3}};
+        EXPECT_NE(SetSettings(settings, type, 1), SettingResult::Ok);
+        const SettingUpdate none[] = {{"batterySamples", 0}};
+        EXPECT_NE(SetSettings(settings, none, 1), SettingResult::Ok);
+        const SettingUpdate many[] = {{"batterySamples", 65}};
+        EXPECT_NE(SetSettings(settings, many, 1), SettingResult::Ok);
+    }
+
     TEST(EvaluateBatteryTest, TheCalibrationIsAddedToTheReading)
     {
         Settings settings;

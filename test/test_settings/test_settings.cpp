@@ -52,6 +52,28 @@ TEST(SettingsTest, NegativeValuesAreAllowedWhereTheRangeAllowsThem)
     EXPECT_EQ(SetSetting(s, "medianWindow", -1), SettingResult::OutOfRange);
 }
 
+TEST(SettingsTest, EverySettingSurvivesARestartTheRgbAndBatteryOnesToo)
+{
+    // What the owner saved is read back after a reboot or a power cut: every field of the table goes to the store and comes back.
+    Fakes::FakeStore store;
+    Settings saved;
+    ASSERT_EQ(SetSetting(saved, "ledDayPercent", 55), SettingResult::Ok);
+    ASSERT_EQ(SetSetting(saved, "ledNightPercent", 0), SettingResult::Ok);
+    ASSERT_EQ(SetSetting(saved, "batteryType", 1), SettingResult::Ok);
+    ASSERT_EQ(SetSetting(saved, "batterySamples", 40), SettingResult::Ok);
+    ASSERT_TRUE(SaveSettings(store, saved));
+
+    Settings loaded;
+    LoadSettings(store, loaded);
+    EXPECT_EQ(loaded.ledDayPercent, 55);
+    EXPECT_EQ(loaded.ledNightPercent, 0);
+    EXPECT_EQ(loaded.batteryType, 1);
+    EXPECT_EQ(loaded.batterySamples, 40);
+
+    for (size_t i = 0; i < SettingFieldCount(); ++i)                    // and nothing else was lost on the way
+        EXPECT_EQ(loaded.*(SettingFieldAt(i).member), saved.*(SettingFieldAt(i).member)) << SettingFieldAt(i).name;
+}
+
 TEST(SettingsTest, NegativeValuesRoundTripThroughTheStore)
 {
     Fakes::FakeStore store;

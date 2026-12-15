@@ -95,7 +95,7 @@ device sends no CORS headers.
 `GET /api/v1/openapi.json` (`adapters/codec/OpenApi.cpp`) is built from the firmware's own tables (settings, error codes,
 pump modes). Adding or changing an endpoint, a state field or a setting means updating the description in the same change;
 `test_openapi` checks it against the tables (every endpoint is described there) and its size, and `docs/openapi.json` must be regenerated (see `docs/rest-api.md`). The firmware does not build the document: it embeds the committed `docs/openapi.json` compressed (`scripts/build_info.py`), so that
-file must be regenerated before building a firmware after the API changed. (The test limits the generator to 48 KB: it is only run by the tests, and the firmware carries the document compressed.)
+file must be regenerated before building a firmware after the API changed. (The test limits the generator to 64 KB: it is only run by the tests, and the firmware carries the document compressed.)
 
 ## Protocol (versioned JSON)
 Full specification lives in `docs/protocol.md`.
@@ -145,7 +145,8 @@ Full specification lives in `docs/protocol.md`.
   is capped at about 6 KB): a long-running device has the memory, but not in one big block
 - Catch `std::bad_alloc` where a large answer is built inside an HTTP handler, and answer 503 instead of aborting
 - When adding a route, count the routes: `HttpServer`'s `max_uri_handlers` must stay above them (too few and the server does not start)
-- When adding a setting, keep the settings table under `Command::kMaxSettingValues` and update the OpenAPI description, the Spanish texts
+- When adding a setting, keep the settings table under `Command::kMaxSettingValues` (64), the full settings object under `RestCodec::kMaxBodyBytes` and
+  `CodecV1::kMaxMessageBytes` (1536; the tests check all three), and update the OpenAPI description, the Spanish texts
   and the docs in the same change
 
 ### ASK FIRST:
@@ -203,7 +204,7 @@ Full specification lives in `docs/protocol.md`.
 - The same table drives validation, persistence and the protocol
 - Invalid values are rejected with `INVALID_VALUE`; the previous value is kept
 - Rules between settings are checked together (`criticalLevelCm < minLevelCm < heightCm`, each poll below its own timeout, each active delay at or below its idle one,
-  `batteryCriticalPercent < batteryLowPercent`)
+  `batteryCriticalPercent < batteryLowPercent`, the six `batteryCustomMv*` voltages going down from 100 % to 0 %)
 
 ## Migration Plan (completed)
 1. Add `[env:native]`, `core/ports`, fakes, and `PumpController` with tests

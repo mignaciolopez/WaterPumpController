@@ -298,6 +298,7 @@ namespace CE::App
         _xkcReadMs = Core::PaceMs(active, settings.xkcReadIdleS, settings.xkcReadActiveS);
         _weatherDelayMs = static_cast<uint32_t>(settings.weatherDelayS) * 1000;
         _batteryDelayMs = static_cast<uint32_t>(settings.batteryReadS) * 1000;
+        if (_battery) _battery->SetSamples(settings.batterySamples);
         _networkDelayMs = static_cast<uint32_t>(settings.watchdogDelayS) * 1000;
         if (_remoteSensors)
         {

@@ -45,6 +45,14 @@ namespace CE::Core
             {"maxReconnects",            &Settings::maxReconnects,              1,   100,  "Failed reconnect rounds in a row before the board restarts."},
             {"batteryCalibrationMv",     &Settings::batteryCalibrationMv,       -500, 500, "Millivolts added to the measured battery voltage, to make it match a multimeter."},
             {"batteryReadS",             &Settings::batteryReadS,               1,   3600, "Seconds between battery measurements (each is the average of several samples)."},
+            {"batterySamples",           &Settings::batterySamples,             1,   64,   "ADC samples averaged in each battery measurement (more = steadier, a little slower)."},
+            {"batteryType",              &Settings::batteryType,                0,   2,    "The kind of cell: 0 = LiPo / Li-ion (4.20 V full, 3.30 V empty), 1 = LiFePO4 (3.60 V full, 2.80 V empty), 2 = Custom (the six batteryCustomMv settings)."},
+            {"batteryCustomMv100",       &Settings::batteryCustomMv100,         1000, 5000, "Custom battery: the voltage in mV at 100 %. Each of the six voltages must be lower than the one before."},
+            {"batteryCustomMv75",        &Settings::batteryCustomMv75,          1000, 5000, "Custom battery: the voltage in mV at 75 %. Lower than the one at 100 %."},
+            {"batteryCustomMv50",        &Settings::batteryCustomMv50,          1000, 5000, "Custom battery: the voltage in mV at 50 %. Lower than the one at 75 %."},
+            {"batteryCustomMv25",        &Settings::batteryCustomMv25,          1000, 5000, "Custom battery: the voltage in mV at 25 %. Lower than the one at 50 %."},
+            {"batteryCustomMv5",         &Settings::batteryCustomMv5,           1000, 5000, "Custom battery: the voltage in mV at 5 %. Lower than the one at 25 %."},
+            {"batteryCustomMv0",         &Settings::batteryCustomMv0,           1000, 5000, "Custom battery: the voltage in mV at 0 % (empty). Lower than the one at 5 %."},
             {"batteryLowPercent",        &Settings::batteryLowPercent,          2,   99,   "A battery at or below this percent is low. Must stay above batteryCriticalPercent."},
             {"batteryCriticalPercent",   &Settings::batteryCriticalPercent,     1,   98,   "A battery at or below this percent is critical. Must stay below batteryLowPercent."},
             {"cpuMhz",                   &Settings::cpuMhz,                     0,   240,  "CPU speed in MHz, applied at the next restart: 0 = the device's default, 80, 160 or 240 (ESP32-C3: 80 or 160). Lower uses less power."},
@@ -100,6 +108,9 @@ namespace CE::Core
                settings.radarDelayActiveS <= settings.radarDelayIdleS &&
                settings.xkcReadActiveS <= settings.xkcReadIdleS &&
                settings.batteryCriticalPercent < settings.batteryLowPercent &&
+               settings.batteryCustomMv100 > settings.batteryCustomMv75 && settings.batteryCustomMv75 > settings.batteryCustomMv50 &&
+               settings.batteryCustomMv50 > settings.batteryCustomMv25 && settings.batteryCustomMv25 > settings.batteryCustomMv5 &&
+               settings.batteryCustomMv5 > settings.batteryCustomMv0 &&
                (settings.cpuMhz == 0 || settings.cpuMhz == 80 || settings.cpuMhz == 160 || settings.cpuMhz == 240) &&
                (settings.pumpMode != PumpDrive::XkcAndLevel || (settings.xkcLowCm > 0 && settings.xkcLowCm < settings.xkcHighCm));
     }

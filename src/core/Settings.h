@@ -19,6 +19,14 @@ namespace CE::Core
         constexpr int32_t XkcAndLevel = 3;   // the XKC sensors and the level work together (either stops it, either starts it by day); the level alone while the XKC sensors are unavailable
     }
 
+    /// Which cell the battery is (the setting batteryType): the voltage that means 100 %, 75 %, 50 %, 25 %, 5 % and 0 % (see Battery.h).
+    namespace BatteryType
+    {
+        constexpr int32_t LiPo = 0;          // a 1S Li-ion or LiPo cell: 4.20 V full, 3.30 V empty
+        constexpr int32_t LiFePO4 = 1;       // a 1S LiFePO4 cell: about 3.60 V full, 2.80 V empty, very flat in between
+        constexpr int32_t Custom = 2;        // the six voltages of the settings batteryCustomMv100 ... batteryCustomMv0
+    }
+
     /// All user-tunable settings. Every field is described once in kSettingFields (Settings.cpp),
     /// which drives validation, persistence and (later) the network protocol.
     struct Settings
@@ -78,6 +86,14 @@ namespace CE::Core
         // The battery (only on a device whose profile has one)
         int32_t batteryCalibrationMv     = 0;    // added to the measured voltage, to match a multimeter
         int32_t batteryReadS             = 10;   // seconds between measurements
+        int32_t batterySamples           = 16;   // ADC samples averaged in each measurement
+        int32_t batteryType              = 0;    // see BatteryType: 0 LiPo, 1 LiFePO4, 2 Custom
+        int32_t batteryCustomMv100       = 4200; // Custom: the voltage (mV) at 100 %, 75 %, 50 %, 25 %, 5 % and 0 %; each lower than the one before
+        int32_t batteryCustomMv75        = 3950;
+        int32_t batteryCustomMv50        = 3800;
+        int32_t batteryCustomMv25        = 3700;
+        int32_t batteryCustomMv5         = 3500;
+        int32_t batteryCustomMv0         = 3300;
         int32_t batteryLowPercent        = 20;   // at or below: a low battery
         int32_t batteryCriticalPercent   = 10;   // at or below: a critical battery (must be below the low one)
 

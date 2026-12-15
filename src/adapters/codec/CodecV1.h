@@ -14,7 +14,7 @@
 namespace CE::Adapters::CodecV1
 {
     /// Larger messages are rejected as BAD_REQUEST.
-    constexpr size_t kMaxMessageBytes = 1024;
+    constexpr size_t kMaxMessageBytes = 1536;
 
     struct DecodeResult
     {

@@ -98,7 +98,7 @@ namespace CE::Core
     {
         // Room for every setting plus some to grow (a client may send all of them back at once).
         // test_settings fails when the settings outgrow it.
-        static constexpr size_t kMaxSettingValues = 48;
+        static constexpr size_t kMaxSettingValues = 64;
         static constexpr int32_t kNoId = -1;
 
         CommandType  type = CommandType::StateGet;
