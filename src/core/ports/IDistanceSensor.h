@@ -29,15 +29,15 @@ namespace CE::Core
         virtual ~IDistanceSensor() = default;
 
         /// The device's own name, used in its log lines.
-        virtual const char* Name() const = 0;
+        [[nodiscard]] virtual const char* Name() const = 0;
 
         /// Takes one measurement.
         virtual DistanceReading Read() = 0;
 
         /// The closest distance the sensor can measure (its blind zone ends here).
-        virtual float MinDistanceCm() const = 0;
+        [[nodiscard]] virtual float MinDistanceCm() const = 0;
 
         /// The farthest distance the sensor can measure.
-        virtual float MaxDistanceCm() const = 0;
+        [[nodiscard]] virtual float MaxDistanceCm() const = 0;
     };
 }

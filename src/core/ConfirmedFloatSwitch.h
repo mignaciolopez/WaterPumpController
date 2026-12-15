@@ -24,21 +24,21 @@ namespace CE::Core
 
         void Update(uint32_t nowMs);
 
-        const char* Name() const override { return _raw.Name(); }
-        bool IsKnown() const override { return _accepted.has_value(); }
+        [[nodiscard]] const char* Name() const override { return _raw.Name(); }
+        [[nodiscard]] bool IsKnown() const override { return _accepted.has_value(); }
 
         /// The confirmed state is "no water", but the sensor reads water now and is waiting out the confirmation time.
-        bool IsWaterApproaching() const override
+        [[nodiscard]] bool IsWaterApproaching() const override
         {
             return _accepted.has_value() && !*_accepted && _candidate.has_value() && *_candidate;
         }
         /// The confirmed state is "water", but the sensor reads no water now and is waiting out the confirmation time.
-        bool IsWaterLeaving() const override
+        [[nodiscard]] bool IsWaterLeaving() const override
         {
             return _accepted.has_value() && *_accepted && _candidate.has_value() && !*_candidate;
         }
 
-        bool IsDetectingWater() const override { return _accepted.has_value() ? *_accepted : _raw.IsDetectingWater(); }
+        [[nodiscard]] bool IsDetectingWater() const override { return _accepted.has_value() ? *_accepted : _raw.IsDetectingWater(); }
 
     private:
         void LogMessage(const char* text) const;

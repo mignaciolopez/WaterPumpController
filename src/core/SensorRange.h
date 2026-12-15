@@ -11,7 +11,7 @@ namespace CE::Core
         float minDistanceCm = 0.0f;
         float maxDistanceCm = 0.0f;
 
-        bool IsKnown() const { return maxDistanceCm > 0.0f; }
+        [[nodiscard]] bool IsKnown() const { return maxDistanceCm > 0.0f; }
         bool operator==(const SensorRange& other) const { return minDistanceCm == other.minDistanceCm && maxDistanceCm == other.maxDistanceCm; }
     };
 }

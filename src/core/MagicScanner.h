@@ -28,7 +28,7 @@ namespace CE::Core
             _tail = window.size() > keep ? window.substr(window.size() - keep) : window;
         }
 
-        bool Found() const { return _found; }
+        [[nodiscard]] bool Found() const { return _found; }
 
     private:
         std::string _magic;

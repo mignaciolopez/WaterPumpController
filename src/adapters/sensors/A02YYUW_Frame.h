@@ -18,7 +18,7 @@ namespace CE::Adapters
         void Reset() { _count = 0; }
 
         /// Frames that had a header but a wrong checksum (noise, a wrong baud rate, or a module in another mode).
-        uint32_t BadFrames() const { return _bad; }
+        [[nodiscard]] uint32_t BadFrames() const { return _bad; }
 
     private:
         static constexpr uint8_t kHeader = 0xFF;

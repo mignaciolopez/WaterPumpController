@@ -68,9 +68,9 @@ namespace CE::App
     class NoRelay final : public Core::ISwitch
     {
     public:
-        const char* Name() const override { return "none"; }
+        [[nodiscard]] const char* Name() const override { return "none"; }
         void Set(bool) override {}
-        bool IsOn() const override { return false; }
+        [[nodiscard]] bool IsOn() const override { return false; }
     };
 
     /// The application logic of one tank with one pump: wires the core pieces together and turns
@@ -94,10 +94,10 @@ namespace CE::App
 
         /// The battery of this device: whether it measures one, and a reading (the voltage before the calibration).
         void SetBatteryPresent(const bool present) { _hasBattery = present; }
-        bool HasBattery() const { return _hasBattery; }
+        [[nodiscard]] bool HasBattery() const { return _hasBattery; }
         void OnBattery(int32_t rawMv);
         /// The battery as the settings see it now (thresholds and calibration included).
-        Core::BatteryState Battery() const;
+        [[nodiscard]] Core::BatteryState Battery() const;
 
         /// Whether this device has a weather sensor. Without one, no weather is published or reported.
         void SetWeatherSensorPresent(const bool present)
@@ -106,10 +106,10 @@ namespace CE::App
             ++_revision;
         }
         /// A weather reading exists: this device has the sensor, or the sensor node it takes data from does.
-        bool HasWeatherSensor() const { return _hasWeatherSensor || (_remoteActive && _remoteHasWeather); }
-        bool HasLocalWeatherSensor() const { return _hasWeatherSensor; }
-        const Core::WeatherSample& GetWeather() const { return _weather; }
-        const Core::WeatherSample* WeatherOrNull() const { return HasWeatherSensor() ? &_weather : nullptr; }
+        [[nodiscard]] bool HasWeatherSensor() const { return _hasWeatherSensor || (_remoteActive && _remoteHasWeather); }
+        [[nodiscard]] bool HasLocalWeatherSensor() const { return _hasWeatherSensor; }
+        [[nodiscard]] const Core::WeatherSample& GetWeather() const { return _weather; }
+        [[nodiscard]] const Core::WeatherSample* WeatherOrNull() const { return HasWeatherSensor() ? &_weather : nullptr; }
 
         /// The sensor node this device takes sensor data from, and the two XKC switches that read it. Nothing is used until
         /// SetRemoteActive(true): that is when an address is set. A sensor the device has itself is never replaced.
@@ -124,21 +124,21 @@ namespace CE::App
         /// Where the sensor node's settings are kept. The copy kept in flash from an earlier run is taken in (it is used, as old, until the node
         /// has been asked), and every copy read from the node is kept in flash and announced to the clients (`remote.settings`).
         void SetRemoteSettings(Core::RemoteSettings* settings);
-        bool RemoteActive() const { return _remoteActive; }
+        [[nodiscard]] bool RemoteActive() const { return _remoteActive; }
 
         /// The XKC sensors as clients see them: only the ones that exist (here, or on the sensor node once it has said so).
-        Core::XkcState Xkc() const;
-        bool HasLocalXkc() const { return _localXkcLow != nullptr || _localXkcHigh != nullptr; }
-        bool PumpSensorsPresent() const { return _xkcLow != nullptr && _xkcHigh != nullptr; }
+        [[nodiscard]] Core::XkcState Xkc() const;
+        [[nodiscard]] bool HasLocalXkc() const { return _localXkcLow != nullptr || _localXkcHigh != nullptr; }
+        [[nodiscard]] bool PumpSensorsPresent() const { return _xkcLow != nullptr && _xkcHigh != nullptr; }
 
         /// A value this device takes from the sensor node is missing: the node's level, weather or XKC states have no data
         /// (not answered yet, answered without it, or the answer is too old).
-        bool RemoteDataMissing() const;
+        [[nodiscard]] bool RemoteDataMissing() const;
 
         /// Seconds the level has been missing (see Tank::SetLevelMissingS), and whether that is long enough to be a sensor with no data.
-        bool LevelExpected() const { return HasLevelSensor(); }
+        [[nodiscard]] bool LevelExpected() const { return HasLevelSensor(); }
         void SetLevelMissingS(const uint32_t seconds) { _tank.SetLevelMissingS(seconds); }
-        bool LevelLost() const { return _tank.LevelLost(); }
+        [[nodiscard]] bool LevelLost() const { return _tank.LevelLost(); }
 
         /// Executes a command and answers `clientId` with a WebSocket protocol response.
         void OnCommand(uint32_t clientId, const Core::Command& command);
@@ -150,7 +150,7 @@ namespace CE::App
         /// Runs the pump and tank logic and broadcasts what changed.
         void Update();
 
-        const Core::Settings& GetSettings() const { return _settings; }
+        [[nodiscard]] const Core::Settings& GetSettings() const { return _settings; }
 
         /// Whether this device has a distance sensor. Without one, no level is published or reported.
         void SetLevelSensorPresent(const bool present)
@@ -159,14 +159,14 @@ namespace CE::App
             ++_revision;
         }
         /// A level exists: this device has the sensor, or the sensor node it takes data from does.
-        bool HasLevelSensor() const { return _hasLevelSensor || (_remoteActive && _remoteHasLevel); }
-        bool HasLocalLevelSensor() const { return _hasLevelSensor; }
+        [[nodiscard]] bool HasLevelSensor() const { return _hasLevelSensor || (_remoteActive && _remoteHasLevel); }
+        [[nodiscard]] bool HasLocalLevelSensor() const { return _hasLevelSensor; }
 
         /// The water level, from the local distance sensor or from the sensor node.
-        Core::LevelState Level() const;
+        [[nodiscard]] Core::LevelState Level() const;
 
         /// Whether this device has a pump (a relay).
-        bool HasPump() const { return _hasPump; }
+        [[nodiscard]] bool HasPump() const { return _hasPump; }
 
         /// What the distance sensor can measure; sent to clients with the state.
         void SetSensorRange(const Core::SensorRange& range)
@@ -175,20 +175,20 @@ namespace CE::App
             _tank.SetSensorRange(range);
             ++_revision;   // the cached state changed
         }
-        const Core::SensorRange& GetSensorRange() const { return _sensorRange; }
+        [[nodiscard]] const Core::SensorRange& GetSensorRange() const { return _sensorRange; }
         /// Switches the pump off now and keeps it off for `seconds` (before a firmware update).
         void LockoutPump(uint32_t seconds)
         {
             if (_hasPump) _pump.Lockout(seconds);
         }
 
-        const Core::PumpState& GetPumpState() const { return _pump.State(); }
-        bool HasLevel() const { return Level().valid; }
-        float LevelCm() const { return Level().cm; }
+        [[nodiscard]] const Core::PumpState& GetPumpState() const { return _pump.State(); }
+        [[nodiscard]] bool HasLevel() const { return Level().valid; }
+        [[nodiscard]] float LevelCm() const { return Level().cm; }
 
         /// Increases whenever the pump state, the level or the settings changed. Lets other tasks know
         /// when a cached copy of the state is out of date.
-        uint32_t Revision() const { return _revision; }
+        [[nodiscard]] uint32_t Revision() const { return _revision; }
 
     private:
         void PublishChanges();

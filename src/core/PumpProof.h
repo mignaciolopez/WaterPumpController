@@ -33,7 +33,7 @@ namespace CE::Core
             if (!_active) _haveBaseline = false;
         }
 
-        bool Active() const { return _active; }
+        [[nodiscard]] bool Active() const { return _active; }
 
     private:
         static int32_t Tenth(const float cm) { return static_cast<int32_t>(cm * 10.0f + (cm < 0 ? -0.5f : 0.5f)); }

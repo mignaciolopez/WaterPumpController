@@ -32,7 +32,7 @@ namespace CE::Core
     public:
         virtual ~IRule() = default;
 
-        virtual RuleAction Evaluate(const RuleContext& context) const = 0;
+        [[nodiscard]] virtual RuleAction Evaluate(const RuleContext& context) const = 0;
     };
 
     /// True when `hour` lies in the night window. The window may span midnight (e.g. 22 -> 8).
@@ -42,7 +42,7 @@ namespace CE::Core
     class LevelRule final : public IRule
     {
     public:
-        RuleAction Evaluate(const RuleContext& context) const override;
+        [[nodiscard]] RuleAction Evaluate(const RuleContext& context) const override;
     };
 
     /// At night, vetoes starting unless the level is at or below criticalLevelCm.
@@ -50,6 +50,6 @@ namespace CE::Core
     class NightRule final : public IRule
     {
     public:
-        RuleAction Evaluate(const RuleContext& context) const override;
+        [[nodiscard]] RuleAction Evaluate(const RuleContext& context) const override;
     };
 }

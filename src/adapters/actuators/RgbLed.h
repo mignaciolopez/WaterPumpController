@@ -55,7 +55,7 @@ namespace CE::Adapters
 
         /// 0..255..0 over `periodMs`: where a fade is at time `nowMs`.
         static uint8_t Triangle(uint32_t nowMs, uint32_t periodMs);
-        Mix MixOf(Core::LedColor color, uint8_t brightness) const;
+        [[nodiscard]] Mix MixOf(Core::LedColor color, uint8_t brightness) const;
         void Write(uint8_t pin, uint8_t channel, uint8_t level) const;
 
         uint8_t _red;

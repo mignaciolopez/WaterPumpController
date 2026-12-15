@@ -55,7 +55,7 @@ namespace CE::Core
             _startedMs = nowMs;
         }
 
-        bool Active() const { return _active; }
+        [[nodiscard]] bool Active() const { return _active; }
 
         /// `connectedToNew`: connected, and to the network that is being tried.
         Result Tick(uint32_t nowMs, bool connectedToNew)

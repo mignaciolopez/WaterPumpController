@@ -32,7 +32,7 @@ namespace CE::Core
             _on = holdMs != 0;
         }
 
-        bool Active(const uint32_t nowMs) const
+        [[nodiscard]] bool Active(const uint32_t nowMs) const
         {
             return _on && static_cast<int32_t>(_until.load() - nowMs) > 0;     // the subtraction survives the timer wrapping around
         }

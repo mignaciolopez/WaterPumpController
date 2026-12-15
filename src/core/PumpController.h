@@ -137,7 +137,7 @@ namespace CE::Core
         void SetSensorsEnabled(const bool enabled) { _sensorsEnabled = enabled; }
 
         /// Both XKC sensors exist and their states are known.
-        bool SensorsReady() const { return _low != nullptr && _high != nullptr && _low->IsKnown() && _high->IsKnown(); }
+        [[nodiscard]] bool SensorsReady() const { return _low != nullptr && _high != nullptr && _low->IsKnown() && _high->IsKnown(); }
 
         void SetConfig(const PumpConfig& config);
 
@@ -145,8 +145,8 @@ namespace CE::Core
         /// start is refused). It clears by itself.
         void SetLevelLost(const bool lost) { _levelLost = lost; }
 
-        const PumpState& State() const { return _state; }
-        PumpMode Mode() const;
+        [[nodiscard]] const PumpState& State() const { return _state; }
+        [[nodiscard]] PumpMode Mode() const;
 
     private:
         void Start(int64_t now);
@@ -162,8 +162,8 @@ namespace CE::Core
         IFloatSwitch* _high;    // may be nullptr
         bool _sensorsEnabled = true;
 
-        IFloatSwitch* Low() const { return _sensorsEnabled ? _low : nullptr; }
-        IFloatSwitch* High() const { return _sensorsEnabled ? _high : nullptr; }
+        [[nodiscard]] IFloatSwitch* Low() const { return _sensorsEnabled ? _low : nullptr; }
+        [[nodiscard]] IFloatSwitch* High() const { return _sensorsEnabled ? _high : nullptr; }
         IClock& _clock;
         IStore& _store;
         ILog& _log;

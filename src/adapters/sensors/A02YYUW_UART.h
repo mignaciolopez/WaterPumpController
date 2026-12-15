@@ -31,10 +31,10 @@ namespace CE::Adapters
         [[nodiscard]] bool Begin();
 
         /// NoEcho when no complete valid frame arrived since the last call.
-        const char* Name() const override { return "A02YYUW_UART"; }
+        [[nodiscard]] const char* Name() const override { return "A02YYUW_UART"; }
         Core::DistanceReading Read() override;
-        float MinDistanceCm() const override { return kMinDistanceCm; }
-        float MaxDistanceCm() const override { return kMaxDistanceCm; }
+        [[nodiscard]] float MinDistanceCm() const override { return kMinDistanceCm; }
+        [[nodiscard]] float MaxDistanceCm() const override { return kMaxDistanceCm; }
 
         static constexpr float kMinDistanceCm = 3.0f;
         static constexpr float kMaxDistanceCm = 450.0f;

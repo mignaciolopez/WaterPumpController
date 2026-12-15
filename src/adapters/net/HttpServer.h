@@ -31,7 +31,7 @@ namespace CE::Adapters
         /// Starts listening. Register the routes afterwards.
         [[nodiscard]] bool Begin();
 
-        httpd_handle_t Handle() const { return _handle; }
+        [[nodiscard]] httpd_handle_t Handle() const { return _handle; }
 
         /// Called in the server task whenever a connection closes (the file descriptor may be invalid).
         /// HttpServer closes the socket right after the handler returns (esp_http_server does not when a close
@@ -52,7 +52,7 @@ namespace CE::Adapters
 
         /// The login that protects the writes, the log and the updates. Without one nothing is allowed.
         void SetAuth(Core::Auth* auth) { _auth = auth; }
-        Core::Auth* Auth() const { return _auth; }
+        [[nodiscard]] Core::Auth* Auth() const { return _auth; }
 
         /// The session token of the request ("Authorization: Bearer <token>"), "" when it has none.
         static std::string BearerToken(httpd_req_t* req);

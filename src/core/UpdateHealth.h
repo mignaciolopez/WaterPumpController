@@ -53,7 +53,7 @@ namespace CE::Core
         HealthVerdict Tick(const HealthInputs& inputs);
 
         /// Seconds until the test would pass if nothing goes wrong (0 when it is over).
-        uint32_t SecondsLeft() const { return _elapsed >= _config.testSeconds ? 0 : _config.testSeconds - _elapsed; }
+        [[nodiscard]] uint32_t SecondsLeft() const { return _elapsed >= _config.testSeconds ? 0 : _config.testSeconds - _elapsed; }
 
     private:
         HealthConfig _config;

@@ -15,9 +15,9 @@ namespace CE::Adapters
         /// Configures the pin and makes sure the relay is off.
         void Begin();
 
-        const char* Name() const override { return "Relay"; }
+        [[nodiscard]] const char* Name() const override { return "Relay"; }
         void Set(bool on) override;
-        bool IsOn() const override;   // reads the pin: no remembered state
+        [[nodiscard]] bool IsOn() const override;   // reads the pin: no remembered state
 
     private:
         byte _pin;

@@ -51,7 +51,7 @@ namespace CE::Adapters
         esp_err_t HandleFrame(httpd_req_t* req);
         void OnText(int clientId, const char* text, size_t length);
         void OnClosed(int socketFd);
-        bool IsLoggedIn(int clientId) const;
+        [[nodiscard]] bool IsLoggedIn(int clientId) const;
         void Queue(int clientId, const std::string& message);
         void SendFrame(int clientId, const std::string& message);
         void LogMessage(const char* what, int clientId, const char* text, size_t length);

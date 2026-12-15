@@ -20,31 +20,31 @@ namespace CE::Core
         {
         }
 
-        const char* Name() const override { return _name.c_str(); }
+        [[nodiscard]] const char* Name() const override { return _name.c_str(); }
 
-        bool IsKnown() const override
+        [[nodiscard]] bool IsKnown() const override
         {
             if (!_remote.Fresh()) return false;
             const RemoteXkcState state = StateOf(_remote.Get());
             return state.present && state.known;
         }
 
-        bool IsWaterApproaching() const override
+        [[nodiscard]] bool IsWaterApproaching() const override
         {
             if (!IsKnown()) return false;
             return StateOf(_remote.Get()).approaching;
         }
 
-        bool IsWaterLeaving() const override
+        [[nodiscard]] bool IsWaterLeaving() const override
         {
             if (!IsKnown()) return false;
             return StateOf(_remote.Get()).leaving;
         }
 
-        bool IsDetectingWater() const override { return StateOf(_remote.Get()).detecting; }
+        [[nodiscard]] bool IsDetectingWater() const override { return StateOf(_remote.Get()).detecting; }
 
     private:
-        RemoteXkcState StateOf(const RemoteSnapshot& snapshot) const { return _which == Which::Low ? snapshot.low : snapshot.high; }
+        [[nodiscard]] RemoteXkcState StateOf(const RemoteSnapshot& snapshot) const { return _which == Which::Low ? snapshot.low : snapshot.high; }
 
         const RemoteSensors& _remote;
         Which _which;

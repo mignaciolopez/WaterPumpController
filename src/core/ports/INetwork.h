@@ -9,7 +9,7 @@ namespace CE::Core
         virtual ~INetwork() = default;
 
         /// True if the link layer (WiFi) reports a connection.
-        virtual bool IsConnected() const = 0;
+        [[nodiscard]] virtual bool IsConnected() const = 0;
 
         /// True if the router/gateway answers a ping.
         virtual bool PingGateway() = 0;

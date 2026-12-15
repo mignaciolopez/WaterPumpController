@@ -24,7 +24,7 @@ namespace CE::Adapters
         void SetOnInstalled(std::function<void()> onInstalled) { _onInstalled = std::move(onInstalled); }
 
         /// True from the start of an upload until it ends (the network watchdog must not restart the device).
-        bool Busy() const { return _busy.load(); }
+        [[nodiscard]] bool Busy() const { return _busy.load(); }
 
         bool Begin();
 

@@ -23,13 +23,13 @@ namespace CE::Adapters
 
         [[nodiscard]] bool Begin();
 
-        const char* Name() const override { return "A02YYUW_PWM"; }
+        [[nodiscard]] const char* Name() const override { return "A02YYUW_PWM"; }
 
         /// Sends the trigger and waits for the echo. Returns NoEcho (or what the interpreter infers from the readings
         /// before) when none comes within kEchoTimeoutUs.
         Core::DistanceReading Read() override;
-        float MinDistanceCm() const override { return kMinDistanceCm; }
-        float MaxDistanceCm() const override { return kMaxDistanceCm; }
+        [[nodiscard]] float MinDistanceCm() const override { return kMinDistanceCm; }
+        [[nodiscard]] float MaxDistanceCm() const override { return kMaxDistanceCm; }
 
         static constexpr float kMinDistanceCm = 3.0f;
         static constexpr float kMaxDistanceCm = 450.0f;

@@ -35,7 +35,7 @@ namespace CE::Core
         virtual ~IWeatherSensor() = default;
 
         /// The device's own name, used in its log lines.
-        virtual const char* Name() const = 0;
+        [[nodiscard]] virtual const char* Name() const = 0;
 
         /// Takes one reading. `valid` is false on a failed or implausible reading.
         virtual WeatherSample Read() = 0;

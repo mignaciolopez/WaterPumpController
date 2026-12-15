@@ -11,12 +11,12 @@ namespace CE::Core
         virtual ~IClock() = default;
 
         /// Seconds since the Unix epoch (UTC). Only meaningful when IsSynced() is true.
-        virtual int64_t NowS() const = 0;
+        [[nodiscard]] virtual int64_t NowS() const = 0;
 
         /// True once the clock holds a trustworthy time (e.g. after NTP sync).
-        virtual bool IsSynced() const = 0;
+        [[nodiscard]] virtual bool IsSynced() const = 0;
 
         /// Local hour of day (0-23). Only meaningful when IsSynced() is true.
-        virtual int LocalHour() const = 0;
+        [[nodiscard]] virtual int LocalHour() const = 0;
     };
 }

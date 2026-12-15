@@ -35,12 +35,12 @@ namespace CE::Core
         /// stops, but a rule's WantOn is ignored. Enable to let rules start the pump too.
         void SetRulesMayStart(const bool enabled) { _rulesMayStart = enabled; }
 
-        bool HasLevel() const { return _external.present ? _external.valid : _filter.Ready(); }
-        float LevelCm() const;
+        [[nodiscard]] bool HasLevel() const { return _external.present ? _external.valid : _filter.Ready(); }
+        [[nodiscard]] float LevelCm() const;
 
         /// What the distance sensor can measure (its hardware limits); the level and its maximum depend on them.
         void SetSensorRange(const SensorRange& range) { _range = range; }
-        float MaxLevelCm() const { return _external.present && _external.maxCm > 0.0f ? _external.maxCm : CE::Core::MaxLevelCm(_settings, _range); }
+        [[nodiscard]] float MaxLevelCm() const { return _external.present && _external.maxCm > 0.0f ? _external.maxCm : CE::Core::MaxLevelCm(_settings, _range); }
 
         /// A level taken from another device (the sensor node) when this one has no distance sensor. `present` false = none.
         /// `valid` false = the node does not answer: the level is unknown.
@@ -53,19 +53,19 @@ namespace CE::Core
         }
 
         /// The levels the level modes work with: the sensor node's when the level comes from one, else this device's settings.
-        float MinLevelCm() const { return _external.present && _external.stopPercent > 0.0f ? _external.minCm : static_cast<float>(_settings.minLevelCm); }
-        float CriticalLevelCm() const { return _external.present && _external.stopPercent > 0.0f ? _external.criticalCm : static_cast<float>(_settings.criticalLevelCm); }
-        float StopPercent() const { return _external.present && _external.stopPercent > 0.0f ? _external.stopPercent : static_cast<float>(_settings.levelStopPercent); }
+        [[nodiscard]] float MinLevelCm() const { return _external.present && _external.stopPercent > 0.0f ? _external.minCm : static_cast<float>(_settings.minLevelCm); }
+        [[nodiscard]] float CriticalLevelCm() const { return _external.present && _external.stopPercent > 0.0f ? _external.criticalCm : static_cast<float>(_settings.criticalLevelCm); }
+        [[nodiscard]] float StopPercent() const { return _external.present && _external.stopPercent > 0.0f ? _external.stopPercent : static_cast<float>(_settings.levelStopPercent); }
 
         /// For how long (seconds) the level has been missing while this device expects one (it has the sensor, or its sensor node has): the
         /// composition root counts it on a clock that does not need the time of day, and says it here. 0 when there is a level.
         void SetLevelMissingS(const uint32_t seconds) { _levelMissingS = seconds; }
 
         /// The level has been missing for levelLostStopS seconds or more: in the Water level mode a fault, in every mode a sensor with no data.
-        bool LevelLost() const { return _levelMissingS >= static_cast<uint32_t>(_settings.levelLostStopS); }
+        [[nodiscard]] bool LevelLost() const { return _levelMissingS >= static_cast<uint32_t>(_settings.levelLostStopS); }
 
         /// Median of the distance readings (cm). Only valid when HasLevel().
-        float MedianDistanceCm() const { return _filter.Median(); }
+        [[nodiscard]] float MedianDistanceCm() const { return _filter.Median(); }
 
     private:
         struct ExternalLevel

@@ -18,9 +18,9 @@ namespace CE::Adapters
         /// Local time = UTC + offset (no daylight saving). Safe to call from any task.
         void SetUtcOffsetHours(int hours) { _utcOffsetHours = hours; }
 
-        int64_t NowS() const override;
-        bool IsSynced() const override;
-        int LocalHour() const override;
+        [[nodiscard]] int64_t NowS() const override;
+        [[nodiscard]] bool IsSynced() const override;
+        [[nodiscard]] int LocalHour() const override;
 
     private:
         const char* _server;

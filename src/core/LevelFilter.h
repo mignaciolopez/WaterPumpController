@@ -19,10 +19,10 @@ namespace CE::Core
         void Add(float value);
         void Reset();
 
-        bool Ready() const { return _count == _window; }
+        [[nodiscard]] bool Ready() const { return _count == _window; }
 
         /// Median of the window. Only valid when Ready(); returns 0 otherwise.
-        float Median() const;
+        [[nodiscard]] float Median() const;
 
     private:
         float _samples[kMaxWindow] = {};
