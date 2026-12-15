@@ -1222,14 +1222,17 @@ function renderStatus() {
     $('pumpClearLogin').classList.toggle('hidden', !!AUTH.token);
     $('pumpOnAt').textContent = ago(p.onAt);
     $('pumpOffAt').textContent = ago(p.offAt);
-    // Last run counts from the moment the pump starts and stops counting the moment it stops; last rest counts from the moment it stops (the rest
-    // begins there) and stops counting when it starts again. The values the device reports (lastRunS, lastRestS) are the final ones.
+    // Last run counts from the moment the pump starts and stops counting the moment it stops. Last rest is the time the pump rested: it counts from
+    // the moment the rest begins (the stop) and stops when the rest ends (restS, the rest that run earned), and it stays at that length until the
+    // next rest begins; the time it then waits switched off does not count. The values the device reports (lastRunS) are the final ones.
     const counting = Math.max(0, Math.floor(deviceNow()));
-    const running = p.on === true && p.onAt > 0, resting = p.on !== true && p.offAt > 0;
+    const running = p.on === true && p.onAt > 0;
+    const resting = p.cooldown === true && p.cooldownAt > 0;                          // a rest is going on
+    const earned = p.restS !== undefined ? p.restS : 0;                                // how long the last rest is (or will be, while it goes on)
     const runS = running ? Math.max(0, counting - p.onAt) : p.lastRunS;
-    const restS = resting ? Math.max(0, counting - p.offAt) : p.lastRestS;
+    const restS = resting ? Math.min(Math.max(0, counting - p.cooldownAt), earned) : earned;
     $('pumpRunRow').classList.toggle('hidden', !running && (p.lastRunS === undefined || !p.onAt));
-    $('pumpRestRow').classList.toggle('hidden', !resting && !p.lastRestS);
+    $('pumpRestRow').classList.toggle('hidden', !resting && !earned);
     $('pumpLastRun').textContent = runS ? duration(runS) : '–';
     $('pumpLastRest').textContent = restS ? duration(restS) : '–';
   }

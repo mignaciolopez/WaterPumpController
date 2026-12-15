@@ -6,6 +6,9 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ## [Unreleased]
 
+### Fixed
+- Status page, Pump card: *Last rest* is the time the pump rested. It counts from the moment the rest begins (the stop) and stops when the rest ends, and it stays at that length (the rest the last run earned) until the next rest begins; before, it kept counting while the pump sat switched off after its rest, until the next start. The API is unchanged (`lastRestS` is still the time from the stop to the next start; the page now uses `restS` and `cooldownAt`).
+
 ## [1.2.0] - 2026-12-15
 
 ### Added
