@@ -6,6 +6,10 @@ and the versions follow [Semantic Versioning](https://semver.org/). A release is
 
 ## [Unreleased]
 
+### Changed
+- Web page: the names of the text fields in the sensor node, WiFi, name, account and language cards are real labels tied to their input (screen readers and clicking the name now work); the four duplicated Spanish translations were removed, and two unused lines of script were dropped. No visible change otherwise.
+- Firmware: the constructor lists its members in the order they are declared (no change in behaviour). Found with the IDE's code inspection.
+
 ## [1.2.0] - 2026-12-15
 
 ### Added

@@ -320,7 +320,7 @@
       <div class="row"><span>Link</span><span id="rmState">–</span></div>
       <div class="row"><span>Last answer</span><span id="rmAge">–</span></div>
       <div class="row"><span>Last error</span><span id="rmErr">–</span></div>
-      <div class="setting"><div class="name">IP address</div><div class="field"><input type="text" id="rmNewAddr" maxlength="63" autocomplete="off" placeholder="WaterTank.local" style="width:14em"><span class="range">An IPv4 address or a name such as WaterTank.local; empty for none</span></div></div>
+      <div class="setting"><label class="name" for="rmNewAddr">IP address</label><div class="field"><input type="text" id="rmNewAddr" maxlength="63" autocomplete="off" placeholder="WaterTank.local" style="width:14em"><span class="range">An IPv4 address or a name such as WaterTank.local; empty for none</span></div></div>
       <div class="actions"><button id="rmSave">Save</button><a id="rmOpen" class="hidden" target="_blank" rel="noopener">Open its page</a></div>
       <div id="rmMsg" class="msg hidden"></div>
       <div id="settingsForm-remote"></div>
@@ -356,8 +356,8 @@
       <div class="row"><span>Signal</span><span id="wfSignal">–</span></div>
       <div class="row"><span>Set from</span><span id="wfSource">–</span></div>
       <p class="muted">Join another network. The device tries it for 30 seconds: if it connects, it is saved; if not, the device goes back to the current network. Your browser may lose the connection, and the device may get a new address: look for it in your router. The password is never shown again.</p>
-      <div class="setting"><div class="name">Network name</div><div class="field"><input type="text" id="wfNewSsid" maxlength="32" autocomplete="off" style="width:14em"></div></div>
-      <div class="setting"><div class="name">Password</div><div class="field"><input type="password" id="wfNewPass" maxlength="63" autocomplete="new-password" style="width:14em"><span class="range">8 to 63 characters, empty for an open network</span></div></div>
+      <div class="setting"><label class="name" for="wfNewSsid">Network name</label><div class="field"><input type="text" id="wfNewSsid" maxlength="32" autocomplete="off" style="width:14em"></div></div>
+      <div class="setting"><label class="name" for="wfNewPass">Password</label><div class="field"><input type="password" id="wfNewPass" maxlength="63" autocomplete="new-password" style="width:14em"><span class="range">8 to 63 characters, empty for an open network</span></div></div>
       <div class="actions"><button id="wfSave">Connect to this network</button></div>
       <div id="wfMsg" class="msg hidden"></div>
     </div>
@@ -367,7 +367,7 @@
       <div class="row"><span>In use</span><span id="hnNow">–</span></div>
       <div class="row"><span>After the next restart</span><span id="hnNext">–</span></div>
       <p class="muted">The device answers to this name followed by .local (for example WaterTank.local). Use 1 to 63 letters, digits or hyphens. A new name is used after a restart. Empty goes back to the default name.</p>
-      <div class="setting"><div class="name">Name</div><div class="field"><input type="text" id="hnNew" maxlength="63" autocomplete="off" style="width:14em"><span class="range" id="hnDefault">default: –</span></div></div>
+      <div class="setting"><label class="name" for="hnNew">Name</label><div class="field"><input type="text" id="hnNew" maxlength="63" autocomplete="off" style="width:14em"><span class="range" id="hnDefault">default: –</span></div></div>
       <div class="actions"><button id="hnSave">Save</button><button id="hnRestart" class="secondary hidden">Restart now</button></div>
       <div id="hnMsg" class="msg hidden"></div>
     </div>
@@ -383,7 +383,7 @@
       <h2>General settings</h2>
       <div id="settingsForm-general"><span class="muted">Loading…</span></div>
       <div class="setting">
-        <div class="name">Language</div>
+        <label class="name" for="langSelect">Language</label>
         <div class="help">Language of this page. It is remembered in this browser.</div>
         <div class="field">
           <select id="langSelect"><option value="en">English</option><option value="es">Español</option></select>
@@ -394,10 +394,10 @@
     <div class="card hidden" id="accountCard" style="margin-top:16px">
       <h2>Account</h2>
       <div class="help">The user and the password that open Settings, Log and Firmware. The password is kept only as a salted hash. Changing it logs everybody else out.</div>
-      <div class="setting"><div class="name">User</div><div class="field"><input type="text" id="pwUser" maxlength="32" autocomplete="username" style="width:14em"><span class="range">Letters, digits, . _ -</span></div></div>
-      <div class="setting"><div class="name">Current password</div><div class="field"><input type="password" id="pwCurrent" maxlength="64" autocomplete="current-password" style="width:14em"></div></div>
-      <div class="setting"><div class="name">New password</div><div class="field"><input type="password" id="pwNew" maxlength="64" autocomplete="new-password" style="width:14em"><span class="range">6 to 64 characters</span></div></div>
-      <div class="setting"><div class="name">Repeat the new password</div><div class="field"><input type="password" id="pwNew2" maxlength="64" autocomplete="new-password" style="width:14em"></div></div>
+      <div class="setting"><label class="name" for="pwUser">User</label><div class="field"><input type="text" id="pwUser" maxlength="32" autocomplete="username" style="width:14em"><span class="range">Letters, digits, . _ -</span></div></div>
+      <div class="setting"><label class="name" for="pwCurrent">Current password</label><div class="field"><input type="password" id="pwCurrent" maxlength="64" autocomplete="current-password" style="width:14em"></div></div>
+      <div class="setting"><label class="name" for="pwNew">New password</label><div class="field"><input type="password" id="pwNew" maxlength="64" autocomplete="new-password" style="width:14em"><span class="range">6 to 64 characters</span></div></div>
+      <div class="setting"><label class="name" for="pwNew2">Repeat the new password</label><div class="field"><input type="password" id="pwNew2" maxlength="64" autocomplete="new-password" style="width:14em"></div></div>
       <div class="actions"><button type="button" id="pwSave">Change password</button></div>
       <div class="msg hidden" id="pwMsg"></div>
     </div>
@@ -800,7 +800,7 @@ const ES = {
   'Reload': 'Recargar',
   'Water Tank': 'Tanque de agua', 'Status': 'Estado', 'offline': 'sin conexión', 'live': 'en vivo',
   'updating every 5 s': 'actualizando cada 5 s',
-  'Water level': 'Nivel de agua', 'Pump': 'Bomba', 'Switched on': 'Encendida', 'Switched off': 'Apagada',
+  'Switched on': 'Encendida', 'Switched off': 'Apagada',
   'Weather': 'Clima', 'Humidity': 'Humedad', 'Feels like': 'Sensación térmica',
   'Device': 'Dispositivo', 'Firmware': 'Firmware', 'Built': 'Compilado', 'Uptime': 'Tiempo encendido',
   'Device clock': 'Reloj del dispositivo', 'Free memory': 'Memoria libre', 'Last restart': 'Último reinicio',
@@ -808,10 +808,10 @@ const ES = {
   "The pump's safety rules still apply: it will not start during a cooldown, when the tank is full or during a fault.":
     'Las reglas de seguridad de la bomba siguen vigentes: no arranca durante un descanso, con el tanque lleno ni con una falla.',
   'Switch on': 'Encender', 'Switch off': 'Apagar',
-  'WiFi': 'WiFi', 'Network': 'Red', 'Connection': 'Conexión', 'Address': 'Dirección', 'Signal': 'Señal', 'Set from': 'Configurada desde',
+  'WiFi': 'WiFi', 'Connection': 'Conexión', 'Address': 'Dirección', 'Signal': 'Señal', 'Set from': 'Configurada desde',
   'Join another network. The device tries it for 30 seconds: if it connects, it is saved; if not, the device goes back to the current network. Your browser may lose the connection, and the device may get a new address: look for it in your router. The password is never shown again.':
     'Unirse a otra red. El dispositivo la prueba durante 30 segundos: si se conecta, se guarda; si no, vuelve a la red actual. Es posible que el navegador pierda la conexión y que el dispositivo reciba otra dirección: búsquela en su router. La contraseña no se vuelve a mostrar.',
-  'Network name': 'Nombre de la red', 'Password': 'Contraseña',
+  'Network name': 'Nombre de la red', 
   '8 to 63 characters, empty for an open network': '8 a 63 caracteres, vacía para una red abierta',
   'Connect to this network': 'Conectar a esta red',
   'Installed': 'Instalado', 'Running from': 'Ejecutándose desde',
@@ -1255,7 +1255,6 @@ function renderStatus() {
   // 100 % (a straight run through the hues 0, 60 and 120).
   const b = S.battery;
   if (b) {
-    const known = b.status !== 'unknown' && b.status !== undefined;
     const pct = b.percent === null || b.percent === undefined ? null : Math.max(0, Math.min(100, b.percent));
     $('batPct').textContent = pct === null ? '–' : pct;
     $('batVolts').textContent = b.volts === null || b.volts === undefined ? '–' : num(b.volts, 2);
@@ -1525,14 +1524,13 @@ function renderPumpAuto() {
   const mode = st ? st.pumpMode : 1;
   $('pumpNightRow').classList.toggle('hidden', mode === 0);
   const lost = f.remote && S.remote && S.remote.address && !S.remote.linked;
-  const note = lost ? tr('The sensor node does not answer: the pump is stopped and stays off until it does.')
+  $('pumpAutoNote').textContent = lost ? tr('The sensor node does not answer: the pump is stopped and stays off until it does.')
     : mode === 0 ? tr('Manual: the pump runs only when you switch it on. The high sensor and the time limits still stop it.')
     : mode === 1 ? (f.pumpSensors ? tr('Automatic: the pump starts when the low sensor sees no water and stops when the high one sees water.')
                                   : tr('This device has no level sensors for the pump: it only runs when you switch it on.'))
     : mode === 2 ? (f.level ? tr('Water level: the pump starts when the level is low and stops at the set percent of the full tank. The XKC sensors are ignored.')
                             : tr('This device has no water level: it only runs when you switch it on.'))
     : tr('XKC sensors and water level: either one stops the pump and either one starts it by day; at night it starts only below the critical level with the low sensor dry. The level works alone while the XKC sensors are unavailable.');
-  $('pumpAutoNote').textContent = note;
 }
 
 async function savePumpSetting(change) {

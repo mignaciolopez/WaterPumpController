@@ -55,8 +55,8 @@ namespace CE::App
 
     Firmware::Firmware(const Profile& profile)
         : _profile(profile),
-          _clock(profile.ntpServer),
           _auth(_hasher, _store, [] { return static_cast<uint32_t>(millis() / 1000); }),
+          _clock(profile.ntpServer),
           _wifi(profile.wifiSsid, profile.wifiPassword),
           _http(profile.httpPort, _log),
           _server(_http, _commands, _log),

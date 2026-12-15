@@ -5,3 +5,4 @@ tools/csharp-client/bin/
 tools/csharp-client/obj/
 include/build_info.h
 web/*.gz
+Inspection report/
